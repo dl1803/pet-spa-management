@@ -1,6 +1,5 @@
 "use client";
 
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
@@ -23,7 +22,10 @@ import { HotelWeightStep } from "@/features/reception-check-in/components/hotel-
 import { WeightField } from "@/features/reception-check-in/components/weight-field";
 import { WeightOutcomeNotice } from "@/features/reception-check-in/components/weight-outcome-notice";
 import {
+  buildStayCharge,
   describeWeightOutcome,
+  findCageCode,
+  findStayRate,
   getCheckInPanel,
   getHotelCheckInGate,
   isConflictError,
@@ -35,7 +37,6 @@ import {
   type CheckInData,
   type WeightOutcome,
 } from "@/features/reception-check-in/check-in";
-import { mockCheckInHotel } from "@/features/reception-check-in/mock-api";
 import {
   EMPTY_WEIGHT_VALUES,
   formatWeightInput,
@@ -47,12 +48,15 @@ import { isForbiddenError } from "@/lib/api/errors";
 import type { ActualWeightRequest, WeightCheck } from "@/lib/api/types";
 import { formatAppointmentCode, formatLongDate } from "@/lib/format";
 import {
-  appointmentKeys,
   useAppointment,
   useCheckInAppointment,
+  useCheckInHotelAppointment,
   useRespondCostConfirmation,
   useWeightCheckAppointment,
 } from "@/lib/queries/appointments";
+import { useCages } from "@/lib/queries/cages";
+import { useHotelPricing } from "@/lib/queries/hotel";
+import { useAppointmentPayments } from "@/lib/queries/payments";
 import { getRememberedPendingCostConfirmation } from "@/lib/queries/pending-cost-confirmation";
 import { usePet } from "@/lib/queries/pets";
 import { ROUTES } from "@/lib/routes";
@@ -121,10 +125,16 @@ function CheckInLoader({ appointmentId }: { appointmentId: string }) {
   const appointment = appointmentQuery.data;
   const petQuery = usePet(appointment?.petId ?? null);
   const pet = petQuery.data;
+  const isHotel = appointment?.type === "Hotel";
+  // Khoản tiền lưu trú quyết định nút tiếp nhận nên là dữ liệu bắt buộc của lịch lưu trú; mã chuồng và đơn giá chỉ để hiển thị nên không chặn màn.
+  const paymentsQuery = useAppointmentPayments(isHotel ? appointmentId : null);
+  const cagesQuery = useCages({ enabled: isHotel && !!appointment?.cageId });
+  const pricingQuery = useHotelPricing({ enabled: isHotel });
+  const payments = paymentsQuery.data;
 
-  if (appointment === undefined || pet === undefined) {
-    // Chưa có lịch thì xét lỗi của lịch; có lịch rồi mới xét lỗi hồ sơ thú cưng.
-    const failed = appointment === undefined ? appointmentQuery : petQuery;
+  if (appointment === undefined || pet === undefined || (isHotel && payments === undefined)) {
+    // Xét lỗi theo thứ tự: lịch, hồ sơ thú cưng, khoản thanh toán.
+    const failed = appointment === undefined ? appointmentQuery : pet === undefined ? petQuery : paymentsQuery;
     if (!failed.isError) return <CheckInSkeleton />;
     if (isForbiddenError(failed.error)) return <ForbiddenState />;
     if (appointment === undefined && isNotFoundError(failed.error)) {
@@ -153,8 +163,9 @@ function CheckInLoader({ appointmentId }: { appointmentId: string }) {
     );
   }
 
-  // Tiền lưu trú và mã chuồng của lịch lưu trú chưa nối API nên để null: nút "Xác nhận tiếp nhận" của lịch lưu trú giữ khóa.
-  return <CheckInCard data={{ appointment, pet, cageCode: null, stay: null }} reload={() => void appointmentQuery.refetch()} />;
+  const stay = isHotel ? buildStayCharge(payments ?? [], findStayRate(pricingQuery.data, pet.species, appointment.sizeGroup)) : null;
+  const cageCode = isHotel ? findCageCode(cagesQuery.data?.items, appointment.cageId) : null;
+  return <CheckInCard data={{ appointment, pet, cageCode, stay }} reload={() => void appointmentQuery.refetch()} />;
 }
 
 type CheckInCardProps = {
@@ -170,7 +181,6 @@ function CheckInCard({ data: loaded, reload }: CheckInCardProps) {
   const appointmentId = appointment.appointmentId;
   const isSpa = appointment.type === "Spa";
   const panel = getCheckInPanel(appointment);
-  const queryClient = useQueryClient();
   const { showSuccess } = useToast();
   const [outcome, setOutcome] = useState<WeightOutcome | null>(null);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -185,11 +195,6 @@ function CheckInCard({ data: loaded, reload }: CheckInCardProps) {
     shouldFocusError: true,
     defaultValues: EMPTY_WEIGHT_VALUES,
   });
-
-  // Chỉ còn bước tiếp nhận lưu trú dùng hàm này để làm mới chi tiết lịch sau khi gọi dữ liệu mô phỏng.
-  function reloadAppointment() {
-    void queryClient.invalidateQueries({ queryKey: appointmentKeys.detail(appointmentId) });
-  }
 
   const spaCheckInMutation = useCheckInAppointment();
   const hotelWeightMutation = useWeightCheckAppointment();
@@ -231,18 +236,18 @@ function CheckInCard({ data: loaded, reload }: CheckInCardProps) {
     );
   }
 
-  const checkInMutation = useMutation({
-    mutationFn: () => mockCheckInHotel(appointmentId),
-    onSuccess: () => {
-      showSuccess(
-        data.cageCode !== null ? `Đã tiếp nhận ${pet.name}. Chuồng ${data.cageCode} đang chứa ${pet.name}` : `Đã tiếp nhận ${pet.name}`,
-      );
-      reloadAppointment();
-    },
-    onError: (error) => {
-      if (isConflictError(error)) reloadAppointment();
-    },
-  });
+  const checkInMutation = useCheckInHotelAppointment();
+
+  function handleHotelCheckIn() {
+    if (checkInMutation.isPending) return;
+    checkInMutation.mutate(appointmentId, {
+      onSuccess: () => {
+        showSuccess(
+          data.cageCode !== null ? `Đã tiếp nhận ${pet.name}. Chuồng ${data.cageCode} đang chứa ${pet.name}` : `Đã tiếp nhận ${pet.name}`,
+        );
+      },
+    });
+  }
 
   function onSubmit(values: WeightFormValues) {
     const request = toActualWeightRequest(values);
@@ -381,7 +386,7 @@ function CheckInCard({ data: loaded, reload }: CheckInCardProps) {
                     loading={checkInMutation.isPending}
                     disabled={!gate.ready}
                     aria-describedby={gate.ready ? undefined : HOTEL_LOCK_REASON_ID}
-                    onClick={() => checkInMutation.mutate()}
+                    onClick={handleHotelCheckIn}
                   >
                     Xác nhận tiếp nhận
                   </Button>

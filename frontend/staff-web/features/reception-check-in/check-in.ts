@@ -1,6 +1,16 @@
 import type { IconName } from "@/components/icons";
 import { toApiError } from "@/lib/api/errors";
-import type { AppointmentDetail, CostConfirmation, Payment, Pet, SizeGroup, WeightCheck } from "@/lib/api/types";
+import type {
+  AppointmentDetail,
+  Cage,
+  CostConfirmation,
+  HotelPricing,
+  Payment,
+  Pet,
+  SizeGroup,
+  Species,
+  WeightCheck,
+} from "@/lib/api/types";
 import { formatMoney, formatShortDate } from "@/lib/format";
 import { PAYMENT_METHOD_LABELS, SIZE_GROUP_LABELS } from "@/lib/labels";
 import { countNights } from "@/lib/time";
@@ -10,7 +20,7 @@ import { formatKg, formatWeightDifference } from "@/features/reception-check-in/
 export type StayRate = { pricePerNight: number; foodPerNight: number };
 
 // Khoản tiền lưu trú (kind = Stay) của lịch lưu trú; null với lịch spa.
-export type StayCharge = { payment: Payment; rate: StayRate };
+export type StayCharge = { payment: Payment; rate: StayRate | null };
 
 export type CheckInData = {
   appointment: AppointmentDetail;
@@ -62,6 +72,24 @@ export function resolvePendingCostConfirmation(
   if (appointment.pendingCostConfirmation != null || remembered === null) return appointment;
   if (!isAwaitingCostAnswer(appointment) || appointment.sizeGroup === remembered.newSizeGroup) return appointment;
   return { ...appointment, pendingCostConfirmation: remembered };
+}
+
+// Đơn giá mỗi đêm của nhóm kích cỡ đang áp dụng của lịch; null khi bảng giá chưa tải hoặc không có dòng phù hợp.
+export function findStayRate(pricing: HotelPricing | undefined, species: Species, sizeGroup: SizeGroup): StayRate | null {
+  const row = pricing?.pricing.find((item) => item.species === species && item.sizeGroup === sizeGroup);
+  return row ? { pricePerNight: row.pricePerNight, foodPerNight: row.foodPerNight } : null;
+}
+
+// Khoản tiền lưu trú (kind = Stay) trong các khoản thanh toán của lịch; null khi lịch chưa có khoản này.
+export function buildStayCharge(payments: Payment[], rate: StayRate | null): StayCharge | null {
+  const payment = payments.find((item) => item.kind === "Stay");
+  return payment ? { payment, rate } : null;
+}
+
+// Mã chuồng theo cageId của lịch; null khi lịch chưa gán chuồng hoặc danh sách chuồng chưa tải.
+export function findCageCode(cages: Cage[] | undefined, cageId: string | null | undefined): string | null {
+  if (!cageId) return null;
+  return cages?.find((cage) => cage.cageId === cageId)?.code ?? null;
 }
 
 // Giây còn lại tới expiresAt (làm tròn lên và không âm).
@@ -122,6 +150,7 @@ export function isNotFoundError(error: unknown) {
 export const WEIGHT_STEP_LOCK_REASON = "Cần đối chiếu cân nặng trước.";
 export const COST_PENDING_LOCK_REASON = "Đang chờ khách xác nhận chi phí mới.";
 export const STAY_UNPAID_LOCK_REASON = "Cần thu tiền lưu trú trước khi tiếp nhận.";
+export const STAY_MISSING_LOCK_REASON = "Lịch này chưa có khoản tiền lưu trú để thu, chưa thể tiếp nhận.";
 
 export type HotelCheckInGate = { ready: true } | { ready: false; reason: string };
 
@@ -131,13 +160,15 @@ export function getHotelCheckInGate(data: CheckInData): HotelCheckInGate {
   if (panel.kind === "unavailable") return { ready: false, reason: NOT_CHECK_IN_STEP_MESSAGE };
   if (panel.kind === "pending") return { ready: false, reason: COST_PENDING_LOCK_REASON };
   if (panel.kind === "form") return { ready: false, reason: WEIGHT_STEP_LOCK_REASON };
-  if (data.stay?.payment.status !== "Paid") return { ready: false, reason: STAY_UNPAID_LOCK_REASON };
+  if (data.stay === null) return { ready: false, reason: STAY_MISSING_LOCK_REASON };
+  if (data.stay.payment.status !== "Paid") return { ready: false, reason: STAY_UNPAID_LOCK_REASON };
   return { ready: true };
 }
 
 // "2 đêm × (100.000đ + 25.000đ)"; null khi lịch chưa có đủ mốc nhận và trả dự kiến.
 export function describeStayFormula(appointment: AppointmentDetail, stay: StayCharge): string | null {
   if (!appointment.plannedCheckIn || !appointment.plannedCheckOut) return null;
+  if (stay.rate === null) return null;
   const nights = countNights(appointment.plannedCheckIn, appointment.plannedCheckOut);
   const { pricePerNight, foodPerNight } = stay.rate;
   return `${nights} đêm × (${formatMoney(pricePerNight)} + ${formatMoney(foodPerNight)})`;

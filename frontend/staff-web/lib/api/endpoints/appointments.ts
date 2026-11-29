@@ -131,6 +131,13 @@ export async function checkInAppointment({ appointmentId, request }: CheckInAppo
   return data;
 }
 
+// POST /appointments/{id}/check-in (checkInAppointment) cho lịch lưu trú: không body, Confirmed → InStay.
+// 404; 409 INVALID_TRANSITION (không ở Đã xác nhận, quá thời gian giữ chỗ, chưa đối chiếu cân nặng), COST_CONFIRMATION_PENDING, PAYMENT_NOT_DUE (chưa thu tiền lưu trú).
+export async function checkInHotelAppointment(appointmentId: string) {
+  const { data } = await apiClient.post<StatusResult>(`/appointments/${encodeURIComponent(appointmentId)}/check-in`);
+  return data;
+}
+
 export type WeightCheckAppointmentVariables = {
   appointmentId: string;
   request: ActualWeightRequest;

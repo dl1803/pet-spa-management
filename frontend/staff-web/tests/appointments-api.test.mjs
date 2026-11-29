@@ -121,6 +121,7 @@ test("appointmentKeys: all, list, detail có đúng cấu trúc", () => {
   assert.deepEqual(appointmentKeys.all, ["appointments"]);
   assert.deepEqual(appointmentKeys.list({ status: "Confirmed" }), ["appointments", "list", { status: "Confirmed" }]);
   assert.deepEqual(appointmentKeys.detail("x"), ["appointments", "detail", "x"]);
+  assert.deepEqual(appointmentKeys.payments("abc"), ["appointments", "detail", "abc", "payments"]);
 });
 
 test("IN_STAY_LIST_PARAMS có đúng tham số lọc lịch Đang lưu trú", () => {

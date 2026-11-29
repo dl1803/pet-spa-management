@@ -1,6 +1,7 @@
 import { skipToken, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import {
   checkInAppointment,
+  checkInHotelAppointment,
   completeAppointment,
   createHotelAppointment,
   createSpaAppointment,
@@ -15,6 +16,7 @@ import {
   type ListAppointmentsParams,
 } from "@/lib/api/endpoints/appointments";
 import { toApiError } from "@/lib/api/errors";
+import { cageKeys } from "@/lib/queries/cages";
 import { hotelKeys } from "@/lib/queries/hotel";
 import {
   forgetPendingCostConfirmation,
@@ -60,6 +62,7 @@ export const appointmentKeys = {
   list: (params: ListAppointmentsParams) => ["appointments", "list", params] as const,
   detail: (appointmentId: string) => ["appointments", "detail", appointmentId] as const,
   photos: (appointmentId: string) => ["appointments", "detail", appointmentId, "photos"] as const,
+  payments: (appointmentId: string) => ["appointments", "detail", appointmentId, "payments"] as const,
 };
 
 type PollingOptions = {
@@ -105,6 +108,20 @@ export function useAppointmentPhotos(appointmentId: string | null | undefined) {
 // Làm mới danh sách và chi tiết (gồm ảnh) sau khi đổi trạng thái hoặc tiến độ; trả về Promise để thao tác chỉ xong khi dữ liệu mới đã về.
 function refreshAppointments(queryClient: QueryClient) {
   return queryClient.invalidateQueries({ queryKey: appointmentKeys.all });
+}
+
+// Tiếp nhận hoặc trả thú cưng lưu trú đổi trạng thái lịch và chuồng đang chứa: làm mới lịch (gồm các khoản thanh toán) và chuồng.
+function refreshAppointmentsAndCages(queryClient: QueryClient) {
+  return Promise.all([refreshAppointments(queryClient), queryClient.invalidateQueries({ queryKey: cageKeys.all })]);
+}
+
+// Trả về Promise trong onSettled để nút chỉ hết trạng thái chờ khi dữ liệu mới đã về.
+export function useCheckInHotelAppointment() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: checkInHotelAppointment,
+    onSettled: () => refreshAppointmentsAndCages(queryClient),
+  });
 }
 
 export function useStartAppointment() {
