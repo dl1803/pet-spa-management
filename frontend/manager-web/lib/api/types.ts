@@ -193,6 +193,13 @@ export type Customer = {
   isBookingLocked: boolean;
 };
 
+export type CustomerPage = {
+  page: number;
+  pageSize: number;
+  total: number;
+  items: Customer[];
+};
+
 export type PaymentKind = "Spa" | "Stay" | "LateFee";
 export type PaymentStatus = "Unpaid" | "Paid";
 export type PaymentMethod = "Cash" | "BankQR" | "Online";

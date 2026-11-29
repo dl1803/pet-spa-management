@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ToastProvider } from "../components/feedback/toast.tsx";
 import { ApiError } from "../lib/api/errors.ts";
+import { customerKeys, LOCKED_CUSTOMERS_PARAMS } from "../lib/queries/customers.ts";
 import { LockedCustomerTable } from "../features/customers/components/locked-customer-table.tsx";
 import { UnlockBookingDialog } from "../features/customers/components/unlock-booking-dialog.tsx";
 import { LOCKED_CUSTOMER_MESSAGES } from "../features/customers/list.ts";
@@ -53,12 +55,35 @@ test("UnlockBookingDialog: tiêu đề, mô tả, hệ quả, tên khách và n�
   assert.ok(html.includes("Quay lại") && html.includes(">Gỡ khóa<"));
 });
 
-test("LockedCustomersScreen: tiêu đề, 2 khách, ghi chú, chưa mở hộp thoại", () => {
-  const html = renderToStaticMarkup(
-    React.createElement(ToastProvider, null, React.createElement(LockedCustomersScreen)),
+function renderScreen(pageData) {
+  const client = new QueryClient();
+  if (pageData) client.setQueryData(customerKeys.locked(LOCKED_CUSTOMERS_PARAMS), pageData);
+  return renderToStaticMarkup(
+    React.createElement(
+      QueryClientProvider,
+      { client },
+      React.createElement(ToastProvider, null, React.createElement(LockedCustomersScreen)),
+    ),
   );
+}
+
+test("LockedCustomersScreen: có dữ liệu → tiêu đề, phụ đề, 2 khách, ghi chú, chưa mở hộp thoại", () => {
+  const html = renderScreen({ page: 1, pageSize: 100, total: 2, items: MOCK_LOCKED_CUSTOMERS });
   assert.ok(html.includes(LOCKED_CUSTOMER_MESSAGES.title) && html.includes(LOCKED_CUSTOMER_MESSAGES.subtitle));
   assert.equal(count(html, /aria-label="Gỡ khóa tự đặt lịch của /g), 2);
   assert.ok(html.includes(LOCKED_CUSTOMER_MESSAGES.note));
   assert.ok(!html.includes("<dialog"));
+});
+
+test("LockedCustomersScreen: danh sách rỗng → hiện trạng thái rỗng, không có bảng", () => {
+  const html = renderScreen({ page: 1, pageSize: 100, total: 0, items: [] });
+  assert.ok(html.includes(LOCKED_CUSTOMER_MESSAGES.emptyTitle));
+  assert.ok(!html.includes("<table"));
+});
+
+test("LockedCustomersScreen: chưa có dữ liệu → hiện trạng thái đang tải, không có bảng", () => {
+  const html = renderScreen(null);
+  assert.match(html, /role="status"[^>]*aria-busy="true"/);
+  assert.ok(html.includes("Đang tải danh sách khách bị khóa…"));
+  assert.ok(!html.includes("<table"));
 });
