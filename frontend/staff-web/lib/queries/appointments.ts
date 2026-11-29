@@ -75,6 +75,14 @@ export function useAppointments(params: ListAppointmentsParams, options: Polling
   });
 }
 
+// Lịch lưu trú đang ở cửa hàng. Không lọc ngày: `date` của lịch lưu trú khớp mọi lịch có khoảng lưu trú giao với ngày đó.
+// Mỗi lịch Đang lưu trú giữ một chuồng nên một trang tối đa 100 lịch (giới hạn pageSize của backend) là đủ, giống số chuồng ở trang chuồng.
+export const IN_STAY_LIST_PARAMS: ListAppointmentsParams = { type: "Hotel", status: "InStay", pageSize: 100 };
+
+export function useInStayAppointments() {
+  return useAppointments(IN_STAY_LIST_PARAMS);
+}
+
 // appointmentId là null, undefined hoặc rỗng thì không tải.
 export function useAppointment(appointmentId: string | null | undefined, options: PollingOptions = {}) {
   const isValidId = typeof appointmentId === "string" && appointmentId.trim().length > 0;
