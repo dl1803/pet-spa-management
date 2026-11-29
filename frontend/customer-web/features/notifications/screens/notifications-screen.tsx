@@ -16,6 +16,7 @@ import {
   NOTIFICATION_TABS,
   NOTIFICATIONS_PAGE_SIZE,
   filterNotifications,
+  mergeNotificationPages,
   parseNotificationTab,
   type NotificationTab,
 } from "@/features/notifications/list";
@@ -131,7 +132,7 @@ export function NotificationsScreen() {
     markRead(notificationId, { onError: (failure) => showError(failure) });
   }
 
-  const allItems = data ? data.pages.flatMap((page) => page.items) : [];
+  const allItems = data ? mergeNotificationPages(data.pages) : [];
   const loadedUnreadCount = allItems.filter((item) => !item.isRead).length;
   const hasMore =
     tab === "unread"

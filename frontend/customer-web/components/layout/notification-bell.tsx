@@ -2,11 +2,14 @@
 
 import Link from "next/link";
 import { Icon } from "@/components/icons";
+import { useMe } from "@/lib/queries/me";
 import { useUnreadNotificationCount } from "@/lib/queries/notifications";
 import { ROUTES } from "@/lib/routes";
 
 export function NotificationBell({ active }: { active: boolean }) {
-  const { data: unread = 0 } = useUnreadNotificationCount();
+  // Chuông nằm ngoài SessionGate: chỉ hỏi số chưa đọc khi đã có phiên (GET /me thành công), tránh gọi API khi chưa có access token.
+  const { data: me } = useMe();
+  const { data: unread = 0 } = useUnreadNotificationCount({ enabled: me !== undefined });
 
   return (
     <Link

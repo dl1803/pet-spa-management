@@ -1,6 +1,9 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData } from "@tanstack/react-query";
+import { listNotifications, markNotificationRead } from "@/lib/api/endpoints/notifications";
 import type { NotificationPage } from "@/lib/api/types";
-import { mockListNotifications, mockMarkNotificationRead } from "@/lib/mock-notifications";
+
+// Làm mới số chưa đọc trên chuông 60 giây một lần khi tab đang hiển thị (Frontend-Architecture mục 5.1).
+const UNREAD_COUNT_REFETCH_MS = 60_000;
 
 export const notificationKeys = {
   all: ["notifications"] as const,
@@ -14,17 +17,22 @@ type NotificationListData = InfiniteData<NotificationPage, number>;
 export function useNotificationList(pageSize: number) {
   return useInfiniteQuery({
     queryKey: notificationKeys.list(pageSize),
-    queryFn: ({ pageParam }) => mockListNotifications({ page: pageParam, pageSize }),
+    queryFn: ({ pageParam }) => listNotifications({ page: pageParam, pageSize }),
     initialPageParam: 1,
     getNextPageParam: (lastPage) => (lastPage.page * lastPage.pageSize < lastPage.total ? lastPage.page + 1 : undefined),
   });
 }
 
-export function useUnreadNotificationCount() {
+// GET /notifications?page=1&pageSize=1 chỉ để lấy `unread`. Chuông nằm ngoài SessionGate nên người gọi truyền
+// `enabled: false` khi chưa có phiên; `refetchIntervalInBackground: false` để không hỏi khi tab bị ẩn.
+export function useUnreadNotificationCount(options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: notificationKeys.unread(),
-    queryFn: () => mockListNotifications({ page: 1, pageSize: 1 }),
+    queryFn: () => listNotifications({ page: 1, pageSize: 1 }),
     select: (page) => page.unread,
+    enabled: options?.enabled,
+    refetchInterval: UNREAD_COUNT_REFETCH_MS,
+    refetchIntervalInBackground: false,
   });
 }
 
@@ -39,7 +47,7 @@ export function useMarkNotificationRead() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: mockMarkNotificationRead,
+    mutationFn: (notificationId: string) => markNotificationRead(notificationId),
     onMutate: async (notificationId: string) => {
       await queryClient.cancelQueries({ queryKey: notificationKeys.all });
 
