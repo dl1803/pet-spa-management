@@ -11,12 +11,13 @@ namespace PetSpa.Api.Controllers;
 public sealed class CustomersController(AccountService accountService) : ControllerBase
 {
     [HttpGet]
-    [Authorize(Policy = AuthorizationPolicies.Receptionist)]
-    [EndpointSummary("Lễ tân tìm khách hàng")]
-    [EndpointDescription("search là số điện thoại (khớp một phần). Mặc định page = 1, pageSize = 20 (tối đa 100). Phần quản lý xem khách bị khóa làm ở ID 99.")]
+    [Authorize(Policy = AuthorizationPolicies.ReceptionistOrManager)]
+    [EndpointSummary("Lễ tân tìm khách hàng; quản lý xem khách bị khóa tự đặt lịch")]
+    [EndpointDescription("search là số điện thoại (khớp một phần). Lễ tân nhận mọi khách; quản lý chỉ nhận khách đang bị khóa tự đặt lịch (search vẫn áp dụng). Mặc định page = 1, pageSize = 20 (tối đa 100).")]
     public async Task<IActionResult> Search([FromQuery] ListCustomersQuery query, CancellationToken ct)
     {
-        var result = await accountService.SearchCustomersAsync(query.Search, query.Page, query.PageSize, ct);
+        var result = await accountService.SearchCustomersAsync(
+            User.ToCurrentUser(), query.Search, query.Page, query.PageSize, ct);
         return Ok(result);
     }
 

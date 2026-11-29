@@ -8565,6 +8565,7 @@ var tests = new (string Name, Func<Task> Run)[]
 
         var spaStaff = CreateHotelCheckInScenario(staffRole: StaffRole.SpaStaff);
         Check(await CodeAsync(spaStaff, receptionist) == ErrorCodes.Forbidden, "Spa staff must not check in a stay.");
+        var noStaffRecord = CreateHotelCheckInScenario(staffRole: null);
         Check(await CodeAsync(noStaffRecord, receptionist) == ErrorCodes.Forbidden, "A staff user without a staff role must be rejected.");
         var customer = CreateHotelCheckInScenario(staffRole: null);
         Check(await CodeAsync(customer, new CurrentUser(Guid.NewGuid(), UserRole.Customer)) == ErrorCodes.Forbidden, "A customer must not check in a stay.");
@@ -9885,6 +9886,58 @@ var tests = new (string Name, Func<Task> Run)[]
             .OfType<Microsoft.AspNetCore.Authorization.AuthorizeAttribute>().FirstOrDefault();
         Check(post?.Template == "{id}/unlock-booking", "UnlockBooking must be bound to POST {id}/unlock-booking.");
         Check(authorize?.Policy == AuthorizationPolicies.Manager, "UnlockBooking must require the Manager policy.");
+    }),
+    ("AccountService.SearchCustomersAsync gives a manager only locked customers, a receptionist every customer and refuses a customer", async () =>
+    {
+        var lockedId = Guid.NewGuid();
+        var openId = Guid.NewGuid();
+        var accounts = new TestAccountRepo(new List<Guid> { lockedId });
+        accounts.KnownCustomerIds.Add(lockedId);
+        accounts.KnownCustomerIds.Add(openId);
+        var service = new AccountService(accounts);
+
+        var asManager = await service.SearchCustomersAsync(
+            new CurrentUser(Guid.NewGuid(), UserRole.Manager), " 0908 112-456 ", 2, 10);
+        var asReceptionist = await service.SearchCustomersAsync(
+            new CurrentUser(Guid.NewGuid(), UserRole.Staff), null, 1, 20);
+        var asCustomer = await FailureCodeAsync(() => service.SearchCustomersAsync(
+            new CurrentUser(Guid.NewGuid(), UserRole.Customer), null, 1, 20));
+
+        Check(accounts.Searches.Count == 2, "A refused customer must not reach the repository.");
+        Check(accounts.Searches[0].Phone == "0908112456" && accounts.Searches[0].OnlyLocked
+                && accounts.Searches[0].Page == 2 && accounts.Searches[0].PageSize == 10,
+            "A manager search must be normalized, paged and limited to locked customers.");
+        Check(accounts.Searches[1].Phone is null && !accounts.Searches[1].OnlyLocked,
+            "A receptionist search without a term must not be limited.");
+        Check(asManager.Items.Select(x => x.CustomerId).SequenceEqual(new[] { lockedId })
+                && asManager.Items.All(x => x.IsBookingLocked),
+            "A manager must only receive locked customers.");
+        Check(asReceptionist.Items.Count == 2, "A receptionist must receive every customer.");
+        Check(asCustomer == ErrorCodes.Forbidden, "A customer must be refused with FORBIDDEN.");
+    }),
+    ("CustomersController.Search requires ReceptionistOrManager, keeps walk-in receptionist-only and gives a manager only locked customers", async () =>
+    {
+        var lockedId = Guid.NewGuid();
+        var openId = Guid.NewGuid();
+        var accounts = new TestAccountRepo(new List<Guid> { lockedId });
+        accounts.KnownCustomerIds.Add(lockedId);
+        accounts.KnownCustomerIds.Add(openId);
+        var controller = CreateCustomersController(
+            new AccountService(accounts), new CurrentUser(Guid.NewGuid(), UserRole.Manager));
+
+        var result = await controller.Search(new ListCustomersQuery(), CancellationToken.None) as OkObjectResult;
+        var page = result?.Value as PagedResult<CustomerSummary>;
+        Check(page is not null && page.Items.Count == 1 && page.Items[0].CustomerId == lockedId && page.Items[0].IsBookingLocked,
+            "A manager must receive only the locked customer with 200.");
+
+        Microsoft.AspNetCore.Authorization.AuthorizeAttribute? PolicyOf(string name) =>
+            typeof(CustomersController).GetMethod(name)?.GetCustomAttributes(typeof(Microsoft.AspNetCore.Authorization.AuthorizeAttribute), true)
+                .OfType<Microsoft.AspNetCore.Authorization.AuthorizeAttribute>().FirstOrDefault();
+
+        Check(PolicyOf(nameof(CustomersController.Search))?.Policy == AuthorizationPolicies.ReceptionistOrManager,
+            "Search must require the ReceptionistOrManager policy.");
+        Check(PolicyOf(nameof(CustomersController.CreateWalkIn))?.Policy == AuthorizationPolicies.Receptionist,
+            "CreateWalkIn must stay receptionist-only.");
     }),
 };
 
@@ -11703,6 +11756,7 @@ sealed class TestAccountRepo(List<Guid>? lockedCustomerIds = null) : IAccountRep
 
     public List<Guid> KnownCustomerIds { get; } = [];
     public List<Guid> UnlockCalls { get; } = [];
+    public List<(string? Phone, bool OnlyLocked, int Page, int PageSize)> Searches { get; } = [];
 
     public Task<UnlockBookingResult> UnlockBookingAsync(Guid customerId, CancellationToken ct = default)
     {
@@ -11715,8 +11769,15 @@ sealed class TestAccountRepo(List<Guid>? lockedCustomerIds = null) : IAccountRep
     }
 
     public Task<PagedResult<CustomerSummary>> SearchCustomersAsync(
-        string? phone, int page, int pageSize, CancellationToken ct = default) =>
-        throw new NotSupportedException();
+        string? phone, bool onlyLocked, int page, int pageSize, CancellationToken ct = default)
+    {
+        Searches.Add((phone, onlyLocked, page, pageSize));
+        var items = KnownCustomerIds
+            .Where(id => !onlyLocked || locked.Contains(id))
+            .Select(id => new CustomerSummary(id, "Khách hàng", "0900000000", null, locked.Contains(id)))
+            .ToList();
+        return Task.FromResult(new PagedResult<CustomerSummary>(items, page, pageSize, items.Count));
+    }
 
     public Task<Guid> CreateCustomerAccountAsync(
         string phone, string fullName, string? email, string password, CancellationToken ct = default) =>

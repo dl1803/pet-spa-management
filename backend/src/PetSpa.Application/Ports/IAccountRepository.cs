@@ -39,8 +39,9 @@ public interface IAccountRepository
     Task<Guid> CreateWalkInAsync(string fullName, string phone, CancellationToken ct = default);
 
     // phone = null: lấy tất cả. Tìm theo số điện thoại chứa chuỗi tìm.
+    // onlyLocked = true: chỉ khách đang bị khóa tự đặt lịch (quản lý, FR-BOOK-07).
     Task<PagedResult<CustomerSummary>> SearchCustomersAsync(
-        string? phone, int page, int pageSize, CancellationToken ct = default);
+        string? phone, bool onlyLocked, int page, int pageSize, CancellationToken ct = default);
 
     // Đặt Customer.IsBookingLocked = false bằng một câu cập nhật có điều kiện (chỉ khi đang bị khóa).
     // Không có khách -> NotFound; khách không bị khóa -> NotLocked.

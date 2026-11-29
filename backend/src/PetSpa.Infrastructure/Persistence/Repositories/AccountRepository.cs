@@ -146,9 +146,10 @@ public sealed class AccountRepository(UserManager<AppUser> userManager, AppDbCon
     }
 
     public async Task<PagedResult<CustomerSummary>> SearchCustomersAsync(
-        string? phone, int page, int pageSize, CancellationToken ct = default)
+        string? phone, bool onlyLocked, int page, int pageSize, CancellationToken ct = default)
     {
         var query = db.Set<Customer>().AsNoTracking();
+        if (onlyLocked) query = query.Where(c => c.IsBookingLocked);
         if (phone is not null) query = query.Where(c => c.Phone.Contains(phone));
 
         var total = await query.CountAsync(ct);
