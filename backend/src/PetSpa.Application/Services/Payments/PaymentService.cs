@@ -28,15 +28,55 @@ public sealed record PaymentCallbackResult(
     decimal? ExpectedAmount = null,
     decimal? ConfirmedAmount = null);
 
-public sealed class PaymentService(
-    IPaymentRepository payments,
-    IPaymentGateway gateway,
-    IConcurrencyGuard concurrency,
-    IStaffRoleReader staffRoles,
-    ICostConfirmationRepository costConfirmations,
-    AppointmentQueryService appointmentQueries = null!,
-    AppointmentNotifier notifier = null!)
+public sealed class PaymentService
 {
+    private readonly IPaymentRepository payments;
+    private readonly Func<IPaymentGateway> gatewayFactory;
+    private readonly IConcurrencyGuard concurrency;
+    private readonly IStaffRoleReader staffRoles;
+    private readonly ICostConfirmationRepository costConfirmations;
+    private readonly AppointmentQueryService appointmentQueries;
+    private readonly AppointmentNotifier notifier;
+    private IPaymentGateway? resolvedGateway;
+
+    public PaymentService(
+        IPaymentRepository payments,
+        IPaymentGateway gateway,
+        IConcurrencyGuard concurrency,
+        IStaffRoleReader staffRoles,
+        ICostConfirmationRepository costConfirmations,
+        AppointmentQueryService appointmentQueries = null!,
+        AppointmentNotifier notifier = null!)
+        : this(
+            payments,
+            () => gateway ?? throw new ArgumentNullException(nameof(gateway)),
+            concurrency,
+            staffRoles,
+            costConfirmations,
+            appointmentQueries,
+            notifier)
+    {
+        resolvedGateway = gateway;
+    }
+
+    internal PaymentService(
+        IPaymentRepository payments,
+        Func<IPaymentGateway> gatewayFactory,
+        IConcurrencyGuard concurrency,
+        IStaffRoleReader staffRoles,
+        ICostConfirmationRepository costConfirmations,
+        AppointmentQueryService appointmentQueries = null!,
+        AppointmentNotifier notifier = null!)
+    {
+        this.payments = payments;
+        this.gatewayFactory = gatewayFactory;
+        this.concurrency = concurrency;
+        this.staffRoles = staffRoles;
+        this.costConfirmations = costConfirmations;
+        this.appointmentQueries = appointmentQueries;
+        this.notifier = notifier;
+    }
+
     /// <summary>
     /// Constructor overload phục vụ kiểm thử cho các luồng thanh toán trực tuyến không dùng tới quầy.
     /// </summary>
@@ -47,6 +87,8 @@ public sealed class PaymentService(
         : this(payments, gateway, concurrency, null!, null!)
     {
     }
+
+    private IPaymentGateway Gateway => resolvedGateway ??= gatewayFactory();
 
     public async Task<PaymentStatus> RecordCounterAsync(
         CurrentUser user,
@@ -117,7 +159,7 @@ public sealed class PaymentService(
     {
         if (user.Role != UserRole.Customer) throw new BusinessException(ErrorCodes.Forbidden);
 
-        if (requestedGateway != gateway.Gateway)
+        if (requestedGateway != Gateway.Gateway)
             throw new BusinessException(ErrorCodes.ValidationError, "Cổng thanh toán không được hỗ trợ.");
 
         var found = await payments.FindWithOwnerAsync(paymentId, ct)
@@ -131,13 +173,13 @@ public sealed class PaymentService(
         {
             TxnId = txnId,
             PaymentId = found.Payment.PaymentId,
-            Gateway = gateway.Gateway,
+            Gateway = Gateway.Gateway,
             TxnRef = txnId.ToString("N"),
             RequestedAmount = found.Payment.Amount,
             CreatedAt = DateTimeOffset.UtcNow,
         };
 
-        var paymentUrl = gateway.CreatePaymentUrl(transaction, clientIp);
+        var paymentUrl = Gateway.CreatePaymentUrl(transaction, clientIp);
         await payments.AddTransactionAsync(transaction, ct);
 
         return new OnlinePaymentStart(paymentUrl, transaction.TxnRef);
@@ -145,13 +187,13 @@ public sealed class PaymentService(
 
     public bool VerifyIpnSignature(IReadOnlyDictionary<string, string> parameters)
     {
-        return gateway.VerifyCallbackSignature(parameters);
+        return Gateway.VerifyCallbackSignature(parameters);
     }
 
     public async Task<PaymentCallbackResult> ProcessCallbackAsync(
         IReadOnlyDictionary<string, string> parameters, CancellationToken ct = default)
     {
-        var callback = gateway.ReadCallback(parameters);
+        var callback = Gateway.ReadCallback(parameters);
         if (callback is null) return new PaymentCallbackResult(PaymentCallbackStatus.Malformed);
 
         var paymentId = await payments.FindPaymentIdByTxnRefAsync(callback.TxnRef, ct);

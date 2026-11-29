@@ -93,6 +93,14 @@ public sealed class CheckInService(
                 actualWeightKg,
                 (oldGroup, newGroup) => QuoteStayAsync(stay, found.Species, oldGroup, newGroup, ct),
                 ct);
+
+            if (payments is not null && weightCheck.Result != WeightCheckResult.NEEDS_CONFIRMATION)
+            {
+                var stayAmount = weightCheck.NewAmount
+                    ?? await QuoteSingleStayAsync(stay, found.Species, stay.SizeGroup, ct);
+                await EnsureUnpaidStayPaymentAsync(payments, stay.AppointmentId, stayAmount, ct);
+            }
+
             await hotelAssignments.UpdateHotelAppointmentAsync(stay, ct);
 
             return weightCheck;
@@ -255,6 +263,50 @@ public sealed class CheckInService(
         catch (InvalidOperationException ex)
         {
             throw new BusinessException(ErrorCodes.ValidationError, ex.Message);
+        }
+    }
+
+    private async Task<decimal> QuoteSingleStayAsync(
+        HotelAppointment stay, Species species, SizeGroup sizeGroup, CancellationToken ct)
+    {
+        var checkInDate = shopTimeZone.ToLocal(stay.PlannedCheckIn).Date;
+        var checkOutDate = shopTimeZone.ToLocal(stay.PlannedCheckOut).Date;
+        var pricing = await hotelCatalog.ListPricingAsync(ct);
+
+        try
+        {
+            return PricingService.StayAmount(species, sizeGroup, checkInDate, checkOutDate, pricing);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
+        {
+            throw new BusinessException(ErrorCodes.ValidationError, ex.Message);
+        }
+    }
+
+    internal static async Task EnsureUnpaidStayPaymentAsync(
+        IPaymentRepository payments, Guid appointmentId, decimal amount, CancellationToken ct)
+    {
+        var existing = (await payments.ListByAppointmentAsync(appointmentId, ct))
+            .FirstOrDefault(p => p.Kind == PaymentKind.Stay);
+
+        if (existing is null)
+        {
+            payments.Add(new Payment
+            {
+                PaymentId = Guid.NewGuid(),
+                AppointmentId = appointmentId,
+                Kind = PaymentKind.Stay,
+                Amount = amount,
+                Status = PaymentStatus.Unpaid,
+            });
+            return;
+        }
+
+        if (existing.Status == PaymentStatus.Unpaid)
+        {
+            var tracked = await payments.FindForUpdateAsync(existing.PaymentId, ct);
+            if (tracked is not null && tracked.Payment.Status == PaymentStatus.Unpaid)
+                tracked.Payment.Amount = amount;
         }
     }
 

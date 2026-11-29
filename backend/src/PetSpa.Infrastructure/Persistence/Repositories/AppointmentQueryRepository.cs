@@ -11,7 +11,7 @@ public sealed class AppointmentQueryRepository(AppDbContext db, ShopTimeZone sho
 {
     public async Task<PagedResult<AppointmentListItem>> ListByCustomerUserAsync(
         Guid customerUserId, AppointmentType? type, AppointmentStatus? status, Guid? petId, DateOnly? date, int page, int pageSize,
-        CancellationToken ct = default)
+        CancellationToken ct = default, bool? overdue = null)
     {
         var appointments = db.Set<Appointment>().AsNoTracking();
 
@@ -23,6 +23,7 @@ public sealed class AppointmentQueryRepository(AppDbContext db, ShopTimeZone sho
         if (petId is { } wantedPetId) appointments = appointments.Where(a => a.PetId == wantedPetId);
 
         appointments = WhereInDay(appointments, date, type);
+        appointments = WhereOverdue(appointments, overdue);
 
         // Phạm vi theo token (BR-16): chỉ lịch của khách có Customer.UserId trùng người gọi.
         var query =
@@ -46,7 +47,7 @@ public sealed class AppointmentQueryRepository(AppDbContext db, ShopTimeZone sho
 
     public async Task<PagedResult<AppointmentListItem>> ListAllAsync(
         AppointmentType? type, AppointmentStatus? status, Guid? petId, DateOnly? date, int page, int pageSize,
-        CancellationToken ct = default)
+        CancellationToken ct = default, bool? overdue = null)
     {
         var appointments = db.Set<Appointment>().AsNoTracking();
 
@@ -58,6 +59,7 @@ public sealed class AppointmentQueryRepository(AppDbContext db, ShopTimeZone sho
         if (petId is { } wantedPetId) appointments = appointments.Where(a => a.PetId == wantedPetId);
 
         appointments = WhereInDay(appointments, date, type);
+        appointments = WhereOverdue(appointments, overdue);
 
         var query =
             from a in appointments
@@ -79,7 +81,7 @@ public sealed class AppointmentQueryRepository(AppDbContext db, ShopTimeZone sho
 
     public async Task<PagedResult<AppointmentListItem>> ListBySpaStaffUserAsync(
         Guid staffUserId, AppointmentType? type, AppointmentStatus? status, Guid? petId, DateOnly? date, int page, int pageSize,
-        CancellationToken ct = default)
+        CancellationToken ct = default, bool? overdue = null)
     {
         var appointments = db.Set<Appointment>().AsNoTracking();
 
@@ -91,6 +93,7 @@ public sealed class AppointmentQueryRepository(AppDbContext db, ShopTimeZone sho
         if (petId is { } wantedPetId) appointments = appointments.Where(a => a.PetId == wantedPetId);
 
         appointments = WhereInDay(appointments, date, AppointmentType.Spa);
+        appointments = WhereOverdue(appointments, overdue);
 
         var query =
             from a in appointments
@@ -138,9 +141,17 @@ public sealed class AppointmentQueryRepository(AppDbContext db, ShopTimeZone sho
 
         if (row is null) return null;
 
+        var pendingConfirmation = await db.Set<CostConfirmation>().AsNoTracking()
+            .Where(c => c.AppointmentId == appointmentId && c.Status == ConfirmationStatus.Pending)
+            .OrderByDescending(c => c.CreatedAt)
+            .Select(c => new PendingCostConfirmationData(
+                c.ConfirmationId, c.ActualWeightKg, c.NewSizeGroup, c.OldAmount, c.NewAmount, c.ExpiresAt))
+            .FirstOrDefaultAsync(ct);
+
         // Dịch vụ và nhân viên chỉ có ở lịch spa.
         if (row.Appointment is not SpaAppointment)
-            return new AppointmentDetailData(row.Appointment, row.OwnerUserId, row.PetName, [], [], row.CustomerName);
+            return new AppointmentDetailData(
+                row.Appointment, row.OwnerUserId, row.PetName, [], [], row.CustomerName, pendingConfirmation);
 
         var serviceRows = await (
             from s in db.Set<AppointmentService>().AsNoTracking()
@@ -164,7 +175,8 @@ public sealed class AppointmentQueryRepository(AppDbContext db, ShopTimeZone sho
             row.PetName,
             serviceRows.Select(r => new AppointmentServiceLine(r.ServiceId, r.Name, r.IsDone, r.DoneAt, r.Note)).ToList(),
             staffRows.Select(r => new AppointmentStaffLine(r.StaffId, r.FullName, r.IsHolding, r.AssignedAt)).ToList(),
-            row.CustomerName);
+            row.CustomerName,
+            pendingConfirmation);
     }
 
     public Task<AppointmentType?> FindTypeAsync(Guid appointmentId, CancellationToken ct = default) =>
@@ -203,6 +215,18 @@ public sealed class AppointmentQueryRepository(AppDbContext db, ShopTimeZone sho
         var allSpaIds = SpaIds();
         var allStayIds = StayIds();
         return appointments.Where(a => allSpaIds.Contains(a.AppointmentId) || allStayIds.Contains(a.AppointmentId));
+    }
+
+    internal IQueryable<Appointment> WhereOverdue(IQueryable<Appointment> appointments, bool? overdue)
+    {
+        if (overdue != true) return appointments;
+
+        var now = DateTimeOffset.UtcNow;
+        var overdueStayIds = db.Set<HotelAppointment>().AsNoTracking()
+            .Where(h => h.Status == AppointmentStatus.InStay && h.PlannedCheckOut < now)
+            .Select(h => h.AppointmentId);
+
+        return appointments.Where(a => overdueStayIds.Contains(a.AppointmentId));
     }
 }
 

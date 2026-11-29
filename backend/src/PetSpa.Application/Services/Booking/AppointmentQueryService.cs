@@ -14,10 +14,10 @@ public sealed class AppointmentQueryService(
 {
     public async Task<PagedResult<AppointmentListItem>> ListAsync(
         CurrentUser user, AppointmentType? type, AppointmentStatus? status, Guid? petId, int page, int pageSize,
-        DateOnly? date = null, CancellationToken ct = default)
+        DateOnly? date = null, CancellationToken ct = default, bool? overdue = null)
     {
         if (user.Role == UserRole.Manager)
-            return await appointments.ListAllAsync(type, status, petId, date, page, pageSize, ct);
+            return await appointments.ListAllAsync(type, status, petId, date, page, pageSize, ct, overdue);
 
         if (user.Role == UserRole.Staff)
         {
@@ -25,8 +25,8 @@ public sealed class AppointmentQueryService(
                 ?? throw new BusinessException(ErrorCodes.Forbidden);
 
             return staffRole == StaffRole.Receptionist
-                ? await appointments.ListAllAsync(type, status, petId, date, page, pageSize, ct)
-                : await appointments.ListBySpaStaffUserAsync(user.UserId, type, status, petId, date, page, pageSize, ct);
+                ? await appointments.ListAllAsync(type, status, petId, date, page, pageSize, ct, overdue)
+                : await appointments.ListBySpaStaffUserAsync(user.UserId, type, status, petId, date, page, pageSize, ct, overdue);
         }
 
         EnsureCustomer(user);
@@ -40,7 +40,7 @@ public sealed class AppointmentQueryService(
             OwnershipGuard.EnsureOwner(user, pet.OwnerUserId);
         }
 
-        return await appointments.ListByCustomerUserAsync(user.UserId, type, status, petId, date, page, pageSize, ct);
+        return await appointments.ListByCustomerUserAsync(user.UserId, type, status, petId, date, page, pageSize, ct, overdue);
     }
 
     public async Task<AppointmentDetailData> GetAsync(

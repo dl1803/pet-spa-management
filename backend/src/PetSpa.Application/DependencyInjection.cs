@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using PetSpa.Application.Ports;
 using PetSpa.Application.Services;
 using PetSpa.Application.Services.Assignment;
 using PetSpa.Application.Services.Auth;
@@ -24,7 +25,14 @@ public static class DependencyInjection
         services.AddScoped<NotificationService>();
         services.AddScoped<AppointmentNotifier>();
         services.AddScoped<AppointmentQueryService>();
-        services.AddScoped<PaymentService>();
+        services.AddScoped<PaymentService>(sp => new PaymentService(
+            sp.GetRequiredService<IPaymentRepository>(),
+            () => sp.GetRequiredService<IPaymentGateway>(),
+            sp.GetRequiredService<IConcurrencyGuard>(),
+            sp.GetRequiredService<IStaffRoleReader>(),
+            sp.GetRequiredService<ICostConfirmationRepository>(),
+            sp.GetRequiredService<AppointmentQueryService>(),
+            sp.GetRequiredService<AppointmentNotifier>()));
         services.AddScoped<AssignmentService>();
         services.AddScoped<CheckInService>();
         services.AddScoped<CheckOutService>();

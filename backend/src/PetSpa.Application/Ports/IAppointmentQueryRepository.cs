@@ -13,6 +13,15 @@ public sealed record AppointmentServiceLine(Guid ServiceId, string Name, bool Is
 // Nhân viên được phân công cho một lịch spa kèm họ tên (API-Notes mục 8 #2).
 public sealed record AppointmentStaffLine(Guid StaffId, string FullName, bool IsHolding, DateTimeOffset AssignedAt);
 
+// Yêu cầu xác nhận chi phí mới đang chờ phản hồi (nếu có).
+public sealed record PendingCostConfirmationData(
+    Guid ConfirmationId,
+    decimal ActualWeightKg,
+    SizeGroup NewSizeGroup,
+    decimal OldAmount,
+    decimal NewAmount,
+    DateTimeOffset ExpiresAt);
+
 // Chi tiết một lịch hẹn; OwnerUserId là tài khoản của khách sở hữu (null nếu khách vãng lai) để kiểm tra BR-16.
 public sealed record AppointmentDetailData(
     Appointment Appointment,
@@ -20,7 +29,8 @@ public sealed record AppointmentDetailData(
     string PetName,
     IReadOnlyList<AppointmentServiceLine> Services,
     IReadOnlyList<AppointmentStaffLine> Staff,
-    string CustomerName = "");
+    string CustomerName = "",
+    PendingCostConfirmationData? PendingCostConfirmation = null);
 
 // Port đọc lịch hẹn (UC-11). Chỉ đọc, không ghi.
 public interface IAppointmentQueryRepository
@@ -29,15 +39,15 @@ public interface IAppointmentQueryRepository
     // petId: chỉ lấy lịch của thú cưng này (xem lịch sử sử dụng dịch vụ).
     Task<PagedResult<AppointmentListItem>> ListByCustomerUserAsync(
         Guid customerUserId, AppointmentType? type, AppointmentStatus? status, Guid? petId, DateOnly? date, int page, int pageSize,
-        CancellationToken ct = default);
+        CancellationToken ct = default, bool? overdue = null);
 
     Task<PagedResult<AppointmentListItem>> ListAllAsync(
         AppointmentType? type, AppointmentStatus? status, Guid? petId, DateOnly? date, int page, int pageSize,
-        CancellationToken ct = default);
+        CancellationToken ct = default, bool? overdue = null);
 
     Task<PagedResult<AppointmentListItem>> ListBySpaStaffUserAsync(
         Guid staffUserId, AppointmentType? type, AppointmentStatus? status, Guid? petId, DateOnly? date, int page, int pageSize,
-        CancellationToken ct = default);
+        CancellationToken ct = default, bool? overdue = null);
 
     Task<bool> IsAssignedToSpaStaffAsync(Guid appointmentId, Guid staffUserId, CancellationToken ct = default);
 

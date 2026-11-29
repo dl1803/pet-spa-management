@@ -16,7 +16,8 @@ public sealed class CostConfirmationService(
     IHotelAssignmentRepository hotelAssignments,
     IConcurrencyGuard concurrency,
     IStaffRoleReader staffRoles,
-    AppointmentNotifier notifier)
+    AppointmentNotifier notifier,
+    IPaymentRepository? payments = null)
 {
     public async Task<CostConfirmationResult> RespondAsync(
         CurrentUser user, Guid appointmentId, bool accept, CancellationToken ct = default)
@@ -73,6 +74,9 @@ public sealed class CostConfirmationService(
         {
             var cage = stay.CageId is { } cageId ? await hotelAssignments.FindCageAsync(cageId, ct) : null;
             cageSuitable = stay.IsCageSuitable(cage, pet.Species);
+
+            if (payments is not null)
+                await CheckInService.EnsureUnpaidStayPaymentAsync(payments, stay.AppointmentId, confirmation.NewAmount, ct);
         }
 
         await costConfirmations.SaveChangesAsync(ct);

@@ -11,6 +11,7 @@ public sealed class ListAppointmentsQuery
     public AppointmentStatus? Status { get; init; }
     public Guid? PetId { get; init; }
     public DateOnly? Date { get; init; }
+    public bool? Overdue { get; init; }
     public int Page { get; init; } = 1;
     public int PageSize { get; init; } = 20;
 }
@@ -74,24 +75,44 @@ public sealed record AppointmentServiceItemResponse(
 public sealed record AppointmentStaffItemResponse(
     Guid StaffId, string FullName, bool IsHolding, DateTimeOffset AssignedAt);
 
-// Chi tiết lịch hẹn (khớp schema AppointmentDetail trong openapi): các trường của lịch hẹn, thêm services và staff.
+public sealed record PendingCostConfirmationResponse(
+    Guid ConfirmationId,
+    decimal ActualWeightKg,
+    SizeGroup NewSizeGroup,
+    long OldAmount,
+    long NewAmount,
+    DateTimeOffset ExpiresAt);
+
+// Chi tiết lịch hẹn (khớp schema AppointmentDetail trong openapi): các trường của lịch hẹn, thêm services, staff và pendingCostConfirmation.
 public sealed record AppointmentDetailResponse : AppointmentResponse
 {
     public AppointmentDetailResponse(
         AppointmentResponse appointment,
         IReadOnlyList<AppointmentServiceItemResponse> services,
-        IReadOnlyList<AppointmentStaffItemResponse> staff) : base(appointment)
+        IReadOnlyList<AppointmentStaffItemResponse> staff,
+        PendingCostConfirmationResponse? pendingCostConfirmation = null) : base(appointment)
     {
         Services = services;
         Staff = staff;
+        PendingCostConfirmation = pendingCostConfirmation;
     }
 
     public IReadOnlyList<AppointmentServiceItemResponse> Services { get; init; }
     public IReadOnlyList<AppointmentStaffItemResponse> Staff { get; init; }
+    public PendingCostConfirmationResponse? PendingCostConfirmation { get; init; }
 
     public static AppointmentDetailResponse From(AppointmentDetailData data) => new(
         AppointmentResponse.From(data.Appointment, data.PetName, data.CustomerName),
         data.Services.Select(s => new AppointmentServiceItemResponse(s.ServiceId, s.Name, s.IsDone, s.DoneAt, s.Note)).ToList(),
-        data.Staff.Select(s => new AppointmentStaffItemResponse(s.StaffId, s.FullName, s.IsHolding, s.AssignedAt)).ToList());
+        data.Staff.Select(s => new AppointmentStaffItemResponse(s.StaffId, s.FullName, s.IsHolding, s.AssignedAt)).ToList(),
+        data.PendingCostConfirmation is { } pending
+            ? new PendingCostConfirmationResponse(
+                pending.ConfirmationId,
+                pending.ActualWeightKg,
+                pending.NewSizeGroup,
+                (long)pending.OldAmount,
+                (long)pending.NewAmount,
+                pending.ExpiresAt)
+            : null);
 }
 

@@ -10032,6 +10032,136 @@ var tests = new (string Name, Func<Task> Run)[]
         Check(await FailureCodeAsync(() => accountService.UnlockBookingAsync(manager, customerId)) == ErrorCodes.CustomerNotLocked,
             "Unlocking an already unlocked customer must be CUSTOMER_NOT_LOCKED.");
     }),
+    ("PaymentService resolved from DI without Payment__Vnpay__* does not fail ListByAppointmentAsync", () =>
+    {
+        var settings = new Dictionary<string, string?>
+        {
+            ["ConnectionStrings:Default"] = "Host=localhost;Database=petspa;Username=test;Password=test",
+            ["Jwt:SigningKey"] = "this-is-a-valid-32-byte-secret-key-12345",
+            ["Jwt:AccessTokenMinutes"] = "15",
+            ["Jwt:RefreshTokenDays"] = "7",
+        };
+        var services = new ServiceCollection();
+        services.AddApplication();
+        PetSpa.Infrastructure.DependencyInjection.AddInfrastructure(
+            services, new ConfigurationBuilder().AddInMemoryCollection(settings).Build());
+
+        using var provider = services.BuildServiceProvider();
+        using var scope = provider.CreateScope();
+        var resolved = scope.ServiceProvider.GetRequiredService<PaymentService>();
+        Check(resolved is not null,
+            "PaymentService must resolve from DI even when Payment__Vnpay__* is not configured.");
+        return Task.CompletedTask;
+    }),
+    ("CheckInService.CheckHotelWeightAsync and CostConfirmationService create PaymentKind.Stay for HotelAppointment", async () =>
+    {
+        var staffUser = new CurrentUser(Guid.NewGuid(), UserRole.Staff);
+        var customerUserId = Guid.NewGuid();
+        var customer = new CurrentUser(customerUserId, UserRole.Customer);
+        // 1) OK -> creates Unpaid Stay payment with current group's amount
+        var okPet = WeightTestCat(2.8m, SizeGroup.Small);
+        var okStay = WeightTestHotel(okPet.PetId, SizeGroup.Small, AppointmentStatus.Confirmed);
+        var okNights = DateOnly.FromDateTime(okStay.PlannedCheckOut.UtcDateTime).DayNumber
+            - DateOnly.FromDateTime(okStay.PlannedCheckIn.UtcDateTime).DayNumber;
+        var okPayments = new TestPaymentRepo(null);
+        var okService = new CheckInService(
+            new TestAssignmentRepo(null, [], [], new Dictionary<Guid, int>()),
+            new TestConcurrencyGuard(),
+            new TestStaffRoleReader(StaffRole.Receptionist),
+            WeightTestPetRepo(okPet),
+            new TestHotelAssignmentRepo(null, [], []) { Appointment = okStay, AppointmentSpecies = Species.Cat },
+            WeightTestHotelCatalog(),
+            new ShopTimeZone(TimeZoneInfo.Utc),
+            new TestCostConfirmationRepo(),
+            okPayments);
+        var okOutcome = await okService.CheckHotelWeightAsync(staffUser, okStay.AppointmentId, 3.2m);
+        Check(okOutcome.Result == WeightCheckResult.OK
+                && okPayments.AddedPayments.Count == 1
+                && okPayments.AddedPayments[0].Kind == PaymentKind.Stay
+                && okPayments.AddedPayments[0].Status == PaymentStatus.Unpaid
+                && okPayments.AddedPayments[0].Amount == okNights * 120000m,
+            "OK weight check on hotel appointment must create an Unpaid Stay payment.");
+
+        // 2) NEEDS_CONFIRMATION -> does not create Stay until customer accepts
+        var confirmPet = WeightTestCat(2.8m, SizeGroup.Small);
+        var confirmStay = WeightTestHotel(confirmPet.PetId, SizeGroup.Small, AppointmentStatus.Confirmed);
+        var confirmPayments = new TestPaymentRepo(null);
+        var costRepo = new TestCostConfirmationRepo();
+        var confirmService = new CheckInService(
+            new TestAssignmentRepo(null, [], [], new Dictionary<Guid, int>()),
+            new TestConcurrencyGuard(),
+            new TestStaffRoleReader(StaffRole.Receptionist),
+            WeightTestPetRepo(confirmPet),
+            new TestHotelAssignmentRepo(null, [], []) { Appointment = confirmStay, AppointmentSpecies = Species.Cat },
+            WeightTestHotelCatalog(),
+            new ShopTimeZone(TimeZoneInfo.Utc),
+            costRepo,
+            confirmPayments);
+        var needsOutcome = await confirmService.CheckHotelWeightAsync(staffUser, confirmStay.AppointmentId, 3.4m);
+        Check(needsOutcome.Result == WeightCheckResult.NEEDS_CONFIRMATION && confirmPayments.AddedPayments.Count == 0,
+            "NEEDS_CONFIRMATION must not create Stay payment before customer accepts.");
+
+        var pending = costRepo.Items.Single();
+        var respondService = new CostConfirmationService(
+            new TestAppointmentChangeRepo(confirmStay, customerUserId, 15),
+            costRepo,
+            WeightTestPetRepo(confirmPet),
+            new TestHotelAssignmentRepo(null, [], []),
+            new TestConcurrencyGuard(),
+            new TestStaffRoleReader(StaffRole.Receptionist),
+            NoNotifier(),
+            confirmPayments);
+        await respondService.RespondAsync(customer, confirmStay.AppointmentId, accept: true);
+        Check(confirmPayments.AddedPayments.Count == 1
+                && confirmPayments.AddedPayments[0].Kind == PaymentKind.Stay
+                && confirmPayments.AddedPayments[0].Status == PaymentStatus.Unpaid
+                && confirmPayments.AddedPayments[0].Amount == pending.NewAmount,
+            "Accepting cost confirmation on hotel appointment must create an Unpaid Stay payment with NewAmount.");
+    }),
+    ("AppointmentDetailResponse.From includes PendingCostConfirmation when present", () =>
+    {
+        var stay = WeightTestHotel(Guid.NewGuid(), SizeGroup.Small, AppointmentStatus.Confirmed);
+        var expires = DateTimeOffset.UtcNow.AddMinutes(30);
+        var confirmationId = Guid.NewGuid();
+        var pending = new PendingCostConfirmationData(confirmationId, 4.2m, SizeGroup.Medium, 200000m, 300000m, expires);
+
+        var withPending = AppointmentDetailResponse.From(
+            new AppointmentDetailData(stay, Guid.NewGuid(), "Bong", [], [], "An", pending));
+        var withoutPending = AppointmentDetailResponse.From(
+            new AppointmentDetailData(stay, Guid.NewGuid(), "Bong", [], [], "An"));
+
+        Check(withPending.PendingCostConfirmation is not null
+                && withPending.PendingCostConfirmation.ConfirmationId == confirmationId
+                && withPending.PendingCostConfirmation.NewAmount == 300000m
+                && withoutPending.PendingCostConfirmation is null,
+            "AppointmentDetailResponse must map PendingCostConfirmation when present and null otherwise.");
+        return Task.CompletedTask;
+    }),
+    ("AppointmentQueryRepository.WhereOverdue: filters InStay appointments past PlannedCheckOut when overdue=true", () =>
+    {
+        var dbOptions = new DbContextOptionsBuilder<AppDbContext>()
+            .UseNpgsql("Host=localhost;Database=petspa;Username=test;Password=test")
+            .Options;
+        using var db = new AppDbContext(dbOptions);
+        var repo = new PetSpa.Infrastructure.Persistence.Repositories.AppointmentQueryRepository(db, new ShopTimeZone(TimeZoneInfo.Utc));
+        var baseQuery = db.Set<Appointment>().AsNoTracking();
+
+        static string WhereClause(string sql)
+        {
+            var marker = "WHERE ";
+            var index = sql.IndexOf(marker, StringComparison.Ordinal);
+            return index >= 0 ? sql[index..] : string.Empty;
+        }
+
+        var noOverdue = WhereClause(repo.WhereOverdue(baseQuery, null).ToQueryString());
+        Check(noOverdue.Length == 0, "Without overdue=true, WhereOverdue must not emit a WHERE clause.");
+
+        var overdueWhere = WhereClause(repo.WhereOverdue(baseQuery, true).ToQueryString());
+        Check(overdueWhere.Contains("\"Status\"", StringComparison.Ordinal)
+                && overdueWhere.Contains("\"PlannedCheckOut\"", StringComparison.Ordinal),
+            "With overdue=true, WhereOverdue must filter by InStay Status and PlannedCheckOut.");
+        return Task.CompletedTask;
+    }),
 };
 
 var failures = 0;
@@ -10756,7 +10886,7 @@ sealed class TestAppointmentQueryRepo : IAppointmentQueryRepository
 
     public Task<PagedResult<AppointmentListItem>> ListByCustomerUserAsync(
         Guid customerUserId, AppointmentType? type, AppointmentStatus? status, Guid? petId, DateOnly? date, int page, int pageSize,
-        CancellationToken ct = default)
+        CancellationToken ct = default, bool? overdue = null)
     {
         ListByCustomerCalls++;
         LastCustomerDate = date;
@@ -10765,7 +10895,7 @@ sealed class TestAppointmentQueryRepo : IAppointmentQueryRepository
 
     public Task<PagedResult<AppointmentListItem>> ListAllAsync(
         AppointmentType? type, AppointmentStatus? status, Guid? petId, DateOnly? date, int page, int pageSize,
-        CancellationToken ct = default)
+        CancellationToken ct = default, bool? overdue = null)
     {
         ListAllCalls++;
         LastListAllPetId = petId;
@@ -10775,7 +10905,7 @@ sealed class TestAppointmentQueryRepo : IAppointmentQueryRepository
 
     public Task<PagedResult<AppointmentListItem>> ListBySpaStaffUserAsync(
         Guid staffUserId, AppointmentType? type, AppointmentStatus? status, Guid? petId, DateOnly? date, int page, int pageSize,
-        CancellationToken ct = default)
+        CancellationToken ct = default, bool? overdue = null)
     {
         ListBySpaStaffCalls++;
         LastSpaStaffUserId = staffUserId;
