@@ -3,7 +3,12 @@ import { createServer } from "node:http";
 import test, { after, before } from "node:test";
 import { apiClient } from "../lib/api/client.ts";
 import { ApiError } from "../lib/api/errors.ts";
-import { checkInAppointment, respondCostConfirmation, weightCheckAppointment } from "../lib/api/endpoints/appointments.ts";
+import {
+  checkInAppointment,
+  checkInHotelAppointment,
+  respondCostConfirmation,
+  weightCheckAppointment,
+} from "../lib/api/endpoints/appointments.ts";
 import {
   forgetPendingCostConfirmation,
   getRememberedPendingCostConfirmation,
@@ -77,6 +82,25 @@ test("checkInAppointment gửi POST /check-in với { actualWeightKg } và trả
   assert.equal(requests[0].pathname, `/api/v1/appointments/${APPOINTMENT_ID}/check-in`);
   assert.match(requests[0].contentType, /^application\/json/);
   assert.deepEqual(jsonBody(requests[0]), { actualWeightKg: 11.2 });
+});
+
+test("checkInHotelAppointment gửi POST /check-in không body và trả { status: 'InStay' }", async () => {
+  const body = { status: "InStay" };
+  reply(200, body);
+  const result = await checkInHotelAppointment(APPOINTMENT_ID);
+  assert.deepEqual(result, body);
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].method, "POST");
+  assert.equal(requests[0].pathname, `/api/v1/appointments/${APPOINTMENT_ID}/check-in`);
+  assert.equal(requests[0].body.length, 0);
+});
+
+test("checkInHotelAppointment khi server trả 409 PAYMENT_NOT_DUE ném ApiError", async () => {
+  reply(409, { status: 409, code: "PAYMENT_NOT_DUE", title: "Chưa thanh toán", detail: "Chưa thu tiền lưu trú." });
+  await assert.rejects(
+    () => checkInHotelAppointment(APPOINTMENT_ID),
+    (error) => error instanceof ApiError && error.status === 409 && error.code === "PAYMENT_NOT_DUE",
+  );
 });
 
 test("weightCheckAppointment gửi POST /weight-check với { actualWeightKg } và trả weightCheck", async () => {

@@ -1,6 +1,5 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Alert } from "@/components/feedback/alert";
@@ -18,20 +17,21 @@ import { CheckOutPaymentsCard } from "@/features/reception-check-out/components/
 import { ReturnList } from "@/features/reception-check-out/components/return-list";
 import {
   canCheckOut,
-  CHECK_OUT_LIST_QUERY_KEY,
-  CHECK_OUT_QUERY_KEY,
   describeLateness,
+  findCheckOutCage,
   getCheckOutGate,
   getMinutesLate,
-  isConflictError,
   isNotFoundError,
   NOT_CHECK_OUT_STEP_MESSAGE,
-  selectTodayReturns,
   type CheckOutData,
 } from "@/features/reception-check-out/check-out";
-import { mockCheckOut, mockGetCheckOutData, mockListInStayAppointments } from "@/features/reception-check-out/mock-api";
+import { useInStayReturns } from "@/features/reception-check-out/use-in-stay-returns";
 import { useMinuteClock } from "@/features/reception-check-out/use-minute-clock";
 import { isForbiddenError } from "@/lib/api/errors";
+import { useAppointment, useCheckOutAppointment } from "@/lib/queries/appointments";
+import { useCages } from "@/lib/queries/cages";
+import { useAppointmentPayments } from "@/lib/queries/payments";
+import { usePet } from "@/lib/queries/pets";
 import { ROUTES } from "@/lib/routes";
 import { getStoreDateKey } from "@/lib/time";
 
@@ -62,15 +62,15 @@ function CheckOutSkeleton() {
 
 function ReturnPicker() {
   const [todayKey] = useState(() => getStoreDateKey(new Date()));
-  const query = useQuery({ queryKey: CHECK_OUT_LIST_QUERY_KEY, queryFn: mockListInStayAppointments });
+  const { items, error, retry } = useInStayReturns(todayKey);
 
-  if (query.data === undefined) {
-    if (!query.isError) return <CheckOutSkeleton />;
-    if (isForbiddenError(query.error)) return <ForbiddenState />;
+  if (items === null) {
+    if (error === null) return <CheckOutSkeleton />;
+    if (isForbiddenError(error)) return <ForbiddenState />;
     return (
       <div className="flex flex-col items-start gap-3">
-        <ErrorAlert error={query.error} className="w-full" />
-        <Button variant="secondary" onClick={() => void query.refetch()}>
+        <ErrorAlert error={error} className="w-full" />
+        <Button variant="secondary" onClick={retry}>
           Thử lại
         </Button>
       </div>
@@ -78,21 +78,25 @@ function ReturnPicker() {
   }
   return (
     <div className="max-w-[860px]">
-      <ReturnList items={selectTodayReturns(query.data, todayKey)} />
+      <ReturnList items={items} />
     </div>
   );
 }
 
 function CheckOutLoader({ appointmentId }: { appointmentId: string }) {
-  const query = useQuery({
-    queryKey: [...CHECK_OUT_QUERY_KEY, appointmentId],
-    queryFn: () => mockGetCheckOutData(appointmentId),
-  });
+  const appointmentQuery = useAppointment(appointmentId);
+  const appointment = appointmentQuery.data;
+  const petQuery = usePet(appointment?.petId ?? null);
+  const paymentsQuery = useAppointmentPayments(appointmentId);
+  const cagesQuery = useCages({ enabled: !!appointment?.cageId });
+  const pet = petQuery.data;
+  const payments = paymentsQuery.data;
 
-  if (query.data === undefined) {
-    if (!query.isError) return <CheckOutSkeleton />;
-    if (isForbiddenError(query.error)) return <ForbiddenState />;
-    if (isNotFoundError(query.error)) {
+  if (appointment === undefined || pet === undefined || payments === undefined) {
+    const failed = [appointmentQuery, petQuery, paymentsQuery].find((query) => query.data === undefined && query.isError);
+    if (failed === undefined) return <CheckOutSkeleton />;
+    if (isForbiddenError(failed.error)) return <ForbiddenState />;
+    if (failed !== petQuery && isNotFoundError(failed.error)) {
       return (
         <Card>
           <EmptyState
@@ -110,37 +114,36 @@ function CheckOutLoader({ appointmentId }: { appointmentId: string }) {
     }
     return (
       <div className="flex flex-col items-start gap-3">
-        <ErrorAlert error={query.error} className="w-full" />
-        <Button variant="secondary" onClick={() => void query.refetch()}>
+        <ErrorAlert error={failed.error} className="w-full" />
+        <Button variant="secondary" onClick={() => void failed.refetch()}>
           Thử lại
         </Button>
       </div>
     );
   }
-  return <CheckOutWorkspace data={query.data} />;
+
+  const data: CheckOutData = { appointment, pet, cage: findCheckOutCage(cagesQuery.data?.items, appointment.cageId), payments };
+  return <CheckOutWorkspace data={data} />;
 }
 
 function CheckOutWorkspace({ data }: { data: CheckOutData }) {
   const { appointment, pet, cage, payments } = data;
   const appointmentId = appointment.appointmentId;
   const router = useRouter();
-  const queryClient = useQueryClient();
   const { showSuccess } = useToast();
   const nowMs = useMinuteClock();
 
-  const mutation = useMutation({
-    mutationFn: () => mockCheckOut(appointmentId),
-    onSuccess: () => {
-      showSuccess(cage !== null ? `Đã trả ${pet.name} cho khách. Chuồng ${cage.code} đã trống.` : `Đã trả ${pet.name} cho khách`);
-      void queryClient.invalidateQueries({ queryKey: ["cages"] });
-      void queryClient.invalidateQueries({ queryKey: CHECK_OUT_QUERY_KEY });
-      router.push(ROUTES.cages);
-    },
-    // Tải lại các khoản thanh toán: lần xác nhận bị từ chối vì phí trả muộn chưa thu là lúc khoản phí này xuất hiện.
-    onError: (error) => {
-      if (isConflictError(error)) void queryClient.invalidateQueries({ queryKey: [...CHECK_OUT_QUERY_KEY, appointmentId] });
-    },
-  });
+  const mutation = useCheckOutAppointment();
+
+  function handleConfirm() {
+    if (mutation.isPending) return;
+    mutation.mutate(appointmentId, {
+      onSuccess: () => {
+        showSuccess(cage !== null ? `Đã trả ${pet.name} cho khách. Chuồng ${cage.code} đã trống.` : `Đã trả ${pet.name} cho khách`);
+        router.push(ROUTES.cages);
+      },
+    });
+  }
 
   if (!canCheckOut(appointment)) {
     return (
@@ -185,7 +188,7 @@ function CheckOutWorkspace({ data }: { data: CheckOutData }) {
           cageCode={cage?.code ?? null}
           isSubmitting={mutation.isPending}
           error={mutation.error}
-          onConfirm={() => mutation.mutate()}
+          onConfirm={handleConfirm}
         />
       </aside>
     </div>

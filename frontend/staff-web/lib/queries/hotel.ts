@@ -16,6 +16,6 @@ export function useHotelAvailability(params: GetHotelAvailabilityParams | null) 
   });
 }
 
-export function useHotelPricing() {
-  return useQuery({ queryKey: hotelKeys.pricing, queryFn: getHotelPricing });
+export function useHotelPricing(options?: { enabled?: boolean }) {
+  return useQuery({ queryKey: hotelKeys.pricing, queryFn: getHotelPricing, enabled: options?.enabled });
 }

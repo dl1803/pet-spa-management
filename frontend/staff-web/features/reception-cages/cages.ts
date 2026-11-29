@@ -2,8 +2,6 @@ import type { Cage, SizeGroup, Species } from "@/lib/api/types";
 import { SIZE_GROUP_LABELS, SPECIES_LABELS } from "@/lib/labels";
 import { getStoreDateKey } from "@/lib/time";
 
-export const CAGES_QUERY_KEY = ["cages"] as const;
-
 export type CageState = "empty" | "occupied" | "inactive";
 export type SpeciesFilter = "all" | Species;
 export type SizeFilter = "all" | SizeGroup;

@@ -1,6 +1,5 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { ErrorAlert } from "@/components/feedback/error-alert";
 import { ForbiddenState } from "@/components/feedback/forbidden-state";
@@ -12,7 +11,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { CageCard } from "@/features/reception-cages/components/cage-card";
 import { CageFiltersBar } from "@/features/reception-cages/components/cage-filters";
 import {
-  CAGES_QUERY_KEY,
   countCages,
   DEFAULT_CAGE_FILTERS,
   describeCageCounts,
@@ -20,9 +18,11 @@ import {
   findReturnAppointmentId,
   isReturnToday,
   type CageFilters,
+  type InStayRef,
 } from "@/features/reception-cages/cages";
-import { mockListCages, mockListInStayRefs } from "@/features/reception-cages/mock-api";
 import { isForbiddenError } from "@/lib/api/errors";
+import { useInStayAppointments } from "@/lib/queries/appointments";
+import { useCages } from "@/lib/queries/cages";
 import { ROUTES, withQuery } from "@/lib/routes";
 import { getStoreDateKey } from "@/lib/time";
 
@@ -32,12 +32,9 @@ const LOADING_TEXT = "Đang tải tình trạng chuồng…";
 export function CagesScreen() {
   const [todayKey] = useState(() => getStoreDateKey(new Date()));
   const [filters, setFilters] = useState<CageFilters>(DEFAULT_CAGE_FILTERS);
-  const cagesQuery = useQuery({ queryKey: CAGES_QUERY_KEY, queryFn: mockListCages });
-  const cages = cagesQuery.data;
-  const inStayQuery = useQuery({
-    queryKey: [...CAGES_QUERY_KEY, "in-stay"],
-    queryFn: mockListInStayRefs,
-  });
+  const cagesQuery = useCages();
+  const cages = cagesQuery.data?.items;
+  const inStayQuery = useInStayAppointments();
 
   if (cages === undefined) {
     if (cagesQuery.isError) {
@@ -77,7 +74,7 @@ export function CagesScreen() {
   }
 
   const visibleCages = filterCages(cages, filters);
-  const inStayRefs = inStayQuery.data ?? [];
+  const inStayRefs: InStayRef[] = (inStayQuery.data?.items ?? []).map(({ appointmentId, petId }) => ({ appointmentId, petId }));
 
   return (
     <>

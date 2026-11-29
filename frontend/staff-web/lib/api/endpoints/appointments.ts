@@ -6,6 +6,7 @@ import type {
   AppointmentStatus,
   AppointmentType,
   CheckInResult,
+  CheckOutResult,
   CostConfirmationRespondRequest,
   HotelBookingCreated,
   HotelBookingRequest,
@@ -128,6 +129,21 @@ export type CheckInAppointmentVariables = {
 // 400 VALIDATION_ERROR, 404, 409 INVALID_TRANSITION (ngoài khoảng cho phép tiếp nhận), COST_CONFIRMATION_PENDING.
 export async function checkInAppointment({ appointmentId, request }: CheckInAppointmentVariables) {
   const { data } = await apiClient.post<CheckInResult>(`/appointments/${encodeURIComponent(appointmentId)}/check-in`, request);
+  return data;
+}
+
+// POST /appointments/{id}/check-in (checkInAppointment) cho lịch lưu trú: không body, Confirmed → InStay.
+// 404; 409 INVALID_TRANSITION (không ở Đã xác nhận, quá thời gian giữ chỗ, chưa đối chiếu cân nặng), COST_CONFIRMATION_PENDING, PAYMENT_NOT_DUE (chưa thu tiền lưu trú).
+export async function checkInHotelAppointment(appointmentId: string) {
+  const { data } = await apiClient.post<StatusResult>(`/appointments/${encodeURIComponent(appointmentId)}/check-in`);
+  return data;
+}
+
+// POST /appointments/{id}/check-out (checkOutAppointment): không body, InStay → Completed, giải phóng chuồng.
+// Trễ quá thời gian miễn phí: lần đầu backend tạo khoản LateFee chưa thu và trả 409 PAYMENT_NOT_DUE; thu khoản đó rồi gọi lại.
+// 404; 409 INVALID_TRANSITION (lịch không ở Đang lưu trú).
+export async function checkOutAppointment(appointmentId: string) {
+  const { data } = await apiClient.post<CheckOutResult>(`/appointments/${encodeURIComponent(appointmentId)}/check-out`);
   return data;
 }
 

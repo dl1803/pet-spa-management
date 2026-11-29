@@ -4,7 +4,7 @@ import test, { after, before } from "node:test";
 import { apiClient } from "../lib/api/client.ts";
 import { ApiError, isForbiddenError } from "../lib/api/errors.ts";
 import { getAppointment, listAppointments } from "../lib/api/endpoints/appointments.ts";
-import { appointmentKeys } from "../lib/queries/appointments.ts";
+import { appointmentKeys, IN_STAY_LIST_PARAMS } from "../lib/queries/appointments.ts";
 
 const requests = [];
 let nextResponse = { status: 200, body: {} };
@@ -121,4 +121,9 @@ test("appointmentKeys: all, list, detail có đúng cấu trúc", () => {
   assert.deepEqual(appointmentKeys.all, ["appointments"]);
   assert.deepEqual(appointmentKeys.list({ status: "Confirmed" }), ["appointments", "list", { status: "Confirmed" }]);
   assert.deepEqual(appointmentKeys.detail("x"), ["appointments", "detail", "x"]);
+  assert.deepEqual(appointmentKeys.payments("abc"), ["appointments", "detail", "abc", "payments"]);
+});
+
+test("IN_STAY_LIST_PARAMS có đúng tham số lọc lịch Đang lưu trú", () => {
+  assert.deepEqual(IN_STAY_LIST_PARAMS, { type: "Hotel", status: "InStay", pageSize: 100 });
 });

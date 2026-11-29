@@ -300,6 +300,13 @@ export type Cage = {
   occupant?: CageOccupant | null;
 };
 
+export type CagePage = {
+  page: number;
+  pageSize: number;
+  total: number;
+  items: Cage[];
+};
+
 export type WeightCheckResponse = {
   weightCheck: WeightCheck;
 };

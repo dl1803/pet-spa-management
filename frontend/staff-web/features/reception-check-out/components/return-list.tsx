@@ -2,12 +2,12 @@ import { PetAvatar } from "@/components/domain/pet-avatar";
 import { ButtonLink } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
-import type { CheckOutData } from "@/features/reception-check-out/check-out";
+import type { ReturnListItem } from "@/features/reception-check-out/check-out";
 import { formatTime } from "@/lib/format";
 import { ROUTES, withQuery } from "@/lib/routes";
 
 // Danh sách lịch trả hôm nay để chọn khi mở màn mà không kèm appointmentId.
-export function ReturnList({ items }: { items: CheckOutData[] }) {
+export function ReturnList({ items }: { items: ReturnListItem[] }) {
   if (items.length === 0) {
     return (
       <Card>

@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  buildStayCharge,
   COST_PENDING_LOCK_REASON,
   describeStayFormula,
   describeStayPaid,
   describeWeightOutcome,
+  findCageCode,
+  findStayRate,
   getCheckInPanel,
   getHotelCheckInGate,
   getRemainingSeconds,
@@ -14,6 +17,7 @@ import {
   isPaymentNotDueError,
   NOT_CHECK_IN_STEP_MESSAGE,
   resolvePendingCostConfirmation,
+  STAY_MISSING_LOCK_REASON,
   STAY_UNPAID_LOCK_REASON,
   WEIGHT_STEP_LOCK_REASON,
 } from "../features/reception-check-in/check-in.ts";
@@ -330,5 +334,63 @@ test("resolvePendingCostConfirmation: ưu tiên backend, ghép yêu cầu đã n
   assert.equal(resolvePendingCostConfirmation(inStay, remembered), inStay);
 
   assert.equal(getCheckInPanel(resolvePendingCostConfirmation(spa, remembered)).kind, "pending");
+});
+
+test("findStayRate: trả đúng đơn giá theo loài và nhóm kích cỡ; null khi pricing là undefined hoặc không khớp", () => {
+  const pricing = {
+    pricing: [
+      { species: "Dog", sizeGroup: "Small", pricePerNight: 100000, foodPerNight: 25000 },
+      { species: "Dog", sizeGroup: "Medium", pricePerNight: 120000, foodPerNight: 45000 },
+      { species: "Cat", sizeGroup: "Small", pricePerNight: 90000, foodPerNight: 20000 },
+    ],
+  };
+  assert.deepEqual(findStayRate(pricing, "Dog", "Small"), { pricePerNight: 100000, foodPerNight: 25000 });
+  assert.deepEqual(findStayRate(pricing, "Cat", "Small"), { pricePerNight: 90000, foodPerNight: 20000 });
+  assert.equal(findStayRate(undefined, "Dog", "Small"), null);
+  assert.equal(findStayRate(pricing, "Dog", "Large"), null);
+});
+
+test("buildStayCharge: chọn đúng khoản kind = 'Stay'; null khi chỉ có khoản khác hoặc mảng rỗng", () => {
+  const stayPayment = { paymentId: "pay-1", kind: "Stay", amount: 250000, status: "Paid" };
+  const latePayment = { paymentId: "pay-2", kind: "LateFee", amount: 50000, status: "Unpaid" };
+  const rate = { pricePerNight: 100000, foodPerNight: 25000 };
+
+  assert.deepEqual(buildStayCharge([latePayment, stayPayment], rate), { payment: stayPayment, rate });
+  assert.deepEqual(buildStayCharge([stayPayment], null), { payment: stayPayment, rate: null });
+  assert.equal(buildStayCharge([latePayment], rate), null);
+  assert.equal(buildStayCharge([], rate), null);
+});
+
+test("findCageCode: trả mã đúng; null khi cageId rỗng, cages undefined hoặc không có chuồng khớp", () => {
+  const cages = [
+    { cageId: "c-1", code: "A1", species: "Dog", sizeGroup: "Small", isActive: true },
+    { cageId: "c-2", code: "B1", species: "Dog", sizeGroup: "Medium", isActive: true },
+  ];
+  assert.equal(findCageCode(cages, "c-1"), "A1");
+  assert.equal(findCageCode(cages, "c-2"), "B1");
+  assert.equal(findCageCode(cages, null), null);
+  assert.equal(findCageCode(cages, undefined), null);
+  assert.equal(findCageCode(cages, ""), null);
+  assert.equal(findCageCode(undefined, "c-1"), null);
+  assert.equal(findCageCode(cages, "c-999"), null);
+});
+
+test("getHotelCheckInGate: stay = null trả ready = false kèm STAY_MISSING_LOCK_REASON", () => {
+  const byId = Object.fromEntries(createMockCheckInEntries(NOW).map((entry) => [entry.data.appointment.appointmentId, entry.data]));
+  const weighed = {
+    ...byId[ids.hotelCom],
+    appointment: { ...byId[ids.hotelCom].appointment, actualWeightKg: 1.45 },
+    stay: null,
+  };
+  assert.deepEqual(getHotelCheckInGate(weighed), { ready: false, reason: STAY_MISSING_LOCK_REASON });
+});
+
+test("describeStayFormula: trả null khi stay.rate là null", () => {
+  const appointment = {
+    plannedCheckIn: "2026-11-08T09:00:00Z",
+    plannedCheckOut: "2026-11-10T12:00:00Z",
+  };
+  const stay = { payment: { amount: 250000 }, rate: null };
+  assert.equal(describeStayFormula(appointment, stay), null);
 });
 

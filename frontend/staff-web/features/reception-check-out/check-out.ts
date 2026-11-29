@@ -1,6 +1,6 @@
 import type { IconName } from "@/components/icons";
 import { toApiError } from "@/lib/api/errors";
-import type { AppointmentDetail, Payment, PaymentKind, Pet, SizeGroup, Species } from "@/lib/api/types";
+import type { Appointment, AppointmentDetail, Cage, Payment, PaymentKind, Pet, SizeGroup, Species } from "@/lib/api/types";
 import { formatShortDate, formatTime } from "@/lib/format";
 import { PAYMENT_METHOD_LABELS, SIZE_GROUP_LABELS, SPECIES_LABELS } from "@/lib/labels";
 import { getStoreDateKey } from "@/lib/time";
@@ -16,8 +16,8 @@ export type CheckOutData = {
   payments: Payment[];
 };
 
-export const CHECK_OUT_QUERY_KEY = ["check-out"] as const;
-export const CHECK_OUT_LIST_QUERY_KEY = [...CHECK_OUT_QUERY_KEY, "in-stay"] as const;
+// Một dòng của danh sách lịch trả; CheckOutData là tập con thỏa kiểu này.
+export type ReturnListItem = { appointment: Appointment; pet: Pet; cage: CheckOutCage | null };
 
 export const NOT_CHECK_OUT_STEP_MESSAGE = "Lịch này không còn ở bước trả thú cưng.";
 export const STAY_UNPAID_LOCK_REASON = "Cần thu tiền lưu trú trước khi hoàn tất.";
@@ -89,12 +89,32 @@ export function describePaid(payment: Payment): string | null {
   return parts.length > 0 ? parts.join(", ") : null;
 }
 
+// Lịch Đang lưu trú có giờ trả dự kiến trong ngày todayKey.
+export function isReturningOn(appointment: Appointment, todayKey: string) {
+  return canCheckOut(appointment) && !!appointment.plannedCheckOut && getStoreDateKey(appointment.plannedCheckOut) === todayKey;
+}
+
 // Lịch Đang lưu trú có giờ trả dự kiến trong ngày todayKey, xếp theo giờ trả tăng dần.
-export function selectTodayReturns(items: CheckOutData[], todayKey: string): CheckOutData[] {
+export function selectTodayReturns<T extends ReturnListItem>(items: T[], todayKey: string): T[] {
   return items
-    .filter(({ appointment }) => canCheckOut(appointment) && !!appointment.plannedCheckOut && getStoreDateKey(appointment.plannedCheckOut) === todayKey)
+    .filter(({ appointment }) => isReturningOn(appointment, todayKey))
     .sort((a, b) => Date.parse(a.appointment.plannedCheckOut ?? "") - Date.parse(b.appointment.plannedCheckOut ?? ""));
 }
+
+// Chuồng của lịch theo cageId; null khi lịch chưa gán chuồng hoặc danh sách chuồng chưa tải.
+export function findCheckOutCage(cages: Cage[] | undefined, cageId: string | null | undefined): CheckOutCage | null {
+  if (!cageId) return null;
+  const cage = cages?.find((item) => item.cageId === cageId);
+  return cage ? { code: cage.code, species: cage.species, sizeGroup: cage.sizeGroup } : null;
+}
+
+export function isPaymentNotDueError(error: unknown) {
+  const { status, code } = toApiError(error);
+  return status === 409 && code === "PAYMENT_NOT_DUE";
+}
+
+export const LATE_FEE_REQUIRED_TITLE = "Phát sinh phí trả muộn";
+export const LATE_FEE_REQUIRED_BODY = "Hãy thu phí trả muộn ở màn Thanh toán, sau đó xác nhận trả thú cưng lần nữa.";
 
 export function isConflictError(error: unknown) {
   return toApiError(error).status === 409;

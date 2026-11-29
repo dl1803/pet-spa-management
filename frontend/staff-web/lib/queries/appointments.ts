@@ -1,6 +1,8 @@
 import { skipToken, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import {
   checkInAppointment,
+  checkInHotelAppointment,
+  checkOutAppointment,
   completeAppointment,
   createHotelAppointment,
   createSpaAppointment,
@@ -15,6 +17,7 @@ import {
   type ListAppointmentsParams,
 } from "@/lib/api/endpoints/appointments";
 import { toApiError } from "@/lib/api/errors";
+import { cageKeys } from "@/lib/queries/cages";
 import { hotelKeys } from "@/lib/queries/hotel";
 import {
   forgetPendingCostConfirmation,
@@ -60,6 +63,7 @@ export const appointmentKeys = {
   list: (params: ListAppointmentsParams) => ["appointments", "list", params] as const,
   detail: (appointmentId: string) => ["appointments", "detail", appointmentId] as const,
   photos: (appointmentId: string) => ["appointments", "detail", appointmentId, "photos"] as const,
+  payments: (appointmentId: string) => ["appointments", "detail", appointmentId, "payments"] as const,
 };
 
 type PollingOptions = {
@@ -73,6 +77,14 @@ export function useAppointments(params: ListAppointmentsParams, options: Polling
     queryFn: () => listAppointments(params),
     refetchInterval: options.refetchInterval,
   });
+}
+
+// Lịch lưu trú đang ở cửa hàng. Không lọc ngày: `date` của lịch lưu trú khớp mọi lịch có khoảng lưu trú giao với ngày đó.
+// Mỗi lịch Đang lưu trú giữ một chuồng nên một trang tối đa 100 lịch (giới hạn pageSize của backend) là đủ, giống số chuồng ở trang chuồng.
+export const IN_STAY_LIST_PARAMS: ListAppointmentsParams = { type: "Hotel", status: "InStay", pageSize: 100 };
+
+export function useInStayAppointments() {
+  return useAppointments(IN_STAY_LIST_PARAMS);
 }
 
 // appointmentId là null, undefined hoặc rỗng thì không tải.
@@ -97,6 +109,32 @@ export function useAppointmentPhotos(appointmentId: string | null | undefined) {
 // Làm mới danh sách và chi tiết (gồm ảnh) sau khi đổi trạng thái hoặc tiến độ; trả về Promise để thao tác chỉ xong khi dữ liệu mới đã về.
 function refreshAppointments(queryClient: QueryClient) {
   return queryClient.invalidateQueries({ queryKey: appointmentKeys.all });
+}
+
+// Tiếp nhận hoặc trả thú cưng lưu trú đổi trạng thái lịch và chuồng đang chứa: làm mới lịch (gồm các khoản thanh toán) và chuồng.
+function refreshAppointmentsAndCages(queryClient: QueryClient) {
+  return Promise.all([refreshAppointments(queryClient), queryClient.invalidateQueries({ queryKey: cageKeys.all })]);
+}
+
+// Trả về Promise trong onSettled để nút chỉ hết trạng thái chờ khi dữ liệu mới đã về.
+export function useCheckInHotelAppointment() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: checkInHotelAppointment,
+    onSettled: () => refreshAppointmentsAndCages(queryClient),
+  });
+}
+
+// Không chờ làm mới trong onSettled: màn chuyển sang trang Chuồng ngay sau khi trả thành công, nên không để chi tiết lịch kịp tải lại và hiện "không còn ở bước trả" trước khi chuyển.
+// Khi bị từ chối vì phí trả muộn, lần làm mới này kéo khoản LateFee mới tạo về màn.
+export function useCheckOutAppointment() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: checkOutAppointment,
+    onSettled: () => {
+      void refreshAppointmentsAndCages(queryClient);
+    },
+  });
 }
 
 export function useStartAppointment() {
