@@ -230,6 +230,8 @@ SA 5.1.3 và các nguồn không quy định các điểm dưới đây; `openap
 | 18 | SA 5.4 không ghi lý do hủy khi `InProgress`/`InStay` và chỉ cho `Received` lý do (b), (e), trong khi `/cancel` của QL không giới hạn theo trạng thái. | QL gửi `StoreUnable` hoặc `CustomerBeyondDeadline` ở mọi trạng thái trước `Completed` (SA 5.4 cập nhật tương ứng). |
 | 19 | Requirements FR-EXE-10 yêu cầu kiểm tra chuồng đã gán khi nhóm kích cỡ đổi nhưng SA 5.1.3 không nêu kết quả được trả ở đâu. | `POST /cost-confirmation/respond` (lịch lưu trú, `accept = true`) trả thêm `cageSuitable` (bool, tùy chọn). |
 | 20 | Tham số `date` của `GET /appointments` có trong SA 5.1.3 nhưng không nêu cách áp dụng cho từng loại lịch hẹn. | `date` (yyyy-MM-dd, múi giờ cửa hàng) áp dụng cho mọi vai trò trong phạm vi sẵn có: lịch spa khớp khi `slotStart` rơi vào ngày đó; lịch lưu trú khớp khi khoảng `[plannedCheckIn, plannedCheckOut)` giao với ngày đó (`plannedCheckIn < dayEnd && plannedCheckOut > dayStart`). |
+| 21 | SA 5.1.3 ghi `GET /customers` cho QL “chỉ khách bị khóa” nhưng không nêu tham số lọc; MW-09 gọi không kèm tham số. | Backend lọc theo vai trò: QL luôn chỉ nhận khách có `isBookingLocked = true` (`search`, `page`, `pageSize` vẫn áp dụng); LT nhận mọi khách phù hợp tìm kiếm. |
+| 22 | FR-BOOK-07 và UC-22 không nêu việc gỡ khóa có đặt lại số lần vắng mặt đã ghi nhận hay không. | Không đặt lại: gỡ khóa chỉ đặt `IsBookingLocked = false`; luồng đặt lịch chỉ đọc cờ này. Khóa được đánh giá lại khi có thêm lịch bị hủy do vắng mặt: nếu số lần trong `NoShow.WindowDays` vẫn vượt `NoShow.LockThreshold` thì khách bị khóa lại. |
 
 ## 9. Kiểm tra đã thực hiện
 
