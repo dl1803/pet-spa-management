@@ -16,6 +16,7 @@ using PetSpa.Application.Ports;
 using PetSpa.Application.Security;
 using PetSpa.Application.Services.Assignment;
 using PetSpa.Application.Services;
+using PetSpa.Application.Services.Auth;
 using PetSpa.Application.Services.Booking;
 using PetSpa.Application.Services.Notifications;
 using PetSpa.Application.Services.StaffManagement;
@@ -8564,7 +8565,6 @@ var tests = new (string Name, Func<Task> Run)[]
 
         var spaStaff = CreateHotelCheckInScenario(staffRole: StaffRole.SpaStaff);
         Check(await CodeAsync(spaStaff, receptionist) == ErrorCodes.Forbidden, "Spa staff must not check in a stay.");
-        var noStaffRecord = CreateHotelCheckInScenario(staffRole: null);
         Check(await CodeAsync(noStaffRecord, receptionist) == ErrorCodes.Forbidden, "A staff user without a staff role must be rejected.");
         var customer = CreateHotelCheckInScenario(staffRole: null);
         Check(await CodeAsync(customer, new CurrentUser(Guid.NewGuid(), UserRole.Customer)) == ErrorCodes.Forbidden, "A customer must not check in a stay.");
@@ -9830,6 +9830,62 @@ var tests = new (string Name, Func<Task> Run)[]
         Check(stats.LastCustomerId is null && stats.LockedCustomerIds.Count == 0,
             "A cost confirmation cancellation must neither count no-shows nor lock the customer.");
     }),
+    ("AccountService.UnlockBookingAsync lets only a manager unlock, clears only the target and reports NOT_FOUND and CUSTOMER_NOT_LOCKED", async () =>
+    {
+        var target = Guid.NewGuid();
+        var other = Guid.NewGuid();
+        var open = Guid.NewGuid();
+        var locked = new List<Guid> { target, other };
+        var accounts = new TestAccountRepo(locked);
+        foreach (var id in new[] { target, other, open }) accounts.KnownCustomerIds.Add(id);
+        var service = new AccountService(accounts);
+
+        var asCustomer = await FailureCodeAsync(() =>
+            service.UnlockBookingAsync(new CurrentUser(Guid.NewGuid(), UserRole.Customer), target));
+        var asStaff = await FailureCodeAsync(() =>
+            service.UnlockBookingAsync(new CurrentUser(Guid.NewGuid(), UserRole.Staff), target));
+        Check(asCustomer == ErrorCodes.Forbidden && asStaff == ErrorCodes.Forbidden,
+            "A customer and a staff member must be refused with FORBIDDEN.");
+        Check(accounts.UnlockCalls.Count == 0 && locked.Count == 2,
+            "A refused caller must not reach the repository or change the lock.");
+
+        var manager = new CurrentUser(Guid.NewGuid(), UserRole.Manager);
+        Check(await FailureCodeAsync(() => service.UnlockBookingAsync(manager, target)) is null,
+            "A manager must be able to unlock a locked customer.");
+        Check(locked.SequenceEqual(new[] { other }),
+            "Only the target customer may be unlocked.");
+
+        Check(await FailureCodeAsync(() => service.UnlockBookingAsync(manager, target)) == ErrorCodes.CustomerNotLocked,
+            "Unlocking the same customer again must be CUSTOMER_NOT_LOCKED.");
+        Check(await FailureCodeAsync(() => service.UnlockBookingAsync(manager, open)) == ErrorCodes.CustomerNotLocked,
+            "Unlocking a customer who was never locked must be CUSTOMER_NOT_LOCKED.");
+        Check(await FailureCodeAsync(() => service.UnlockBookingAsync(manager, Guid.NewGuid())) == ErrorCodes.NotFound,
+            "Unlocking an unknown customer must be NOT_FOUND.");
+        Check(locked.SequenceEqual(new[] { other }),
+            "A rejected unlock must not change any lock.");
+    }),
+    ("CustomersController.UnlockBooking is a manager-only POST {id}/unlock-booking that answers 204", async () =>
+    {
+        var lockedId = Guid.NewGuid();
+        var locked = new List<Guid> { lockedId };
+        var accounts = new TestAccountRepo(locked);
+        accounts.KnownCustomerIds.Add(lockedId);
+        var controller = CreateCustomersController(
+            new AccountService(accounts), new CurrentUser(Guid.NewGuid(), UserRole.Manager));
+
+        var result = await controller.UnlockBooking(lockedId, CancellationToken.None);
+        Check(result is NoContentResult && locked.Count == 0,
+            "A successful unlock must answer 204 and clear the lock.");
+        Check(await FailureCodeAsync(() => controller.UnlockBooking(lockedId, CancellationToken.None)) == ErrorCodes.CustomerNotLocked,
+            "A second unlock must be CUSTOMER_NOT_LOCKED.");
+
+        var method = typeof(CustomersController).GetMethod(nameof(CustomersController.UnlockBooking));
+        var post = method?.GetCustomAttributes(typeof(HttpPostAttribute), true).OfType<HttpPostAttribute>().FirstOrDefault();
+        var authorize = method?.GetCustomAttributes(typeof(Microsoft.AspNetCore.Authorization.AuthorizeAttribute), true)
+            .OfType<Microsoft.AspNetCore.Authorization.AuthorizeAttribute>().FirstOrDefault();
+        Check(post?.Template == "{id}/unlock-booking", "UnlockBooking must be bound to POST {id}/unlock-booking.");
+        Check(authorize?.Policy == AuthorizationPolicies.Manager, "UnlockBooking must require the Manager policy.");
+    }),
 };
 
 var failures = 0;
@@ -9954,6 +10010,22 @@ static async Task<string?> FailureCodeAsync(Func<Task> action)
 static AppointmentProgressController CreateProgressController(
     ProgressFixture fixture, CurrentUser user, StaffRole? staffRole = StaffRole.SpaStaff) =>
     new(fixture.CreateService(staffRole))
+    {
+        ControllerContext = new ControllerContext
+        {
+            HttpContext = new DefaultHttpContext
+            {
+                User = new ClaimsPrincipal(new ClaimsIdentity(
+                [
+                    new Claim(TokenClaims.UserId, user.UserId.ToString()),
+                    new Claim(TokenClaims.Role, user.Role.ToString()),
+                ], "test")),
+            },
+        },
+    };
+
+static CustomersController CreateCustomersController(AccountService service, CurrentUser user) =>
+    new(service)
     {
         ControllerContext = new ControllerContext
         {
@@ -11623,6 +11695,45 @@ sealed class TestNoShowStatisticsRepo(int windowDays, int count, int lockThresho
         LockedInsideTransaction.Add(InsideTransaction());
         return Task.CompletedTask;
     }
+}
+
+sealed class TestAccountRepo(List<Guid>? lockedCustomerIds = null) : IAccountRepository
+{
+    private readonly List<Guid> locked = lockedCustomerIds ?? new List<Guid>();
+
+    public List<Guid> KnownCustomerIds { get; } = [];
+    public List<Guid> UnlockCalls { get; } = [];
+
+    public Task<UnlockBookingResult> UnlockBookingAsync(Guid customerId, CancellationToken ct = default)
+    {
+        UnlockCalls.Add(customerId);
+        if (!KnownCustomerIds.Contains(customerId)) return Task.FromResult(UnlockBookingResult.NotFound);
+
+        return Task.FromResult(locked.Remove(customerId)
+            ? UnlockBookingResult.Unlocked
+            : UnlockBookingResult.NotLocked);
+    }
+
+    public Task<PagedResult<CustomerSummary>> SearchCustomersAsync(
+        string? phone, int page, int pageSize, CancellationToken ct = default) =>
+        throw new NotSupportedException();
+
+    public Task<Guid> CreateCustomerAccountAsync(
+        string phone, string fullName, string? email, string password, CancellationToken ct = default) =>
+        throw new NotSupportedException();
+
+    public Task<MeProfile?> GetMeAsync(Guid userId, CancellationToken ct = default) =>
+        throw new NotSupportedException();
+
+    public Task UpdateCustomerProfileAsync(
+        Guid userId, string fullName, string? phone, string? email, CancellationToken ct = default) =>
+        throw new NotSupportedException();
+
+    public Task UpdateStaffFullNameAsync(Guid userId, string fullName, CancellationToken ct = default) =>
+        throw new NotSupportedException();
+
+    public Task<Guid> CreateWalkInAsync(string fullName, string phone, CancellationToken ct = default) =>
+        throw new NotSupportedException();
 }
 
 sealed class TestAppointmentStoreRepo(IEnumerable<Appointment> appointments) : IAppointmentChangeRepository

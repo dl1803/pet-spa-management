@@ -10,6 +10,14 @@ public sealed record MeProfile(
 
 public sealed record CustomerSummary(Guid CustomerId, string FullName, string Phone, string? Email, bool IsBookingLocked);
 
+// Kết quả gỡ khóa quyền tự đặt lịch (FR-BOOK-07).
+public enum UnlockBookingResult
+{
+    Unlocked,
+    NotFound,
+    NotLocked,
+}
+
 // Port truy cập dữ liệu tài khoản và hồ sơ khách hàng/nhân viên (Backend-Conventions 3.3).
 public interface IAccountRepository
 {
@@ -33,4 +41,8 @@ public interface IAccountRepository
     // phone = null: lấy tất cả. Tìm theo số điện thoại chứa chuỗi tìm.
     Task<PagedResult<CustomerSummary>> SearchCustomersAsync(
         string? phone, int page, int pageSize, CancellationToken ct = default);
+
+    // Đặt Customer.IsBookingLocked = false bằng một câu cập nhật có điều kiện (chỉ khi đang bị khóa).
+    // Không có khách -> NotFound; khách không bị khóa -> NotLocked.
+    Task<UnlockBookingResult> UnlockBookingAsync(Guid customerId, CancellationToken ct = default);
 }

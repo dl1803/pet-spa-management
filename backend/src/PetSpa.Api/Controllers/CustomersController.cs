@@ -29,4 +29,14 @@ public sealed class CustomersController(AccountService accountService) : Control
         var customerId = await accountService.CreateWalkInAsync(request.FullName, request.Phone, ct);
         return StatusCode(StatusCodes.Status201Created, new WalkInResponse(customerId));
     }
+
+    [HttpPost("{id}/unlock-booking")]
+    [Authorize(Policy = AuthorizationPolicies.Manager)]
+    [EndpointSummary("Quản lý gỡ khóa quyền tự đặt lịch của khách hàng")]
+    [EndpointDescription("Chỉ quản lý. Đặt IsBookingLocked = false để khách hàng tự đặt lịch trở lại ngay; không xóa lịch sử vắng mặt đã ghi nhận. Không tìm thấy khách hàng trả 404 NOT_FOUND; khách hàng không bị khóa trả 409 CUSTOMER_NOT_LOCKED. Thành công trả 204.")]
+    public async Task<IActionResult> UnlockBooking(Guid id, CancellationToken ct)
+    {
+        await accountService.UnlockBookingAsync(User.ToCurrentUser(), id, ct);
+        return NoContent();
+    }
 }

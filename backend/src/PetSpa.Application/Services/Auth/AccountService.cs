@@ -51,6 +51,21 @@ public sealed class AccountService(IAccountRepository accounts)
         return accounts.SearchCustomersAsync(term.Length == 0 ? null : term, page, pageSize, ct);
     }
 
+    // FR-BOOK-07 (BR-15): chỉ quản lý gỡ khóa. Gỡ khóa chỉ đặt Customer.IsBookingLocked = false; luồng đặt lịch
+    // chỉ đọc cờ này nên khách đặt lại được ngay. Lịch sử vắng mặt giữ nguyên.
+    public async Task UnlockBookingAsync(CurrentUser user, Guid customerId, CancellationToken ct = default)
+    {
+        if (user.Role != UserRole.Manager) throw new BusinessException(ErrorCodes.Forbidden);
+
+        switch (await accounts.UnlockBookingAsync(customerId, ct))
+        {
+            case UnlockBookingResult.NotFound:
+                throw new BusinessException(ErrorCodes.NotFound);
+            case UnlockBookingResult.NotLocked:
+                throw new BusinessException(ErrorCodes.CustomerNotLocked);
+        }
+    }
+
     // fullName bắt buộc với khách hàng và nhân viên; quản lý bỏ qua (API-Notes mục 8 #10).
     private static string RequireFullName(string? fullName) =>
         string.IsNullOrWhiteSpace(fullName)
