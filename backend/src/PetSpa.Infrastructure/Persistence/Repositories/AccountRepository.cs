@@ -146,9 +146,10 @@ public sealed class AccountRepository(UserManager<AppUser> userManager, AppDbCon
     }
 
     public async Task<PagedResult<CustomerSummary>> SearchCustomersAsync(
-        string? phone, int page, int pageSize, CancellationToken ct = default)
+        string? phone, bool onlyLocked, int page, int pageSize, CancellationToken ct = default)
     {
         var query = db.Set<Customer>().AsNoTracking();
+        if (onlyLocked) query = query.Where(c => c.IsBookingLocked);
         if (phone is not null) query = query.Where(c => c.Phone.Contains(phone));
 
         var total = await query.CountAsync(ct);
@@ -159,6 +160,20 @@ public sealed class AccountRepository(UserManager<AppUser> userManager, AppDbCon
             .ToListAsync(ct);
 
         return new PagedResult<CustomerSummary>(items, page, pageSize, total);
+    }
+
+    public async Task<UnlockBookingResult> UnlockBookingAsync(Guid customerId, CancellationToken ct = default)
+    {
+        // Cập nhật có điều kiện: hai quản lý gỡ cùng lúc thì chỉ một người thành công, người còn lại nhận NotLocked.
+        var updated = await db.Set<Customer>()
+            .Where(c => c.CustomerId == customerId && c.IsBookingLocked)
+            .ExecuteUpdateAsync(s => s.SetProperty(c => c.IsBookingLocked, false), ct);
+
+        if (updated > 0) return UnlockBookingResult.Unlocked;
+
+        return await db.Set<Customer>().AsNoTracking().AnyAsync(c => c.CustomerId == customerId, ct)
+            ? UnlockBookingResult.NotLocked
+            : UnlockBookingResult.NotFound;
     }
 
     private static BusinessException ToBusinessException(IdentityResult result)

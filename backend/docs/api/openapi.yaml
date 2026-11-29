@@ -159,7 +159,7 @@ paths:
       tags: ["Khách hàng"]
       operationId: listCustomers
       summary: Tìm khách theo thông tin liên hệ / xem khách bị khóa
-      description: "LT tìm khách theo `search`. QL chỉ xem danh sách khách bị khóa tự đặt lịch (FR-BOOK-07)."
+      description: "LT tìm khách theo `search`. QL chỉ xem danh sách khách bị khóa tự đặt lịch (FR-BOOK-07): backend tự lọc theo vai trò, `search` vẫn áp dụng."
       x-roles: [LT, "QL (chỉ khách bị khóa)"]
       x-fr: [FR-ACC-04, FR-BOOK-07]
       parameters:
@@ -207,7 +207,7 @@ paths:
       tags: ["Khách hàng"]
       operationId: unlockBooking
       summary: Gỡ khóa quyền tự đặt lịch trực tuyến
-      description: Đặt IsBookingLocked = false (BR-15).
+      description: "Đặt IsBookingLocked = false (BR-15). Không đặt lại số lần vắng mặt đã ghi nhận; khóa được đánh giá lại khi có thêm lịch bị hủy do vắng mặt."
       x-roles: [QL]
       x-fr: [FR-BOOK-07]
       parameters:
