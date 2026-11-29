@@ -1,8 +1,14 @@
+import { Alert } from "@/components/feedback/alert";
 import { ErrorAlert } from "@/components/feedback/error-alert";
 import { Icon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody } from "@/components/ui/card";
-import type { CheckOutGate } from "@/features/reception-check-out/check-out";
+import {
+  isPaymentNotDueError,
+  LATE_FEE_REQUIRED_BODY,
+  LATE_FEE_REQUIRED_TITLE,
+  type CheckOutGate,
+} from "@/features/reception-check-out/check-out";
 
 const LOCK_REASON_ID = "check-out-lock-reason";
 
@@ -19,7 +25,13 @@ export function CheckOutConfirmCard({ gate, cageCode, isSubmitting, error, onCon
     <Card>
       <CardBody>
         <div className="flex flex-col gap-3">
-          <ErrorAlert error={error} />
+          {isPaymentNotDueError(error) ? (
+            <Alert tone="warn" icon="timer" title={LATE_FEE_REQUIRED_TITLE} role="alert">
+              {LATE_FEE_REQUIRED_BODY}
+            </Alert>
+          ) : (
+            <ErrorAlert error={error} />
+          )}
           <Button
             size="lg"
             block

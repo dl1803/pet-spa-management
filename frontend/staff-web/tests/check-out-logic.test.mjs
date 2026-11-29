@@ -5,15 +5,19 @@ import {
   describeCage,
   describeLateness,
   describePaid,
+  findCheckOutCage,
   formatReturnMoment,
   getCheckOutGate,
   getMinutesLate,
   isConflictError,
   isNotFoundError,
+  isPaymentNotDueError,
+  isReturningOn,
   LATE_FEE_LOCK_REASON,
   selectTodayReturns,
   STAY_UNPAID_LOCK_REASON,
 } from "../features/reception-check-out/check-out.ts";
+import { ApiError } from "../lib/api/errors.ts";
 import { createMockCheckOutEntries, MOCK_CHECK_OUT_IDS } from "../features/reception-check-out/mock-data.ts";
 import {
   calculateMockLateFee,
@@ -161,4 +165,37 @@ test("mock lỗi: lịch không tồn tại 404; dữ liệu trả về là bả
   const copy = await mockGetCheckOutData(ids.tuyet);
   copy.appointment.status = "Completed";
   assert.equal((await mockGetCheckOutData(ids.tuyet)).appointment.status, "InStay");
+});
+
+test("findCheckOutCage: trả { code, species, sizeGroup } đúng; null khi cageId rỗng, cages undefined hoặc không khớp", () => {
+  const cages = createMockCages(NOW);
+  const target = cages[0];
+  assert.deepEqual(findCheckOutCage(cages, target.cageId), {
+    code: target.code,
+    species: target.species,
+    sizeGroup: target.sizeGroup,
+  });
+  assert.equal(findCheckOutCage(cages, null), null);
+  assert.equal(findCheckOutCage(cages, undefined), null);
+  assert.equal(findCheckOutCage(cages, ""), null);
+  assert.equal(findCheckOutCage(undefined, target.cageId), null);
+  assert.equal(findCheckOutCage(cages, "missing-cage"), null);
+});
+
+test("isPaymentNotDueError: đúng với ApiError 409 PAYMENT_NOT_DUE, sai với 409 mã khác và 404", () => {
+  assert.equal(isPaymentNotDueError(new ApiError({ kind: "http", status: 409, code: "PAYMENT_NOT_DUE" })), true);
+  assert.equal(isPaymentNotDueError(new ApiError({ kind: "http", status: 409, code: "INVALID_TRANSITION" })), false);
+  assert.equal(isPaymentNotDueError(new ApiError({ kind: "http", status: 404, code: "PAYMENT_NOT_DUE" })), false);
+});
+
+test("selectTodayReturns và isReturningOn: nhận mục không có payments, lọc đúng ngày và xếp theo giờ trả tăng dần", () => {
+  const [first, second] = createMockCheckOutEntries(NOW).map(({ appointment, pet, cage }) => ({ appointment, pet, cage }));
+  const earlier = { ...first, appointment: { ...first.appointment, plannedCheckOut: "2026-11-08T16:00:00+07:00" } };
+  const later = { ...second, appointment: { ...second.appointment, plannedCheckOut: "2026-11-08T19:00:00+07:00" } };
+  const otherDay = { ...first, appointment: { ...first.appointment, plannedCheckOut: "2026-11-09T10:00:00+07:00" } };
+  const confirmed = { ...first, appointment: { ...first.appointment, status: "Confirmed" } };
+
+  assert.equal(isReturningOn(earlier.appointment, TODAY), true);
+  assert.equal(isReturningOn(confirmed.appointment, TODAY), false);
+  assert.deepEqual(selectTodayReturns([later, otherDay, confirmed, earlier], TODAY), [earlier, later]);
 });

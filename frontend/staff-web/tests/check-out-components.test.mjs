@@ -8,6 +8,7 @@ import { CheckOutConfirmCard } from "../features/reception-check-out/components/
 import { CheckOutPaymentsCard } from "../features/reception-check-out/components/check-out-payments.tsx";
 import { ReturnList } from "../features/reception-check-out/components/return-list.tsx";
 import { createMockCheckOutEntries, MOCK_CHECK_OUT_IDS } from "../features/reception-check-out/mock-data.ts";
+import { ApiError } from "../lib/api/errors.ts";
 
 const NOW = new Date("2026-11-08T02:00:00Z"); // 09:00 ngày 08/11/2026 ở cửa hàng
 const render = (element) => renderToStaticMarkup(element);
@@ -100,6 +101,14 @@ test("CheckOutConfirmCard: hiện lỗi từ API khi xác nhận bị từ chố
   const error = new Error("Phí trả muộn chưa được thanh toán.");
   const html = render(h(CheckOutConfirmCard, { gate: { ready: true }, cageCode: "B1", isSubmitting: false, error, onConfirm: () => {} }));
   assert.match(html, /role="alert"/);
+});
+
+test("CheckOutConfirmCard: 409 PAYMENT_NOT_DUE hiện tiêu đề Phát sinh phí trả muộn và hướng dẫn thu phí", () => {
+  const error = new ApiError({ kind: "http", status: 409, code: "PAYMENT_NOT_DUE" });
+  const html = render(h(CheckOutConfirmCard, { gate: { ready: true }, cageCode: "B1", isSubmitting: false, error, onConfirm: () => {} }));
+  assert.match(html, /role="alert"/);
+  assert.match(html, /Phát sinh phí trả muộn/);
+  assert.match(html, /Hãy thu phí trả muộn ở màn Thanh toán, sau đó xác nhận trả thú cưng lần nữa\./);
 });
 
 test("ReturnList: mỗi lịch có tên, chuồng, chủ, giờ trả và nút Chọn dẫn tới đúng lịch; danh sách rỗng có thông báo", () => {

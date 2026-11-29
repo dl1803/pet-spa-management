@@ -2,6 +2,7 @@ import { skipToken, useMutation, useQuery, useQueryClient, type QueryClient } fr
 import {
   checkInAppointment,
   checkInHotelAppointment,
+  checkOutAppointment,
   completeAppointment,
   createHotelAppointment,
   createSpaAppointment,
@@ -121,6 +122,18 @@ export function useCheckInHotelAppointment() {
   return useMutation({
     mutationFn: checkInHotelAppointment,
     onSettled: () => refreshAppointmentsAndCages(queryClient),
+  });
+}
+
+// Không chờ làm mới trong onSettled: màn chuyển sang trang Chuồng ngay sau khi trả thành công, nên không để chi tiết lịch kịp tải lại và hiện "không còn ở bước trả" trước khi chuyển.
+// Khi bị từ chối vì phí trả muộn, lần làm mới này kéo khoản LateFee mới tạo về màn.
+export function useCheckOutAppointment() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: checkOutAppointment,
+    onSettled: () => {
+      void refreshAppointmentsAndCages(queryClient);
+    },
   });
 }
 
