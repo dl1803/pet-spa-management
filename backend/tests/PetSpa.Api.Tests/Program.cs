@@ -9939,6 +9939,99 @@ var tests = new (string Name, Func<Task> Run)[]
         Check(PolicyOf(nameof(CustomersController.CreateWalkIn))?.Policy == AuthorizationPolicies.Receptionist,
             "CreateWalkIn must stay receptionist-only.");
     }),
+    ("BR-15 lifecycle: three no-shows do not lock, the fourth does, a locked customer is refused on spa and hotel booking, the receptionist is not, and booking works again after the manager unlocks", async () =>
+    {
+        var customerId = Guid.NewGuid();
+        var ownerUserId = Guid.NewGuid();
+        var now = new DateTimeOffset(2026, 11, 28, 3, 0, 0, TimeSpan.Zero);
+
+        var pet = new Pet { PetId = Guid.NewGuid(), CustomerId = customerId, Species = Species.Dog, SizeGroup = SizeGroup.Small, IsActive = true };
+        var serviceId = Guid.NewGuid();
+        var service = new Service { ServiceId = serviceId, Name = "Tắm", LatestStartTime = new TimeOnly(18, 0), IsActive = true };
+        var pricing = new ServicePricing { ServiceId = serviceId, Species = Species.Dog, SizeGroup = SizeGroup.Small, Price = 100000, DurationMinutes = 60, StaffRequired = 1 };
+        var hotelCatalog = new TestHotelCatalogRepo
+        {
+            Prices = [new HotelPricing { Species = Species.Dog, SizeGroup = SizeGroup.Small, PricePerNight = 100000m, FoodPerNight = 20000m }],
+        };
+
+        var futureDate = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(2));
+        var slot = new DateTimeOffset(futureDate.ToDateTime(new TimeOnly(10, 0)), TimeSpan.Zero);
+        var checkIn = new DateTimeOffset(futureDate.ToDateTime(new TimeOnly(14, 0)), TimeSpan.Zero);
+        var checkOut = checkIn.AddDays(2);
+        var shifts = new List<StaffShiftWindow> { new(Guid.NewGuid(), slot.AddHours(-1), slot.AddHours(4)) };
+
+        var lockedIds = new List<Guid>();
+        var accounts = new TestAccountRepo(lockedIds);
+        accounts.KnownCustomerIds.Add(customerId);
+        var accountService = new AccountService(accounts);
+
+        var customer = new CurrentUser(ownerUserId, UserRole.Customer);
+        var receptionist = new CurrentUser(Guid.NewGuid(), UserRole.Staff);
+        var manager = new CurrentUser(Guid.NewGuid(), UserRole.Manager);
+
+        // Mỗi lần gọi dựng service mới từ trạng thái khóa hiện tại, giống mỗi request đọc cờ mới nhất từ CSDL.
+        BookingService SpaFor(StaffRole? staffRole) => new(
+            new TestPetRepo(pet, ownerUserId),
+            new TestStaffRoleReader(staffRole),
+            new TestCatalogRepo(new ServiceWithPricing(service, [pricing]), [new TimeOnly(10, 0)]),
+            new TestScheduleRepo(15, lockedIds.Contains(customerId), shifts, []),
+            new TestConcurrencyGuard(),
+            new ShopTimeZone(TimeZoneInfo.Utc),
+            NoNotifier());
+
+        HotelBookingService HotelFor(StaffRole? staffRole) => new(
+            new TestPetRepo(pet, ownerUserId),
+            new TestStaffRoleReader(staffRole),
+            new TestHotelBookingRepo(1, []) { IsLocked = lockedIds.Contains(customerId) },
+            hotelCatalog,
+            new ShopTimeZone(TimeZoneInfo.Utc),
+            new TestConcurrencyGuard(),
+            NoNotifier());
+
+        Task<string?> CustomerSpa() => FailureCodeAsync(() =>
+            SpaFor(null).CreateSpaAppointmentAsync(customer, null, pet.PetId, [serviceId], slot));
+        Task<string?> CustomerHotel() => FailureCodeAsync(() =>
+            HotelFor(null).CreateHotelAppointmentAsync(customer, null, pet.PetId, checkIn, checkOut));
+        Task<string?> ReceptionistSpa() => FailureCodeAsync(() =>
+            SpaFor(StaffRole.Receptionist).CreateSpaAppointmentAsync(receptionist, customerId, pet.PetId, [serviceId], slot));
+        Task<string?> ReceptionistHotel() => FailureCodeAsync(() =>
+            HotelFor(StaffRole.Receptionist).CreateHotelAppointmentAsync(receptionist, customerId, pet.PetId, checkIn, checkOut));
+
+        // 1) Ba lần vắng trong cửa sổ: chưa quá ngưỡng, không khóa, khách tự đặt được.
+        var threeNoShows = new TestNoShowStatisticsRepo(30, 3) { LockedCustomerIds = lockedIds };
+        Check(!await new NoShowStatisticsService(threeNoShows).LockBookingIfExceededAsync(customerId, now) && lockedIds.Count == 0,
+            "Three no-shows in the window must not lock the customer.");
+        Check(await CustomerSpa() is null && await CustomerHotel() is null,
+            "An unlocked customer must be able to book spa and hotel.");
+
+        // 2) Lần vắng thứ tư: khóa; khách tự đặt bị từ chối ở cả hai luồng.
+        var fourNoShows = new TestNoShowStatisticsRepo(30, 4) { LockedCustomerIds = lockedIds };
+        Check(await new NoShowStatisticsService(fourNoShows).LockBookingIfExceededAsync(customerId, now)
+                && lockedIds.SequenceEqual(new[] { customerId }),
+            "The fourth no-show in the window must lock the customer.");
+        Check(await CustomerSpa() == ErrorCodes.BookingLocked && await CustomerHotel() == ErrorCodes.BookingLocked,
+            "A locked customer must be refused with BOOKING_LOCKED on spa and hotel booking.");
+
+        // 3) Lễ tân đặt thay không bị khóa chặn.
+        Check(await ReceptionistSpa() is null && await ReceptionistHotel() is null,
+            "A receptionist must be able to book for a locked customer on spa and hotel.");
+
+        // 4) Chỉ quản lý gỡ khóa được; vai trò khác bị từ chối và khóa vẫn còn.
+        Check(await FailureCodeAsync(() => accountService.UnlockBookingAsync(receptionist, customerId)) == ErrorCodes.Forbidden
+                && await FailureCodeAsync(() => accountService.UnlockBookingAsync(customer, customerId)) == ErrorCodes.Forbidden
+                && lockedIds.Count == 1,
+            "Only a manager may unlock; the lock must stay after a refused attempt.");
+
+        // 5) Quản lý gỡ khóa: khách đặt lại được ngay ở cả hai luồng.
+        Check(await FailureCodeAsync(() => accountService.UnlockBookingAsync(manager, customerId)) is null && lockedIds.Count == 0,
+            "A manager must be able to unlock the customer.");
+        Check(await CustomerSpa() is null && await CustomerHotel() is null,
+            "A customer must be able to book spa and hotel right after the unlock.");
+
+        // 6) Gỡ lần hai: khách không còn bị khóa.
+        Check(await FailureCodeAsync(() => accountService.UnlockBookingAsync(manager, customerId)) == ErrorCodes.CustomerNotLocked,
+            "Unlocking an already unlocked customer must be CUSTOMER_NOT_LOCKED.");
+    }),
 };
 
 var failures = 0;
@@ -11728,7 +11821,7 @@ sealed class TestNoShowStatisticsRepo(int windowDays, int count, int lockThresho
     public Guid? LastCustomerId { get; private set; }
     public DateTimeOffset? LastSince { get; private set; }
     public Func<bool> InsideTransaction { get; init; } = () => false;
-    public List<Guid> LockedCustomerIds { get; } = [];
+    public List<Guid> LockedCustomerIds { get; init; } = [];
     public List<bool> LockedInsideTransaction { get; } = [];
 
     public Task<int> GetWindowDaysAsync(CancellationToken ct = default) => Task.FromResult(windowDays);
