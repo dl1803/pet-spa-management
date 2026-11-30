@@ -122,7 +122,7 @@ export function NotificationsScreen() {
   const { mutate: markRead } = useMarkNotificationRead();
 
   const tab = parseNotificationTab(searchParams.get("tab"));
-  const unread = data?.pages[0]?.unread ?? bellUnread;
+  const unread = bellUnread ?? data?.pages[0]?.unread;
   const tabItems = NOTIFICATION_TABS.map((item) => ({
     ...item,
     count: item.value === "unread" ? unread : undefined,
