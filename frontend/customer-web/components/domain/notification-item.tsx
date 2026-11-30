@@ -1,7 +1,9 @@
+import Link from "next/link";
 import { Icon, type IconName } from "@/components/icons";
 import type { Notification, NotificationType } from "@/lib/api/types";
 import { formatRelativeDay } from "@/lib/format";
 import { NOTIFICATION_TYPE_LABELS } from "@/lib/labels";
+import { ROUTES } from "@/lib/routes";
 
 // Ô biểu tượng theo `type` (UI-Screens mục 2.4), màu lấy từ token trạng thái lịch hẹn; CostConfirmation dùng Apricot.
 const TYPE_ICONS: Record<NotificationType, { icon: IconName; className: string }> = {
@@ -14,6 +16,8 @@ const TYPE_ICONS: Record<NotificationType, { icon: IconName; className: string }
 };
 
 const ROW_CLASS = "grid w-full grid-cols-[40px_minmax(0,1fr)_auto] items-start gap-3.5 px-5 py-4 text-left";
+// Nền #FBFEFE: giá trị `.notif.unread` của UI demo, chưa có token.
+const UNREAD_ROW_CLASS = `${ROW_CLASS} cursor-pointer bg-[#FBFEFE]`;
 
 type NotificationItemProps = {
   notification: Notification;
@@ -22,10 +26,11 @@ type NotificationItemProps = {
 };
 
 export function NotificationItem({ notification, todayKey, onRead }: NotificationItemProps) {
-  const { notificationId, type, message, isRead, createdAt } = notification;
+  const { notificationId, type, appointmentId, message, isRead, createdAt } = notification;
   const typeIcon = TYPE_ICONS[type];
+  const href = appointmentId ? ROUTES.appointmentDetail(appointmentId) : null;
 
-  // Dùng span thay cho div/p vì nội dung có thể nằm trong <button>.
+  // Dùng span thay cho div/p vì nội dung có thể nằm trong <a> hoặc <button>.
   const content = (
     <>
       <span aria-hidden="true" className={`grid size-10 place-items-center rounded-xl ${typeIcon.className}`}>
@@ -42,6 +47,9 @@ export function NotificationItem({ notification, todayKey, onRead }: Notificatio
           )}
         </span>
         <span className="mt-1 block break-words text-muted">{message}</span>
+        {type === "CostConfirmation" && href !== null && (
+          <span className="mt-1.5 block font-semibold text-lagoon-700">Xem và xác nhận</span>
+        )}
       </span>
       <time dateTime={createdAt} className="whitespace-nowrap text-xs text-muted">
         {formatRelativeDay(createdAt, todayKey)}
@@ -49,15 +57,28 @@ export function NotificationItem({ notification, todayKey, onRead }: Notificatio
     </>
   );
 
+  // Có appointmentId: cả dòng là liên kết tới chi tiết lịch hẹn; thông báo chưa đọc đồng thời được đánh dấu đã đọc (không chờ kết quả).
+  if (href !== null) {
+    return (
+      <Link
+        href={href}
+        onClick={() => {
+          if (!isRead) onRead(notificationId);
+        }}
+        className={isRead ? `${ROW_CLASS} cursor-pointer` : UNREAD_ROW_CLASS}
+      >
+        {content}
+      </Link>
+    );
+  }
+
   if (isRead) {
     return <div className={ROW_CLASS}>{content}</div>;
   }
 
-  // Nền #FBFEFE: giá trị `.notif.unread` của UI demo, chưa có token.
   return (
-    <button type="button" onClick={() => onRead(notificationId)} className={`${ROW_CLASS} cursor-pointer bg-[#FBFEFE]`}>
+    <button type="button" onClick={() => onRead(notificationId)} className={UNREAD_ROW_CLASS}>
       {content}
     </button>
   );
 }
-
