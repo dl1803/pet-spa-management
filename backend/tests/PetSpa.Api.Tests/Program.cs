@@ -10178,6 +10178,11 @@ var tests = new (string Name, Func<Task> Run)[]
 
         var header = action.GetParameters()[0].GetCustomAttributes(typeof(FromHeaderAttribute), false).Cast<FromHeaderAttribute>().Single();
         Check(header.Name == "X-Job-Secret", "Bí mật phải được đọc từ header X-Job-Secret.");
+
+        var rateLimit = action.GetCustomAttributes(typeof(Microsoft.AspNetCore.RateLimiting.EnableRateLimitingAttribute), false)
+            .Cast<Microsoft.AspNetCore.RateLimiting.EnableRateLimitingAttribute>()
+            .Single();
+        Check(rateLimit.PolicyName == RateLimitPolicies.Auth, "Endpoint tác vụ nền phải áp dụng rate limit Auth.");
         return Task.CompletedTask;
     }),
     ("JobsController.Run: đúng X-Job-Secret thì chạy cả hai tác vụ nền và trả tổng số lịch đã hủy", async () =>

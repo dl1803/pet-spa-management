@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using PetSpa.Api.Dtos;
 using PetSpa.Api.Security;
 using PetSpa.Application.Services.Assignment;
@@ -20,6 +21,7 @@ public sealed class JobsController(
 
     [HttpPost("run")]
     [AllowAnonymous]
+    [EnableRateLimiting(RateLimitPolicies.Auth)]
     [EndpointSummary("Kích hoạt tác vụ nền")]
     [EndpointDescription("Dành cho cron-job.org gọi mỗi 5 phút. Không dùng JWT, không nhận dữ liệu; xác minh header X-Job-Secret với biến môi trường Jobs__Secret. Chạy tự hủy vắng mặt (kèm khóa tự đặt lịch khi khách vắng quá ngưỡng) rồi hủy yêu cầu xác nhận chi phí quá hạn; xử lý idempotent. Trả { processed } là tổng số lịch hẹn đã hủy trong lần gọi. Thiếu hoặc sai secret, hoặc chưa cấu hình Jobs__Secret, trả 401 UNAUTHENTICATED và không chạy gì.")]
     public async Task<IActionResult> Run([FromHeader(Name = SecretHeader)] string? jobSecret, CancellationToken ct)
