@@ -10162,6 +10162,129 @@ var tests = new (string Name, Func<Task> Run)[]
             "With overdue=true, WhereOverdue must filter by InStay Status and PlannedCheckOut.");
         return Task.CompletedTask;
     }),
+    ("JobsController.Run là endpoint POST ẩn danh tại api/v1/internal/jobs/run và đọc bí mật từ header X-Job-Secret", () =>
+    {
+        var route = typeof(JobsController).GetCustomAttributes(typeof(RouteAttribute), false).Cast<RouteAttribute>().Single();
+        Check(route.Template == "api/v1/internal/jobs", "Controller phải nằm dưới api/v1/internal/jobs.");
+
+        var action = typeof(JobsController).GetMethod(nameof(JobsController.Run))!;
+        var post = action.GetCustomAttributes(typeof(HttpPostAttribute), false).Cast<HttpPostAttribute>().Single();
+        Check(post.Template == "run", "Endpoint phải là POST run.");
+        Check(action.GetCustomAttributes(typeof(Microsoft.AspNetCore.Authorization.AllowAnonymousAttribute), false).Length == 1,
+            "Endpoint tác vụ nền phải ẩn danh (không JWT).");
+        Check(action.GetCustomAttributes(typeof(Microsoft.AspNetCore.Authorization.AuthorizeAttribute), false).Length == 0
+                && typeof(JobsController).GetCustomAttributes(typeof(Microsoft.AspNetCore.Authorization.AuthorizeAttribute), true).Length == 0,
+            "Không được áp yêu cầu đăng nhập lên endpoint tác vụ nền.");
+
+        var header = action.GetParameters()[0].GetCustomAttributes(typeof(FromHeaderAttribute), false).Cast<FromHeaderAttribute>().Single();
+        Check(header.Name == "X-Job-Secret", "Bí mật phải được đọc từ header X-Job-Secret.");
+
+        var rateLimit = action.GetCustomAttributes(typeof(Microsoft.AspNetCore.RateLimiting.EnableRateLimitingAttribute), false)
+            .Cast<Microsoft.AspNetCore.RateLimiting.EnableRateLimitingAttribute>()
+            .Single();
+        Check(rateLimit.PolicyName == RateLimitPolicies.Auth, "Endpoint tác vụ nền phải áp dụng rate limit Auth.");
+        return Task.CompletedTask;
+    }),
+    ("JobsController.Run: đúng X-Job-Secret thì chạy cả hai tác vụ nền và trả tổng số lịch đã hủy", async () =>
+    {
+        var noShow = OldSpaAppointment(AppointmentStatus.Confirmed, TimeSpan.FromMinutes(-20));
+        var overdue = OldSpaAppointment(AppointmentStatus.Received, TimeSpan.FromMinutes(-40));
+        var confirmation = new CostConfirmation
+        {
+            ConfirmationId = Guid.NewGuid(),
+            AppointmentId = overdue.AppointmentId,
+            ActualWeightKg = 5.0m,
+            NewSizeGroup = SizeGroup.Medium,
+            OldAmount = 100000m,
+            NewAmount = 150000m,
+            Status = ConfirmationStatus.Pending,
+            CreatedAt = DateTimeOffset.UtcNow.AddMinutes(-40),
+            ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(-1),
+        };
+
+        var candidates = new TestAutoCancellationRepo([noShow.AppointmentId], [overdue.AppointmentId]);
+        var store = new TestAppointmentStoreRepo([noShow, overdue]);
+        var confirmations = new TestCostConfirmationRepo();
+        confirmations.Items.Add(confirmation);
+        var guard = new TrackingConcurrencyGuard();
+        var service = new AutoCancellationService(
+            candidates, store, new TestAssignmentRepo(null, [], [], new Dictionary<Guid, int>()), guard, confirmations, NoNotifier(), new NoShowStatisticsService(new TestNoShowStatisticsRepo(30, 0)));
+        var controller = new JobsController(service, new JobsOptions { Secret = "test-job-secret" }, NullLogger<JobsController>.Instance);
+
+        var result = await controller.Run("test-job-secret", CancellationToken.None) as OkObjectResult;
+
+        Check(result?.Value is JobsResultResponse { Processed: 2 }, "processed phải bằng tổng số lịch hủy vắng mặt và hủy quá hạn xác nhận chi phí.");
+        Check(noShow.Status == AppointmentStatus.Cancelled && noShow.CancelReason == CancelReason.NoShow,
+            "Lịch quá giờ giữ chỗ phải bị hủy với lý do NoShow.");
+        Check(overdue.Status == AppointmentStatus.Cancelled && overdue.CancelReason == CancelReason.CostNotConfirmed
+                && confirmation.Status == ConfirmationStatus.Expired,
+            "Lịch có yêu cầu xác nhận chi phí quá hạn phải bị hủy với lý do CostNotConfirmed và yêu cầu chuyển Expired.");
+        Check(guard.RunCalls == 2 && guard.LockedAppointments.SequenceEqual(new[] { noShow.AppointmentId, overdue.AppointmentId }),
+            "Hủy vắng mặt chạy trước, hết hạn xác nhận chi phí chạy sau, mỗi lịch trong một giao dịch riêng.");
+    }),
+    ("JobsController.Run: thiếu, rỗng hoặc sai X-Job-Secret đều trả 401 UNAUTHENTICATED và không chạy tác vụ nào", async () =>
+    {
+        var candidates = new TestAutoCancellationRepo([Guid.NewGuid()], [Guid.NewGuid()]);
+        var guard = new TrackingConcurrencyGuard();
+        var service = new AutoCancellationService(
+            candidates, new TestAppointmentStoreRepo([]), new TestAssignmentRepo(null, [], [], new Dictionary<Guid, int>()), guard, new TestCostConfirmationRepo(), NoNotifier(), new NoShowStatisticsService(new TestNoShowStatisticsRepo(30, 0)));
+        var controller = new JobsController(service, new JobsOptions { Secret = "test-job-secret" }, NullLogger<JobsController>.Instance);
+
+        foreach (var provided in new string?[] { null, "", "wrong-secret", "TEST-JOB-SECRET", "test-job-secret " })
+        {
+            Check(await FailureCodeAsync(() => controller.Run(provided, CancellationToken.None)) == ErrorCodes.Unauthenticated,
+                $"Secret '{provided ?? "(null)"}' phải bị từ chối bằng UNAUTHENTICATED.");
+        }
+
+        Check(guard.RunCalls == 0 && candidates.LastStartedBefore is null && candidates.LastOverdueNow is null,
+            "Lời gọi bị từ chối không được truy vấn ứng viên hay mở giao dịch.");
+    }),
+    ("JobsController.Run: chưa cấu hình Jobs__Secret thì từ chối mọi lời gọi, kể cả secret rỗng, và ghi cảnh báo", async () =>
+    {
+        var candidates = new TestAutoCancellationRepo([Guid.NewGuid()], [Guid.NewGuid()]);
+        var guard = new TrackingConcurrencyGuard();
+        var service = new AutoCancellationService(
+            candidates, new TestAppointmentStoreRepo([]), new TestAssignmentRepo(null, [], [], new Dictionary<Guid, int>()), guard, new TestCostConfirmationRepo(), NoNotifier(), new NoShowStatisticsService(new TestNoShowStatisticsRepo(30, 0)));
+        var logger = new CapturingLogger<JobsController>();
+        var controller = new JobsController(service, new JobsOptions(), logger);
+
+        foreach (var provided in new string?[] { null, "", "any-secret" })
+        {
+            Check(await FailureCodeAsync(() => controller.Run(provided, CancellationToken.None)) == ErrorCodes.Unauthenticated,
+                $"Khi chưa cấu hình secret, giá trị '{provided ?? "(null)"}' vẫn phải bị từ chối.");
+        }
+
+        Check(guard.RunCalls == 0 && candidates.LastStartedBefore is null && candidates.LastOverdueNow is null,
+            "Chưa cấu hình secret thì không được chạy tác vụ nào.");
+        Check(logger.Entries.Count == 3 && logger.Entries.All(e => e.Level == Microsoft.Extensions.Logging.LogLevel.Warning),
+            "Mỗi lời gọi bị từ chối do thiếu cấu hình phải ghi một cảnh báo.");
+    }),
+    ("JobsController.Run: không có lịch nào đến hạn thì trả { processed: 0 } và không mở giao dịch", async () =>
+    {
+        var guard = new TrackingConcurrencyGuard();
+        var service = new AutoCancellationService(
+            new TestAutoCancellationRepo([], []), new TestAppointmentStoreRepo([]), new TestAssignmentRepo(null, [], [], new Dictionary<Guid, int>()), guard, new TestCostConfirmationRepo(), NoNotifier(), new NoShowStatisticsService(new TestNoShowStatisticsRepo(30, 0)));
+        var controller = new JobsController(service, new JobsOptions { Secret = "test-job-secret" }, NullLogger<JobsController>.Instance);
+
+        var result = await controller.Run("test-job-secret", CancellationToken.None) as OkObjectResult;
+
+        Check(result?.Value is JobsResultResponse { Processed: 0 } && guard.RunCalls == 0,
+            "Không có lịch đến hạn thì processed = 0 và không mở giao dịch.");
+        Check(JsonSerializer.Serialize(result!.Value, new JsonSerializerOptions(JsonSerializerDefaults.Web)) == "{\"processed\":0}",
+            "Phản hồi phải có dạng { \"processed\": n } theo openapi.");
+    }),
+    ("JobsOptions đọc Jobs:Secret từ cấu hình và mặc định là chuỗi rỗng khi không cấu hình", () =>
+    {
+        var configured = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["Jobs:Secret"] = "abc" })
+            .Build();
+        Check(configured.GetSection("Jobs").Get<JobsOptions>()?.Secret == "abc", "Jobs:Secret phải được gán vào JobsOptions.Secret.");
+
+        var empty = new ConfigurationBuilder().Build();
+        Check((empty.GetSection("Jobs").Get<JobsOptions>() ?? new JobsOptions()).Secret == string.Empty,
+            "Không cấu hình thì Secret phải là chuỗi rỗng.");
+        return Task.CompletedTask;
+    }),
 };
 
 var failures = 0;

@@ -55,6 +55,7 @@ builder.Services.AddCors(options =>
 builder.Services.AddValidatorsFromAssemblyContaining<ValidationFilter>();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddPetSpaRateLimiting(builder.Configuration);
+builder.Services.AddSingleton(builder.Configuration.GetSection("Jobs").Get<JobsOptions>() ?? new JobsOptions());
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
     options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
