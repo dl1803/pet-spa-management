@@ -47,7 +47,7 @@ export function NotificationItem({ notification, todayKey, onRead }: Notificatio
   // Dùng span thay cho div/p vì nội dung có thể nằm trong <button>.
   const content = (
     <>
-      <span aria-hidden="true" className={`grid size-10 place-items-center rounded-xl ${view.iconClassName}`}>
+      <span aria-hidden="true" className={`grid size-10 place-items-center rounded-surface ${view.iconClassName}`}>
         <Icon name={view.icon} className="size-5" />
       </span>
       <span className="block min-w-0">
@@ -70,7 +70,7 @@ export function NotificationItem({ notification, todayKey, onRead }: Notificatio
 
   // Nền #FBFEFE: giá trị `.notif.unread` của UI demo, chưa có token. Vùng chạm cao hơn 44px nhờ đệm py-4.
   return (
-    <div ref={rowRef} tabIndex={-1} className={isRead ? "" : "bg-[#FBFEFE]"}>
+    <div ref={rowRef} tabIndex={-1} className={isRead ? "" : "bg-lagoon-25"}>
       {isRead ? (
         <div className={ROW_CLASS}>{content}</div>
       ) : (

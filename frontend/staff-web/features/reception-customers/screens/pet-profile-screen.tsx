@@ -2,7 +2,7 @@
 
 // Màn Hồ sơ thú cưng của lễ tân: một màn cho hai đường dẫn: .../thu-cung/them (tạo) và .../thu-cung/[petId] (sửa).
 
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import type { ReactNode } from "react";
 import { ErrorAlert } from "@/components/feedback/error-alert";
 import { ForbiddenState } from "@/components/feedback/forbidden-state";
@@ -21,6 +21,7 @@ import { ROUTES, withQuery } from "@/lib/routes";
 import { useServingCustomer, type ServingCustomer } from "@/lib/serving-customer";
 
 const SCREEN_DESCRIPTION = "Nhập theo thông tin khách khai tại quầy.";
+const APPOINTMENT_ID_PATTERN = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
 
 export function PetNotFoundState({ backHref = ROUTES.customers }: { backHref?: string }) {
   return (
@@ -28,7 +29,7 @@ export function PetNotFoundState({ backHref = ROUTES.customers }: { backHref?: s
       <EmptyState
         icon="info"
         title="Không tìm thấy thú cưng"
-        description="Hồ sơ có thể đã bị gỡ hoặc không thuộc khách đang phục vụ."
+        description="Hồ sơ có thể đã bị gỡ hoặc không thuộc khách hàng trong đường dẫn."
         action={
           <ButtonLink href={backHref} variant="secondary">
             Về danh sách khách hàng
@@ -57,7 +58,7 @@ export function PetProfileBlockedState({
           description={
             isMismatch
               ? `Bạn đang phục vụ khách ${servingCustomer.fullName}. Hãy tìm và chọn đúng khách ở màn Khách hàng.`
-              : "Chọn khách ở màn Khách hàng để thêm hoặc sửa hồ sơ thú cưng."
+              : "Chọn khách ở màn Khách hàng để thêm hồ sơ thú cưng."
           }
           action={
             <ButtonLink href={ROUTES.customers} variant="secondary">
@@ -100,28 +101,27 @@ export function PetProfileFallback({ error, isFetching, backHref, onRetry }: Pet
 
 export function PetProfileScreen() {
   const { customerId, petId } = useParams<{ customerId: string; petId?: string }>();
+  const fromAppointment = useSearchParams().get("fromAppointment");
   const { isReady, customer } = useServingCustomer();
   const editingPetId = typeof petId === "string" ? petId : null;
   const isEditing = editingPetId !== null;
-  // Chỉ tải chi tiết thú cưng sau khi đã xác nhận đúng khách đang phục vụ trên URL.
-  const targetPetId = isReady && customer !== null && customer.customerId === customerId ? editingPetId : null;
-  const { data: pet, error, isFetching, refetch } = usePet(targetPetId);
+  const servingCustomer = customer?.customerId === customerId ? customer : null;
+  const { data: pet, error, isFetching, refetch } = usePet(isReady ? editingPetId : null);
 
   // Chưa biết có khách đang phục vụ hay không (máy chủ/hydrate): chưa báo gì để khỏi nhấp nháy.
   if (!isReady) return null;
 
-  // Không có khách đang phục vụ, hoặc đường dẫn thuộc khách khác: quay lại tìm khách.
-  if (customer === null || customer.customerId !== customerId) {
-    return <PetProfileBlockedState isEditing={isEditing} servingCustomer={customer} />;
-  }
-
-  const backToCustomerHref = withQuery(ROUTES.customers, { search: customer.phone });
-  // Hồ sơ đã gỡ hoặc của khách khác không được hiện tên ở tiêu đề hay breadcrumb.
-  const editablePet = pet !== undefined && isPetEditableFor(pet, customer.customerId) ? pet : undefined;
+  const backToCustomerHref = withQuery(ROUTES.customers, { search: servingCustomer?.phone });
+  const appointmentHref = isEditing && fromAppointment && APPOINTMENT_ID_PATTERN.test(fromAppointment)
+    ? ROUTES.appointmentDetail(fromAppointment)
+    : null;
+  // Hồ sơ có sẵn phải thuộc đúng khách trên URL, theo dữ liệu từ máy chủ.
+  const editablePet = !error && pet && isPetEditableFor(pet, customerId) ? pet : undefined;
 
   let content: ReactNode;
   if (!isEditing) {
-    content = <PetProfileForm customer={customer} cancelHref={backToCustomerHref} />;
+    if (!servingCustomer) return <PetProfileBlockedState isEditing={false} servingCustomer={customer} />;
+    content = <PetProfileForm customer={servingCustomer} cancelHref={backToCustomerHref} />;
   } else if (error || pet === undefined) {
     content = (
       <PetProfileFallback
@@ -135,22 +135,26 @@ export function PetProfileScreen() {
     content = <PetNotFoundState backHref={backToCustomerHref} />;
   } else {
     content = (
-      <PetProfileForm key={editablePet.petId} customer={customer} pet={editablePet} cancelHref={backToCustomerHref} />
+      <PetProfileForm key={editablePet.petId} pet={editablePet} cancelHref={appointmentHref ?? backToCustomerHref} />
     );
   }
 
   return (
     <>
-      <CustomerBreadcrumb
-        customerName={customer.fullName}
-        current={isEditing ? (editablePet?.name ?? "Sửa hồ sơ") : "Thêm thú cưng"}
-        customersHref={backToCustomerHref}
-      />
+      {appointmentHref ? (
+        <ButtonLink href={appointmentHref} variant="ghost" size="sm">Về chi tiết lịch hẹn</ButtonLink>
+      ) : servingCustomer && (
+        <CustomerBreadcrumb
+          customerName={servingCustomer.fullName}
+          current={isEditing ? (editablePet?.name ?? "Sửa hồ sơ") : "Thêm thú cưng"}
+          customersHref={backToCustomerHref}
+        />
+      )}
       <PageHeader
         title={isEditing ? (editablePet ? `Sửa hồ sơ ${editablePet.name}` : "Sửa hồ sơ thú cưng") : "Tạo hồ sơ thú cưng"}
         description={SCREEN_DESCRIPTION}
       />
-      <ServingCustomerStrip customer={customer} />
+      {servingCustomer && <ServingCustomerStrip customer={servingCustomer} />}
       {content}
     </>
   );

@@ -15,9 +15,9 @@ const headerClass = "px-4 py-3 text-left text-xs font-semibold text-muted";
 // Mã lịch hiển thị dạng chữ, chưa là liên kết vì trang chi tiết lịch hẹn (MW-05) chưa có.
 export function PaymentsTable({ rows, onRecord }: PaymentsTableProps) {
   return (
-    <div className="overflow-x-auto">
+    <div className="relative overflow-x-auto" role="region" aria-label="Bảng thanh toán" tabIndex={0}>
       <table className="w-full min-w-[820px] border-collapse">
-        <thead className="bg-mist">
+        <thead className="bg-oat">
           <tr>
             <th scope="col" className={headerClass}>Lịch hẹn</th>
             <th scope="col" className={headerClass}>Khoản</th>
@@ -33,7 +33,7 @@ export function PaymentsTable({ rows, onRecord }: PaymentsTableProps) {
             const parties = describeParties(row);
             const record = describeRecord(row);
             return (
-              <tr key={row.paymentId} className="border-t border-line-soft align-middle hover:bg-[#F8FBFB]">
+              <tr key={row.paymentId} className="border-t border-line-soft align-middle hover:bg-lagoon-25">
                 <td className="px-4 py-3">
                   <div className="font-semibold tabular-nums">{code}</div>
                   {parties && <div className="text-xs text-muted">{parties}</div>}

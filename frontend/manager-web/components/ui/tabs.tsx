@@ -34,7 +34,7 @@ export function Tabs<T extends string>({ label, items, value, onChange }: TabsPr
             {item.label}
             {item.count !== undefined && (
               <span
-                className={`rounded-full px-[7px] text-xs leading-[18px] ${
+                className={`rounded-label px-[7px] text-xs leading-[18px] ${
                   isActive ? "bg-lagoon-50 text-lagoon-700" : "bg-line-soft text-muted"
                 }`}
               >

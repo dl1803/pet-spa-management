@@ -18,13 +18,14 @@ test("khung chờ của Suspense: có tiêu đề Chuồng và giá lưu trú v�
   assert.ok(!html.includes("<table") && !html.includes("Thêm chuồng") && !html.includes("Lưu bảng giá"));
 });
 
-test("menu: Chuồng & giá và Khách bị khóa là liên kết; còn 3 mục chưa có trang bị khóa", () => {
+test("menu: Lịch hẹn, Chuồng & giá và Khách bị khóa là liên kết", () => {
   const html = renderToStaticMarkup(React.createElement(SidebarNav, { pathname: "/", pendingCount: null }));
-  assert.equal(count(html, /<a\b/g), 7);
-  assert.equal(count(html, /aria-disabled="true"/g), 3);
+  assert.equal(count(html, /<a\b/g), 8);
+  assert.equal(count(html, /aria-disabled="true"/g), 2);
+  assert.match(html, /<a\b[^>]*href="\/lich-hen"[^>]*>[\s\S]*?Lịch hẹn<\/a>/);
   assert.match(html, /<a\b[^>]*href="\/chuong-va-gia"[^>]*>[\s\S]*?Chuồng &amp; giá<\/a>/);
   assert.match(html, /<a\b[^>]*href="\/go-khoa-dat-lich"[^>]*>[\s\S]*?Khách bị khóa<\/a>/);
-  for (const label of ["Lịch hẹn", "Lịch làm việc", "Cấu hình"]) {
+  for (const label of ["Lịch làm việc", "Cấu hình"]) {
     assert.match(html, new RegExp(`aria-disabled="true"[^>]*>[\\s\\S]*?${label}`), label);
   }
 });

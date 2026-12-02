@@ -65,7 +65,7 @@ export function RegisterScreen() {
       description="Theo dõi trạng thái lịch hẹn, xem ảnh trước và sau khi chăm sóc, thanh toán trực tuyến khi bé đã xong."
       species={["Dog", "Cat", "Rabbit", "GuineaPig"]}
     >
-      <h1 className="text-[26px] leading-[34px]">Tạo tài khoản</h1>
+      <h1>Tạo tài khoản</h1>
       <p className="mt-1 text-muted">Số điện thoại sẽ là tên đăng nhập của bạn.</p>
 
       {showAlert && <ErrorAlert error={error} className="mt-4" />}

@@ -41,7 +41,7 @@ export type CheckInPanel =
 
 export function getCheckInPanel(appointment: AppointmentDetail): CheckInPanel {
   const confirmation = appointment.pendingCostConfirmation;
-  if (confirmation != null && confirmation.status === "Pending") return { kind: "pending", confirmation };
+  if (confirmation != null && (confirmation.status ?? "Pending") === "Pending") return { kind: "pending", confirmation };
 
   const actualWeightKg = appointment.actualWeightKg ?? null;
   if (appointment.type === "Spa") {

@@ -2,7 +2,6 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { Alert } from "@/components/feedback/alert";
 import { ErrorAlert } from "@/components/feedback/error-alert";
 import { ForbiddenState } from "@/components/feedback/forbidden-state";
 import { Icon } from "@/components/icons";
@@ -17,6 +16,8 @@ import {
   APPOINTMENT_FILTERS,
   countByFilter,
   matchesFilter,
+  RECEPTION_MAX_DATE,
+  RECEPTION_MIN_DATE,
   resolveDateKey,
   sortByTime,
   type AppointmentFilter,
@@ -40,7 +41,6 @@ export function ReceptionAppointmentsScreen() {
 
   const {
     rows: dayRows,
-    unloadedCount,
     hasData,
     isPending,
     isFetching,
@@ -65,6 +65,8 @@ export function ReceptionAppointmentsScreen() {
         <input
           type="date"
           aria-label="Chọn ngày"
+          min={RECEPTION_MIN_DATE}
+          max={RECEPTION_MAX_DATE}
           value={dateKey}
           onChange={(event) => {
             if (event.target.value !== "") {
@@ -102,12 +104,6 @@ export function ReceptionAppointmentsScreen() {
             Thử lại
           </Button>
         </div>
-      )}
-
-      {unloadedCount > 0 && (
-        <Alert tone="warn" className="mb-4">
-          Còn {unloadedCount} lịch hẹn chưa tải được vì mỗi trạng thái chỉ tải tối đa 100 lịch.
-        </Alert>
       )}
 
       {isPending ? (

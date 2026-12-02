@@ -49,21 +49,22 @@ test("Nhân viên spa thấy 3 mục và thông báo, không có mục của L�
   assert.doesNotMatch(html, /Tiếp nhận|Thanh toán|Đặt lịch thay/);
 });
 
-// Trang đích đã có theo vai trò. Khi người làm trang mới bật `available` trong header-nav.tsx thì thêm đường dẫn vào đây.
 const AVAILABLE_HREFS = {
-  Receptionist: ["/lich-hen", "/tiep-nhan", "/tra-thu-cung", "/khach-hang", "/dat-lich", "/chuong", "/thanh-toan"],
-  SpaStaff: ["/lich-hen", "/lich-su-cong-viec", "/thong-bao"],
+  Receptionist: ["/lich-hen", "/tiep-nhan", "/tra-thu-cung", "/khach-hang", "/dat-lich", "/chuong", "/thanh-toan", "/ho-so", "/dich-vu"],
+  SpaStaff: ["/lich-hen", "/lich-su-cong-viec", "/dich-vu", "/thong-bao", "/ho-so"],
 };
 
-test("chỉ mục đã có trang đích là liên kết; mục còn lại bị vô hiệu hóa, không dẫn tới 404", () => {
+test("cả hai vai trò mở được hồ sơ và danh mục dịch vụ từ menu", () => {
   for (const role of ["Receptionist", "SpaStaff"]) {
     const html = render(role, "/lich-hen");
     const hrefs = [...html.matchAll(/<a\b[^>]*\bhref="([^"]*)"/g)].map((match) => match[1]);
     assert.deepEqual(hrefs, AVAILABLE_HREFS[role]);
-    assert.match(html, /aria-disabled="true"/);
-    assert.match(html, /Chức năng chưa khả dụng/);
     assert.match(html, /<button\b[^>]*disabled=""[^>]*>[\s\S]*?Đăng xuất/);
   }
+});
+
+test("tên nhân viên từ phiên xuất hiện trong menu tài khoản", () => {
+  assert.match(render("Receptionist", "/ho-so", { accountName: "Hạ Phương" }), /Hạ Phương/);
 });
 
 test("Nhân viên spa: Lịch hẹn đánh dấu aria-current khi đang ở /lich-hen", () => {

@@ -40,15 +40,16 @@ export function AppointmentTicketView({
     .map((s) => s.name?.trim())
     .filter((n): n is string => Boolean(n));
 
-  const showPendingCost = detail?.pendingCostConfirmation?.status === "Pending";
+  const pendingCost = detail?.pendingCostConfirmation;
+  const showPendingCost = pendingCost != null && (pendingCost.status ?? "Pending") === "Pending";
   const showWaitingReception = appointment.status === "Confirmed";
   const petNotes = pet?.notes?.trim();
   const hasChips = variant === "today" && (showPendingCost || showWaitingReception || Boolean(petNotes));
 
   return (
-    <li className="flex overflow-hidden rounded-2xl border border-line bg-white">
+    <li className="flex overflow-hidden rounded-panel border border-line bg-white">
       {/* Cột giờ */}
-      <div className="flex w-[92px] shrink-0 flex-col items-center justify-center gap-0.5 border-r border-dashed border-line bg-mist px-2 py-4 text-center max-[640px]:w-[76px]">
+      <div className="flex w-[92px] shrink-0 flex-col items-center justify-center gap-0.5 border-r border-solid border-line bg-mist px-2 py-4 text-center max-[640px]:w-[76px]">
         <span className="text-xl font-bold leading-none tabular-nums text-lagoon-700">
           {slotStart ? formatTime(slotStart) : "—"}
         </span>

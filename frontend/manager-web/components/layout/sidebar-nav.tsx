@@ -16,7 +16,7 @@ type NavItem = {
 
 const NAV_ITEMS: NavItem[] = [
   { href: ROUTES.dashboard, label: "Tổng quan", icon: "dashboard", available: true },
-  { href: ROUTES.appointments, label: "Lịch hẹn", icon: "list" },
+  { href: ROUTES.appointments, label: "Lịch hẹn", icon: "list", available: true },
   { href: ROUTES.pending, label: "Chờ xác nhận", icon: "clipboard", available: true },
   { href: ROUTES.services, label: "Dịch vụ", icon: "scissors", available: true },
   { href: ROUTES.cages, label: "Chuồng & giá", icon: "grid", available: true },
@@ -27,7 +27,7 @@ const NAV_ITEMS: NavItem[] = [
   { href: ROUTES.config, label: "Cấu hình", icon: "sliders" },
 ];
 
-const itemClass = "flex h-10 shrink-0 items-center gap-3 whitespace-nowrap rounded-[10px] px-3";
+const itemClass = "flex h-10 shrink-0 items-center gap-3 whitespace-nowrap rounded-control px-3";
 
 type SidebarNavProps = {
   pathname: string | null;
@@ -52,7 +52,7 @@ export function SidebarNav({ pathname, pendingCount }: SidebarNavProps) {
             {item.label}
             {count > 0 && (
               <>
-                <span aria-hidden="true" className="ml-auto grid h-[22px] min-w-[22px] place-items-center rounded-full bg-apricot px-1.5 text-xs font-bold text-ink">
+                <span aria-hidden="true" className="ml-auto grid h-[22px] min-w-[22px] place-items-center rounded-label bg-apricot px-1.5 text-xs font-bold text-ink">
                   {count}
                 </span>
                 <span className="sr-only">, {count} lịch đang chờ</span>
@@ -70,7 +70,7 @@ export function SidebarNav({ pathname, pendingCount }: SidebarNavProps) {
               aria-disabled="true"
               aria-describedby="navigation-unavailable"
               title="Chức năng chưa khả dụng"
-              className={`${itemClass} cursor-not-allowed font-medium text-[#89BDC2]`}
+              className={`${itemClass} cursor-not-allowed font-medium text-on-dark-muted`}
             >
               {content}
             </span>
@@ -82,7 +82,7 @@ export function SidebarNav({ pathname, pendingCount }: SidebarNavProps) {
             key={item.href}
             href={item.href}
             aria-current={active ? "page" : undefined}
-            className={`${itemClass} focus-visible:outline-apricot focus-visible:outline-offset-0 ${active ? "bg-white font-semibold text-lagoon-800" : "font-medium text-[#D3E7E9] hover:bg-white/[.07] hover:text-white"}`}
+            className={`${itemClass} focus-visible:outline-apricot focus-visible:outline-offset-0 ${active ? "bg-lagoon-50 font-semibold text-lagoon-800 shadow-[inset_3px_0_var(--color-apricot)]" : "font-medium text-on-dark hover:bg-white/[.07] hover:text-white"}`}
           >
             {content}
           </Link>

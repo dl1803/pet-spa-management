@@ -21,17 +21,17 @@ function Assignee({ row }: { row: ReceptionAppointmentRow }) {
         : []
       : (appointment.staff ?? []).flatMap((member) => (member.fullName ? [member.fullName] : []));
   if (names.length > 0) return <>{names.join(", ")}</>;
-  if (appointment.status === "Pending") return <span className="text-muted">Chờ quản lý xếp</span>;
   if (appointment.type === "Hotel" && appointment.cageId) return <>Đã xếp chuồng</>;
+  if (appointment.status === "Pending") return <span className="text-muted">Chờ quản lý xếp</span>;
   return <>—</>;
 }
 
 // Bảng lịch hẹn toàn cửa hàng của lễ tân.
 export function ReceptionAppointmentsTable({ rows, dateKey }: { rows: ReceptionAppointmentRow[]; dateKey: string }) {
   return (
-    <div className="overflow-x-auto">
+    <div className="relative overflow-x-auto" role="region" aria-label="Bảng lịch hẹn" tabIndex={0}>
       <table className="w-full min-w-[920px] border-collapse">
-        <thead className="bg-mist">
+        <thead className="bg-oat">
           <tr>
             <th scope="col" className={headerClass}>Giờ</th>
             <th scope="col" className={headerClass}>Thú cưng</th>
@@ -55,7 +55,7 @@ export function ReceptionAppointmentsTable({ rows, dateKey }: { rows: ReceptionA
             const canCheckIn = (type === "Spa" && status === "Confirmed") || (type === "Hotel" && status === "Confirmed" && event === "checkIn");
             const canCheckOut = type === "Hotel" && status === "InStay" && event === "checkOut";
             return (
-              <tr key={appointmentId} className="border-t border-line-soft align-middle hover:bg-[#F8FBFB]">
+              <tr key={appointmentId} className="border-t border-line-soft align-middle hover:bg-lagoon-25">
                 <td className="whitespace-nowrap px-4 py-3 tabular-nums">
                   <span className="font-semibold">{time ? formatTime(time) : "—"}</span>
                   {event && <span className="block text-xs text-muted">{HOTEL_EVENT_LABELS[event]}</span>}
@@ -106,6 +106,14 @@ export function ReceptionAppointmentsTable({ rows, dateKey }: { rows: ReceptionA
                       Trả thú cưng
                     </ButtonLink>
                   )}
+                  <ButtonLink
+                    href={ROUTES.appointmentDetail(appointmentId)}
+                    variant="ghost"
+                    size="sm"
+                    aria-label={`Xem lịch hẹn của ${name}`}
+                  >
+                    Xem
+                  </ButtonLink>
                 </td>
               </tr>
             );

@@ -58,7 +58,10 @@ export function LiveAppointmentDetail({ appointmentId }: { appointmentId: string
 
   return (
     <div className="flex flex-col gap-5">
-      <p className="text-[13px] text-muted">Lịch hẹn › {formatAppointmentCode(data.appointmentId)}</p>
+      <p className="text-[13px] text-muted">
+        <Link href={ROUTES.appointments} className="font-semibold text-lagoon-700 underline">Lịch hẹn</Link>
+        {" › "}{formatAppointmentCode(data.appointmentId)}
+      </p>
       <LiveAppointmentHeader appointment={data} />
       {data.type === "Spa" && (
         <div className="grid grid-cols-[minmax(0,1fr)_340px] items-start gap-5 max-[1100px]:grid-cols-1">

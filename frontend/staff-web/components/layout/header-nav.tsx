@@ -7,14 +7,13 @@ import type { StaffRole } from "@/lib/api/types";
 import { STAFF_ROLE_LABELS } from "@/lib/labels";
 import { ROUTES } from "@/lib/routes";
 import { Dropdown, dropdownItemClass } from "./dropdown";
-import { onDarkFocusClass, onDarkMutedTextClass } from "./header-styles";
+import { onDarkFocusClass } from "./header-styles";
 
 type MenuItem = {
   href: string;
   label: string;
   icon: IconName;
   roles: readonly StaffRole[];
-  available?: boolean;
 };
 
 const ALL_ROLES: readonly StaffRole[] = ["Receptionist", "SpaStaff"];
@@ -23,14 +22,14 @@ const SPA_STAFF_ONLY: readonly StaffRole[] = ["SpaStaff"];
 
 // Thứ tự menu theo UI-Screens mục 2.1 (Lễ tân và Nhân viên spa dùng chung một khung).
 const NAV_ITEMS: MenuItem[] = [
-  { href: ROUTES.appointments, label: "Lịch hẹn", icon: "calendar", roles: ALL_ROLES, available: true },
-  { href: ROUTES.checkIn, label: "Tiếp nhận", icon: "clipboard", roles: RECEPTIONIST_ONLY, available: true },
-  { href: ROUTES.checkOut, label: "Trả thú cưng", icon: "handover", roles: RECEPTIONIST_ONLY, available: true },
-  { href: ROUTES.customers, label: "Khách hàng", icon: "users", roles: RECEPTIONIST_ONLY, available: true },
-  { href: ROUTES.booking, label: "Đặt lịch thay", icon: "calendar-plus", roles: RECEPTIONIST_ONLY, available: true },
-  { href: ROUTES.cages, label: "Chuồng", icon: "grid", roles: RECEPTIONIST_ONLY, available: true },
-  { href: ROUTES.payments, label: "Thanh toán", icon: "wallet", roles: RECEPTIONIST_ONLY, available: true },
-  { href: ROUTES.workHistory, label: "Lịch sử công việc", icon: "history", roles: SPA_STAFF_ONLY, available: true },
+  { href: ROUTES.appointments, label: "Lịch hẹn", icon: "calendar", roles: ALL_ROLES },
+  { href: ROUTES.checkIn, label: "Tiếp nhận", icon: "clipboard", roles: RECEPTIONIST_ONLY },
+  { href: ROUTES.checkOut, label: "Trả thú cưng", icon: "handover", roles: RECEPTIONIST_ONLY },
+  { href: ROUTES.customers, label: "Khách hàng", icon: "users", roles: RECEPTIONIST_ONLY },
+  { href: ROUTES.booking, label: "Đặt lịch thay", icon: "calendar-plus", roles: RECEPTIONIST_ONLY },
+  { href: ROUTES.cages, label: "Chuồng", icon: "grid", roles: RECEPTIONIST_ONLY },
+  { href: ROUTES.payments, label: "Thanh toán", icon: "wallet", roles: RECEPTIONIST_ONLY },
+  { href: ROUTES.workHistory, label: "Lịch sử công việc", icon: "history", roles: SPA_STAFF_ONLY },
   { href: ROUTES.services, label: "Dịch vụ", icon: "list", roles: SPA_STAFF_ONLY },
 ];
 
@@ -39,15 +38,12 @@ const NOTIFICATION_ITEM: MenuItem = {
   label: "Thông báo",
   icon: "bell",
   roles: SPA_STAFF_ONLY,
-  available: true,
 };
 
 const ACCOUNT_ITEMS: MenuItem[] = [
   { href: ROUTES.profile, label: "Hồ sơ cá nhân", icon: "user", roles: ALL_ROLES },
   { href: ROUTES.services, label: "Danh mục dịch vụ", icon: "list", roles: RECEPTIONIST_ONLY },
 ];
-
-const UNAVAILABLE_HINT_ID = "staff-navigation-unavailable";
 
 function canSee(item: MenuItem, role: StaffRole | null) {
   return role !== null && item.roles.includes(role);
@@ -58,12 +54,11 @@ function isUnder(pathname: string | null, base: string) {
   return pathname === base || pathname.startsWith(`${base}/`);
 }
 
-const navItemClass = `inline-flex h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-[10px] px-[13px] max-[640px]:gap-0 max-[640px]:px-[11px] ${onDarkFocusClass}`;
-const navItemIdleClass = "font-medium text-[#CFE7E9] hover:bg-white/[.08] hover:text-white";
+const navItemClass = `inline-flex h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-control px-[13px] max-[640px]:gap-0 max-[640px]:px-[11px] ${onDarkFocusClass}`;
+const navItemIdleClass = "font-medium text-on-dark hover:bg-white/[.08] hover:text-white";
 const navItemActiveClass = "bg-white font-semibold text-lagoon-700 hover:bg-white hover:text-lagoon-700";
-const navItemDisabledClass = `cursor-not-allowed font-medium ${onDarkMutedTextClass}`;
 
-const iconButtonClass = `relative grid size-11 place-items-center rounded-xl ${onDarkFocusClass}`;
+const iconButtonClass = `relative grid size-11 place-items-center rounded-control ${onDarkFocusClass}`;
 const chipClass = "flex h-11 items-center gap-2.5 whitespace-nowrap rounded-full border border-white/25 pl-1 pr-2.5 text-sm font-medium text-white max-[860px]:gap-1 max-[860px]:pr-1.5";
 const disabledMenuItemClass = "flex w-full cursor-not-allowed items-center gap-2.5 rounded-lg px-2.5 py-[9px] text-left text-sm text-muted";
 
@@ -83,6 +78,7 @@ type HeaderNavProps = {
   pathname: string | null;
   // null khi chưa có phiên đăng nhập: chỉ hiện logo, chưa hiện mục menu nào.
   role: StaffRole | null;
+  accountName?: string | null;
   // Đang khôi phục phiên: thay chữ “Chưa đăng nhập” bằng ô chờ.
   pending?: boolean;
   // Số thông báo chưa đọc của Nhân viên spa; 0 hoặc null/undefined thì ẩn chấm đỏ.
@@ -91,7 +87,7 @@ type HeaderNavProps = {
   onLogout?: () => void;
 };
 
-export function HeaderNav({ pathname, role, pending = false, unreadNotifications = null, onLogout }: HeaderNavProps) {
+export function HeaderNav({ pathname, role, accountName, pending = false, unreadNotifications = null, onLogout }: HeaderNavProps) {
   const navItems = NAV_ITEMS.filter((item) => canSee(item, role));
   const accountItems = ACCOUNT_ITEMS.filter((item) => canSee(item, role));
   const showNotifications = canSee(NOTIFICATION_ITEM, role);
@@ -100,7 +96,6 @@ export function HeaderNav({ pathname, role, pending = false, unreadNotifications
 
   return (
     <>
-      <p id={UNAVAILABLE_HINT_ID} className="sr-only">Chức năng chưa khả dụng.</p>
       {navItems.length > 0 && (
         <nav
           aria-label="Menu nhân viên"
@@ -108,29 +103,6 @@ export function HeaderNav({ pathname, role, pending = false, unreadNotifications
         >
           {navItems.map((item) => {
             const active = isUnder(pathname, item.href);
-            const content = (
-              <>
-                <Icon name={item.icon} />
-                <NavLabel>{item.label}</NavLabel>
-              </>
-            );
-
-            // Chỉ bật liên kết khi trang đích tồn tại để menu không dẫn tới 404.
-            if (!item.available) {
-              return (
-                <span
-                  key={item.href}
-                  role="link"
-                  aria-disabled="true"
-                  aria-describedby={UNAVAILABLE_HINT_ID}
-                  title="Chức năng chưa khả dụng"
-                  className={`${navItemClass} ${navItemDisabledClass}`}
-                >
-                  {content}
-                </span>
-              );
-            }
-
             return (
               <Link
                 key={item.href}
@@ -138,7 +110,8 @@ export function HeaderNav({ pathname, role, pending = false, unreadNotifications
                 aria-current={active ? "page" : undefined}
                 className={`${navItemClass} ${active ? navItemActiveClass : navItemIdleClass}`}
               >
-                {content}
+                <Icon name={item.icon} />
+                <NavLabel>{item.label}</NavLabel>
               </Link>
             );
           })}
@@ -146,8 +119,7 @@ export function HeaderNav({ pathname, role, pending = false, unreadNotifications
       )}
 
       <div className="ml-auto flex shrink-0 items-center gap-2">
-        {showNotifications &&
-          (NOTIFICATION_ITEM.available ? (
+        {showNotifications && (
             <Link
               href={NOTIFICATION_ITEM.href}
               aria-label={unread > 0 ? `${NOTIFICATION_ITEM.label}, ${unread} chưa đọc` : NOTIFICATION_ITEM.label}
@@ -165,18 +137,7 @@ export function HeaderNav({ pathname, role, pending = false, unreadNotifications
                 </span>
               )}
             </Link>
-          ) : (
-            <span
-              role="link"
-              aria-disabled="true"
-              aria-label={NOTIFICATION_ITEM.label}
-              aria-describedby={UNAVAILABLE_HINT_ID}
-              title="Chức năng chưa khả dụng"
-              className={`${iconButtonClass} cursor-not-allowed ${onDarkMutedTextClass}`}
-            >
-              <Icon name={NOTIFICATION_ITEM.icon} className="size-[22px]" />
-            </span>
-          ))}
+        )}
 
         {role === null ? (
           <div className={`${chipClass} opacity-70`}>
@@ -191,32 +152,20 @@ export function HeaderNav({ pathname, role, pending = false, unreadNotifications
               <>
                 <AccountAvatar />
                 <span className="flex flex-col items-start text-left leading-[15px] max-[860px]:sr-only">
-                  Tài khoản
+                  <span className="max-w-[14ch] truncate">{accountName?.trim() || "Tài khoản"}</span>
                   <small className="text-[11px] font-medium opacity-80">{STAFF_ROLE_LABELS[role]}</small>
                 </span>
                 <Icon name="chev-d" className="size-4 opacity-80" />
               </>
             }
           >
-            {accountItems.map((item) =>
-              item.available ? (
-                <Link key={item.href} href={item.href} className={dropdownItemClass}>
+            {accountItems.map((item) => (
+                <Link key={item.href} href={item.href} aria-current={isUnder(pathname, item.href) ? "page" : undefined}
+                  className={dropdownItemClass}>
                   <Icon name={item.icon} />
                   {item.label}
                 </Link>
-              ) : (
-                <span
-                  key={item.href}
-                  role="link"
-                  aria-disabled="true"
-                  aria-describedby={UNAVAILABLE_HINT_ID}
-                  className={disabledMenuItemClass}
-                >
-                  <Icon name={item.icon} />
-                  {item.label}
-                </span>
-              ),
-            )}
+            ))}
             <div className="mx-1 my-1.5 h-px bg-line" />
             {onLogout ? (
               <button type="button" onClick={onLogout} className={dropdownItemClass}>

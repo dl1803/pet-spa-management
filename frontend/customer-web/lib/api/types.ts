@@ -192,7 +192,7 @@ export type CostConfirmation = {
   newSizeGroup: SizeGroup;
   oldAmount: number;
   newAmount: number;
-  status: CostConfirmationStatus;
+  status?: CostConfirmationStatus;
   createdAt?: string;
   // ISO 8601; hạn khách phản hồi do backend tính (BR-23).
   expiresAt: string;

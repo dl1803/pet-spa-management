@@ -55,7 +55,7 @@ export function Drawer({ title, onClose, size = "wide", children }: DrawerProps)
           type="button"
           aria-label="Đóng"
           onClick={onClose}
-          className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-[10px] text-muted hover:bg-line-soft hover:text-ink"
+          className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-control text-muted hover:bg-line-soft hover:text-ink"
         >
           <Icon name="x" />
         </button>

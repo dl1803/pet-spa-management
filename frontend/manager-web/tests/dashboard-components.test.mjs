@@ -14,11 +14,12 @@ import { buildAttentionItems, listOccupiedCages } from "../features/dashboard/ov
 const count = (html, pattern) => (html.match(pattern) ?? []).length;
 const render = (component, props) => renderToStaticMarkup(React.createElement(component, props));
 
-test("KpiSummary: 4 thẻ đúng thứ tự; chỉ thẻ có trang đích mới là liên kết", () => {
+test("KpiSummary: 4 thẻ đúng thứ tự; lịch spa hôm nay mở danh sách theo ngày của cửa hàng", () => {
   const html = render(KpiSummary, { snapshot: MOCK_DASHBOARD });
   for (const text of ["Chờ xác nhận", "Lịch spa hôm nay", "Chuồng đang chứa", "Khoản chưa thanh toán"]) assert.ok(html.includes(text), text);
   assert.ok(html.includes("3 / 11") && html.includes("690.000đ, đều là tiền lưu trú"));
-  assert.equal(count(html, /<a /g), 3);
+  assert.equal(count(html, /<a /g), 4);
+  assert.match(html, /<a [^>]*href="\/lich-hen\?type=Spa&amp;date=2026-10-06"/);
   assert.match(html, /<a [^>]*href="\/cho-xac-nhan"/);
   assert.match(html, /<a [^>]*href="\/chuong-va-gia"/);
   assert.match(html, /<a [^>]*href="\/thanh-toan"/);
@@ -76,5 +77,5 @@ test("DashboardView: tiêu đề, dòng cập nhật, đủ 5 vùng và không c
   assert.ok(html.includes("<h1>Tổng quan hôm nay</h1>") && html.includes("Thứ ba 06/10/2026. Cập nhật lúc 09:20."));
   for (const text of ["Số liệu hôm nay", "Tiến độ spa theo nhân viên", "Cần chú ý", "Chuồng đang chứa"]) assert.ok(html.includes(text), text);
   assert.equal(count(html, /<button/g), 0);
-  assert.ok(!html.includes("Tất cả lịch hẹn"));
+  assert.match(html, /<a [^>]*href="\/lich-hen"[^>]*>Tất cả lịch hẹn<\/a>/);
 });

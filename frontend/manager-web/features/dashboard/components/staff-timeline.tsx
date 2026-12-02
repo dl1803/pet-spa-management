@@ -55,7 +55,7 @@ function Block({ block }: { block: TimelineBlock }) {
         aria-label={`${summary}. Mở chi tiết ${formatAppointmentCode(block.appointmentId)}`}
         title={summary}
         data-status={block.status}
-        className={`absolute inset-y-2.5 overflow-hidden rounded-lg px-2 py-1 text-xs leading-4 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-lagoon ${BLOCK_CLASS[block.status]}`}
+        className={`absolute inset-y-2.5 overflow-hidden rounded-label px-2 py-1 text-xs leading-4 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-lagoon ${BLOCK_CLASS[block.status]}`}
         style={{ left: `${block.span.left}%`, width: `${block.span.width}%` }}
       >
         <span className="block truncate font-semibold">{block.petName}</span>
@@ -95,7 +95,7 @@ export function StaffTimeline({ snapshot }: { snapshot: DashboardSnapshot }) {
                 ))}
                 {nowOffset !== null && (
                   <span
-                    className="absolute top-6 -translate-x-1/2 rounded-full bg-ink px-2 py-0.5 text-[11px] font-semibold tabular-nums text-white"
+                    className="absolute top-6 -translate-x-1/2 rounded-label bg-ink px-2 py-0.5 text-[11px] font-semibold tabular-nums text-white"
                     style={{ left: `${nowOffset}%` }}
                   >
                     {formatTime(snapshot.now)}

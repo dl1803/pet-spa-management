@@ -24,7 +24,6 @@ import {
 import { useLogout } from "@/lib/queries/auth";
 import { useMe, useUpdateMe } from "@/lib/queries/me";
 import type { Me } from "@/lib/api/types";
-import { MOCK_PETS } from "@/lib/mock-data";
 import { validateFullName, validateOptionalEmail, validatePhone } from "@/lib/validation";
 
 const TITLE = "Hồ sơ cá nhân";
@@ -167,7 +166,7 @@ function ProfileContent({ me }: { me: Me }) {
       </form>
 
       <aside className="flex flex-col gap-3">
-        <ProfileSummary fullName={me.fullName ?? ""} petCount={MOCK_PETS.length} />
+        <ProfileSummary fullName={me.fullName ?? ""} />
         <Button variant="secondary" block onClick={() => logout()} disabled={isLoggingOut}>
           <Icon name="logout" />
           Đăng xuất

@@ -9,6 +9,7 @@ import { CounterPaymentForm } from "@/features/reception-payments/components/cou
 import { PaymentTicket } from "@/features/reception-payments/components/payment-ticket";
 import {
   COUNTER_PAYMENTS_QUERY_KEY,
+  counterPaymentsKey,
   describePaymentRow,
   NO_PAYMENTS_MESSAGE,
   resolveSelectedRow,
@@ -18,6 +19,7 @@ import { toApiError } from "@/lib/api/errors";
 import { payAtCounter } from "@/lib/api/endpoints/payments";
 import type { CounterPaymentRequest } from "@/lib/api/types";
 import { formatMoney } from "@/lib/format";
+import { appointmentKeys } from "@/lib/queries/appointments";
 
 type PaymentsWorkspaceProps = {
   data: CounterPaymentsData;
@@ -28,6 +30,7 @@ type PaymentsWorkspaceProps = {
 
 type PayVariables = {
   paymentId: string;
+  appointmentId: string;
   amount: number;
   request: CounterPaymentRequest;
 };
@@ -44,7 +47,10 @@ export function PaymentsWorkspace({ data, appointmentId, todayKey }: PaymentsWor
     onSuccess: (_result, variables) => {
       showSuccess(`Đã ghi nhận thanh toán ${formatMoney(variables.amount)}`);
       // Trả về Promise để nút giữ trạng thái đang gửi tới khi danh sách tải lại, tránh thu một khoản hai lần.
-      return queryClient.invalidateQueries({ queryKey: COUNTER_PAYMENTS_QUERY_KEY });
+      return Promise.all([
+        queryClient.invalidateQueries({ queryKey: COUNTER_PAYMENTS_QUERY_KEY }),
+        queryClient.invalidateQueries({ queryKey: appointmentKeys.payments(variables.appointmentId) }),
+      ]);
     },
     onError: async (error, { paymentId }) => {
       const failure = toApiError(error);
@@ -52,7 +58,7 @@ export function PaymentsWorkspace({ data, appointmentId, todayKey }: PaymentsWor
       if (isNotFound || (failure.status === 409 && failure.code !== "AMOUNT_MISMATCH")) {
         await queryClient.invalidateQueries({ queryKey: COUNTER_PAYMENTS_QUERY_KEY });
       }
-      const latest = queryClient.getQueryData<CounterPaymentsData>(COUNTER_PAYMENTS_QUERY_KEY);
+      const latest = queryClient.getQueryData<CounterPaymentsData>(counterPaymentsKey(appointmentId));
       if (isNotFound || selected?.payment.paymentId !== paymentId || latest?.rows.every((row) => row.payment.paymentId !== paymentId)) {
         showError(failure);
       }
@@ -109,7 +115,12 @@ export function PaymentsWorkspace({ data, appointmentId, todayKey }: PaymentsWor
           onClearAmountError={payMutation.reset}
           onSubmit={(request) => {
             if (payMutation.isPending) return;
-            payMutation.mutate({ paymentId: selectedPayment.paymentId, amount: selectedPayment.amount, request });
+            payMutation.mutate({
+              paymentId: selectedPayment.paymentId,
+              appointmentId: selected.appointment.appointmentId,
+              amount: selectedPayment.amount,
+              request,
+            });
           }}
         />
       </Card>

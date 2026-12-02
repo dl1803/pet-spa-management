@@ -8,11 +8,11 @@ type ButtonStyleProps = {
 };
 
 const baseClass =
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-[10px] border font-semibold leading-none transition-colors disabled:cursor-not-allowed disabled:border-transparent disabled:bg-[#E5ECEE] disabled:text-[#869AA0]";
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-control border font-semibold leading-none transition-colors duration-120 ease-standard disabled:cursor-not-allowed disabled:border-transparent disabled:bg-disabled disabled:text-disabled-ink";
 
 const variantClass = {
   primary: "border-transparent bg-lagoon text-white not-disabled:hover:bg-lagoon-700",
-  secondary: "border-lagoon bg-white text-lagoon-700 not-disabled:hover:bg-lagoon-25",
+  secondary: "border-control bg-white text-lagoon-700 not-disabled:hover:bg-lagoon-25",
   ghost: "border-transparent bg-transparent text-ink not-disabled:hover:bg-line-soft",
 } as const;
 

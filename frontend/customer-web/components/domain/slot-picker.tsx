@@ -66,7 +66,7 @@ export function SlotPicker({ legend, slots, value, onChange, getEndTime, describ
                     disabled={!isAvailable}
                     aria-pressed={isAvailable ? isSelected : undefined}
                     onClick={() => onChange(slot.time)}
-                    className={`flex min-h-[58px] flex-col items-center justify-center gap-0.5 rounded-xl border p-1.5 ${
+                    className={`flex min-h-[58px] flex-col items-center justify-center gap-0.5 rounded-surface border p-1.5 ${
                       SLOT_CLASS[isSelected ? "selected" : slot.status]
                     }`}
                   >
@@ -111,7 +111,7 @@ export function SlotPickerSkeleton() {
           <Skeleton className="mt-2.5 h-5 w-16 rounded-md max-[640px]:mt-0" />
           <div className={GRID_CLASS}>
             {Array.from({ length: count }, (_, slotIndex) => (
-              <Skeleton key={slotIndex} className="h-[58px] rounded-xl" />
+              <Skeleton key={slotIndex} className="h-[58px] rounded-surface" />
             ))}
           </div>
         </div>

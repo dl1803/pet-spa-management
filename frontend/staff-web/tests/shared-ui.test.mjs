@@ -30,8 +30,8 @@ test("Button: cỡ lg, block, vô hiệu hóa có kiểu nền xám và hover ch
   assert.match(html, /min-h-12 px-\[22px\] text-\[15px\]/);
   assert.match(html, /w-full/);
   assert.match(html, /\sdisabled=""/);
-  assert.match(html, /disabled:bg-\[#E5ECEE\]/);
-  assert.match(html, /disabled:text-\[#869AA0\]/);
+  assert.match(html, /disabled:bg-disabled\b/);
+  assert.match(html, /disabled:text-disabled-ink\b/);
   assert.match(html, /not-disabled:hover:bg-lagoon-700/);
   assert.doesNotMatch(html, /[\s"]hover:bg-lagoon-700/);
   assert.doesNotMatch(html, /enabled:hover/);
@@ -65,7 +65,7 @@ test("Alert: tông warn và neutral, icon ẩn với trình đọc màn hình, n
   const warn = render(React.createElement(Alert, { tone: "warn", icon: "scale" }, "Cảnh báo"));
   const neutral = render(React.createElement(Alert, { tone: "neutral", icon: "note" }, "Ghi chú"));
   assert.match(warn, /data-tone="warn"/);
-  assert.match(warn, /border-\[#F1D9A2\] bg-\[#FFF6E3\]/);
+  assert.match(warn, /border-warning-line bg-apricot-50/);
   assert.match(warn, /aria-hidden="true"/);
   assert.match(warn, />Cảnh báo<\/div>/);
   assert.match(neutral, /data-tone="neutral"/);
@@ -88,7 +88,7 @@ test("icon mới đều vẽ được", () => {
 
 test("Input: không có biểu tượng hay đơn vị thì chỉ là một thẻ input cao 44px như cũ", () => {
   const html = render(React.createElement(Input, { id: "x" }));
-  assert.match(html, /^<input class="h-11 w-full rounded-\[10px\]/);
+  assert.match(html, /^<input class="h-11 w-full rounded-control\b/);
   assert.doesNotMatch(html, /pl-\[38px\]|pr-11|relative/);
 });
 

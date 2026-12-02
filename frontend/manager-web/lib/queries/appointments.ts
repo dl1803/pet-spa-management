@@ -52,11 +52,15 @@ export const PENDING_PAGE_SIZE = 50;
 
 const PENDING_PARAMS: ListAppointmentsParams = { status: "Pending", page: 1, pageSize: PENDING_PAGE_SIZE };
 
-export function usePendingAppointments() {
+export function useAppointments(params: ListAppointmentsParams) {
   return useQuery({
-    queryKey: appointmentKeys.list(PENDING_PARAMS),
-    queryFn: () => listAppointments(PENDING_PARAMS),
+    queryKey: appointmentKeys.list(params),
+    queryFn: () => listAppointments(params),
   });
+}
+
+export function usePendingAppointments() {
+  return useAppointments(PENDING_PARAMS);
 }
 
 // MW-04 vùng 5: đề xuất nhân viên spa của một lịch Chờ xác nhận.
@@ -75,21 +79,24 @@ export function useHotelSuggestions(appointmentId: string) {
   });
 }
 
-// Tải lại danh sách và đề xuất từ server (Frontend-Architecture 5.1: sau xác nhận, từ chối và sau lỗi 409).
+// Chỉ tải đề xuất đang mở. Backend chỉ trả đề xuất khi lịch còn Chờ xác nhận.
 export function useRefreshAppointments() {
   const queryClient = useQueryClient();
-  return () => queryClient.invalidateQueries({ queryKey: appointmentKeys.all, refetchType: "all" });
+  return (processedId?: string) => queryClient.invalidateQueries({
+    queryKey: appointmentKeys.all,
+    refetchType: "all",
+    predicate: (query) => query.queryKey[3] !== "suggestions" || (query.isActive() && query.queryKey[2] !== processedId),
+  });
 }
 
-// Tải lại chạy nền, không chờ: lịch vừa xử lý không còn Chờ xác nhận nên đề xuất của nó có thể trả 409,
-// màn không được đứng chờ kết quả đó mới báo thành công.
+// Tải lại chạy nền để cập nhật danh sách mà không chặn thông báo thành công.
 export function useConfirmAppointment() {
   const refreshAppointments = useRefreshAppointments();
   return useMutation({
     mutationFn: (params: { appointmentId: string; request: ConfirmSpaRequest | ConfirmHotelRequest }) =>
       confirmAppointment(params.appointmentId, params.request),
-    onSettled: () => {
-      void refreshAppointments();
+    onSettled: (_data, error, { appointmentId }) => {
+      void refreshAppointments(error ? undefined : appointmentId);
     },
   });
 }
@@ -98,17 +105,18 @@ export function useRejectAppointment() {
   const refreshAppointments = useRefreshAppointments();
   return useMutation({
     mutationFn: (appointmentId: string) => rejectAppointment(appointmentId),
-    onSettled: () => {
-      void refreshAppointments();
+    onSettled: (_data, error, appointmentId) => {
+      void refreshAppointments(error ? undefined : appointmentId);
     },
   });
 }
 
 // MW-05: chi tiết một lịch hẹn thật.
-export function useAppointment(appointmentId: string) {
+export function useAppointment(appointmentId: string, enabled = true) {
   return useQuery({
     queryKey: appointmentKeys.detail(appointmentId),
     queryFn: () => getAppointment(appointmentId),
+    enabled,
   });
 }
 

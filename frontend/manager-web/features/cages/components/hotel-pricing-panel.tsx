@@ -45,7 +45,7 @@ export function HotelPricingPanel({ register, problems, lateFeeError, submitErro
           <div className="overflow-x-auto">
             <table className="w-full min-w-[560px] border-collapse">
               <caption className="sr-only">Giá chỗ ở và giá thức ăn mỗi đêm theo loài và nhóm kích cỡ</caption>
-              <thead className="bg-mist">
+              <thead className="bg-oat">
                 <tr>
                   <th scope="col" className={`${headerClass} pl-5`}>Loài</th>
                   <th scope="col" className={headerClass}>Nhóm</th>

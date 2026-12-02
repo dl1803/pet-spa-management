@@ -29,7 +29,7 @@ export function LockedCustomerTable({ customers, onUnlock }: LockedCustomerTable
       <div className="overflow-x-auto">
         <table className="w-full min-w-[640px] border-collapse">
           <caption className="sr-only">Danh sách khách hàng bị khóa tự đặt lịch</caption>
-          <thead className="bg-mist">
+          <thead className="bg-oat">
             <tr>
               <th scope="col" className={headerClass}>Khách hàng</th>
               <th scope="col" className={headerClass}>Số điện thoại</th>

@@ -1,8 +1,7 @@
-import type { ListAppointmentsParams } from "@/lib/api/endpoints/appointments";
+import { listAppointments, type ListAppointmentsParams } from "@/lib/api/endpoints/appointments";
 import type {
   Appointment,
   AppointmentDetail,
-  AppointmentPage,
   AppointmentStatus,
   Pet,
   Species,
@@ -31,10 +30,13 @@ export const APPOINTMENT_FILTERS: { value: AppointmentFilter; label: string }[] 
 export type HotelEvent = "checkIn" | "checkOut";
 
 const DATE_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+export const RECEPTION_MIN_DATE = "2000-01-01";
+export const RECEPTION_MAX_DATE = "2100-12-31";
 
 // ?date= hợp lệ là ngày có thật dạng YYYY-MM-DD; thiếu hoặc sai thì dùng hôm nay.
 export function resolveDateKey(value: string | null, todayKey: string): string {
   if (value === null || !DATE_KEY_PATTERN.test(value)) return todayKey;
+  if (value < RECEPTION_MIN_DATE || value > RECEPTION_MAX_DATE) return todayKey;
   if (Number.isNaN(Date.parse(`${value}T00:00:00Z`))) return todayKey;
   return addDaysToDateKey(value, 0) === value ? value : todayKey;
 }
@@ -112,28 +114,31 @@ export const RECEPTION_LIST_PAGE_SIZE = 100;
 // Làm mới danh sách 60 giây một lần.
 export const RECEPTION_LIST_REFETCH_MS = 60_000;
 
-// Gọi riêng từng trạng thái còn xử lý tại quầy vì API chỉ lọc một status mỗi lần, sắp lịch tạo sớm nhất trước và chưa lọc theo ngày:
-// gọi không lọc thì lịch Hoàn tất/Đã hủy tích lũy sẽ đẩy lịch mới ra khỏi trang đầu.
-export const RECEPTION_LISTED_STATUSES = ["Pending", "Confirmed", "Received", "InProgress", "InStay"] as const satisfies readonly AppointmentStatus[];
+const RECEPTION_LISTED_STATUSES = new Set<AppointmentStatus>(["Pending", "Confirmed", "Received", "InProgress", "InStay"]);
 
-export type ReceptionListedStatus = (typeof RECEPTION_LISTED_STATUSES)[number];
-
-export function buildReceptionListParams(status: ReceptionListedStatus): ListAppointmentsParams {
-  return { status, page: 1, pageSize: RECEPTION_LIST_PAGE_SIZE };
-}
-
-// Các trang tải theo từng trạng thái không cùng thời điểm nên một lịch có thể xuất hiện hai lần: giữ bản ở trang đứng sau.
-export function mergeAppointmentPages(pages: readonly AppointmentPage[]): Appointment[] {
-  const byId = new Map<string, Appointment>();
-  for (const page of pages) {
-    for (const appointment of page.items) byId.set(appointment.appointmentId, appointment);
+async function loadDatePages(params: ListAppointmentsParams): Promise<Appointment[]> {
+  const items: Appointment[] = [];
+  for (let page = 1; ; page++) {
+    const result = await listAppointments({ ...params, page, pageSize: RECEPTION_LIST_PAGE_SIZE });
+    items.push(...result.items);
+    if (result.items.length === 0 || result.page * result.pageSize >= result.total) return items;
   }
-  return [...byId.values()];
 }
 
-// Số lịch backend có nhưng chưa nằm trong trang đã tải.
-export function countUnloadedAppointments(pages: readonly AppointmentPage[]): number {
-  return pages.reduce((sum, page) => sum + Math.max(0, page.total - page.items.length), 0);
+export async function loadReceptionAppointments(dateKey: string): Promise<Appointment[]> {
+  const previousDate = addDaysToDateKey(dateKey, -1);
+  const [today, previousStays] = await Promise.all([
+    loadDatePages({ date: dateKey }),
+    // API lọc khoảng lưu trú nửa mở, nên lịch trả đúng 00:00 thuộc kết quả ngày trước.
+    previousDate >= RECEPTION_MIN_DATE ? loadDatePages({ date: previousDate, type: "Hotel" }) : [],
+  ]);
+  const byId = new Map<string, Appointment>();
+  for (const appointment of [...previousStays, ...today]) {
+    byId.set(appointment.appointmentId, appointment);
+  }
+  return [...byId.values()].filter(
+    (appointment) => RECEPTION_LISTED_STATUSES.has(appointment.status) && belongsToDate(appointment, dateKey),
+  );
 }
 
 // Lịch thuộc ngày đang xem: spa theo giờ bắt đầu; lưu trú theo ngày nhận hoặc ngày trả (theo múi giờ cửa hàng).
@@ -142,12 +147,12 @@ export function belongsToDate(appointment: Appointment, dateKey: string): boolea
   return toDateKey(appointment.plannedCheckIn) === dateKey || toDateKey(appointment.plannedCheckOut) === dateKey;
 }
 
-// Ghép lịch với hồ sơ thú cưng (loài, giống) và chi tiết lịch spa (nhân viên). Chưa có dữ liệu thì để null/bỏ trống.
-// Backend chưa có API đọc mã chuồng cho lễ tân nên cageCode luôn là null.
+// Ghép lịch với thú cưng, nhân viên spa và mã chuồng theo ID.
 export function buildReceptionRows(
   appointments: readonly Appointment[],
   pets: ReadonlyMap<string, Pet>,
   details: ReadonlyMap<string, AppointmentDetail>,
+  cageCodes: ReadonlyMap<string, string>,
 ): ReceptionAppointmentRow[] {
   return appointments.map((appointment) => {
     const pet = pets.get(appointment.petId);
@@ -156,7 +161,7 @@ export function buildReceptionRows(
       appointment: staff === undefined ? appointment : { ...appointment, staff },
       species: pet?.species ?? null,
       breed: pet?.breed ?? null,
-      cageCode: null,
+      cageCode: appointment.cageId ? cageCodes.get(appointment.cageId) ?? null : null,
     };
   });
 }

@@ -1,9 +1,9 @@
 import { Icon } from "@/components/icons";
 import { Card, CardBody } from "@/components/ui/card";
+import { usePets } from "@/lib/queries/pets";
 
 type ProfileSummaryProps = {
   fullName: string;
-  petCount: number;
 };
 
 // Chữ cái đầu của hai từ cuối trong họ tên, ví dụ "Trần Minh Anh" → "MA".
@@ -18,8 +18,10 @@ function getInitials(fullName: string) {
     .toLocaleUpperCase("vi-VN");
 }
 
-export function ProfileSummary({ fullName, petCount }: ProfileSummaryProps) {
+export function ProfileSummary({ fullName }: ProfileSummaryProps) {
+  const { data, isError } = usePets();
   const initials = getInitials(fullName);
+  const petCountLabel = isError ? "Không tải được" : data ? `${data.total} hồ sơ` : "Đang tải…";
 
   return (
     <Card>
@@ -36,7 +38,9 @@ export function ProfileSummary({ fullName, petCount }: ProfileSummaryProps) {
         <div className="my-4 h-px bg-line" />
         <div className="flex items-center justify-between gap-4">
           <span className="text-muted">Thú cưng</span>
-          <span className="font-semibold tabular-nums">{petCount} hồ sơ</span>
+          <span role="status" aria-label="Số hồ sơ thú cưng" className="font-semibold tabular-nums">
+            {petCountLabel}
+          </span>
         </div>
       </CardBody>
     </Card>

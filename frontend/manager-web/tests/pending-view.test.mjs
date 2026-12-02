@@ -36,10 +36,11 @@ function setError(client, queryKey, error) {
   query.setState({ ...query.state, status: "error", fetchStatus: "idle", error, errorUpdatedAt: Date.now() });
 }
 
-function renderView({ page, listError, pets = {}, petErrors = {}, suggestions = {}, type = "all", requestedId = null } = {}) {
+function renderView({ page, listError, pets = {}, petErrors = {}, suggestions = {}, linkedAppointment, type = "all", requestedId = null } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retryOnMount: false } } });
   if (page !== undefined) client.setQueryData(appointmentKeys.list(PENDING_PARAMS), page);
   if (listError !== undefined) setError(client, appointmentKeys.list(PENDING_PARAMS), listError);
+  if (linkedAppointment) client.setQueryData(appointmentKeys.detail(linkedAppointment.appointmentId), linkedAppointment);
   for (const [petId, pet] of Object.entries(pets)) client.setQueryData(petKeys.detail(petId), pet);
   for (const [petId, error] of Object.entries(petErrors)) setError(client, petKeys.detail(petId), error);
   for (const [appointmentId, data] of Object.entries(suggestions)) client.setQueryData(appointmentKeys.suggestions(appointmentId), data);
@@ -171,6 +172,12 @@ test("hồ sơ thú cưng đang tải, lỗi 404 hoặc đã bị gỡ: không c
 test("tổng số lịch lớn hơn số lịch đã tải: có cảnh báo, không giả vờ đã hiển thị đủ", () => {
   const html = renderView({ page: pageOf([mochi], 73), pets: { "p-mochi": mochiPet } });
   assert.ok(html.includes("Có 73 lịch chờ xác nhận, đang hiển thị 1 lịch đầu tiên."));
+});
+
+test("liên kết MW-03 chọn đúng lịch chờ nằm ngoài trang đầu", () => {
+  const html = renderView({ page: pageOf([mochi], 51), requestedId: MAY_ID, linkedAppointment: may });
+  assert.ok(html.includes("Xác nhận lịch lưu trú") || html.includes("Đang tải đề xuất chuồng"));
+  assert.ok(!html.includes("Số nhân viên cần"));
 });
 
 test("danh sách phiếu: mỗi lịch một nút, chỉ lịch đang chọn có aria-current", () => {

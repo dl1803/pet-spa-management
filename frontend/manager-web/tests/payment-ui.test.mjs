@@ -32,6 +32,12 @@ test("Pager: ẩn khi chỉ có một trang; trang hiện tại có aria-current
   assert.ok(!render(Pager, { page: 2, pageSize: 20, total: 24, onPageChange: noop, className: "" }).includes("mt-5"));
 });
 
+test("Pager: khi có nhiều trang, giữ trang đầu, trang cuối và các trang kề", () => {
+  const html = render(Pager, { page: 10, pageSize: 20, total: 400, onPageChange: noop });
+  assert.deepEqual([...html.matchAll(/aria-label="Trang (\d+)"/g)].map((item) => Number(item[1])), [1, 9, 10, 11, 20]);
+  assert.equal((html.match(/…/g) ?? []).length, 2);
+});
+
 test("Modal: tiêu đề, mô tả, nội dung; dialog có aria-labelledby trỏ tới tiêu đề", () => {
   const html = render(Modal, { icon: "wallet", title: "Tiêu đề", description: "Mô tả", onClose: noop }, React.createElement("p", null, "Nội dung"));
   assert.match(html, /<dialog[^>]*aria-labelledby="([^"]+)"/);

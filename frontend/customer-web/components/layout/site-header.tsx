@@ -6,7 +6,7 @@ import { ActiveHeaderNav, HeaderNav } from "./header-nav";
 
 export function BrandMark() {
   return (
-    <span className="relative grid size-[34px] shrink-0 place-items-center rounded-[11px] bg-lagoon after:absolute after:-right-[3px] after:-top-[3px] after:size-[11px] after:rounded-full after:border-2 after:border-white after:bg-apricot after:content-['']">
+    <span className="grid size-[34px] shrink-0 place-items-center rounded-control bg-lagoon">
       <PawLogo className="size-5 fill-white" />
     </span>
   );
@@ -14,7 +14,7 @@ export function BrandMark() {
 
 export function SiteHeader() {
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-white">
+    <header className="sticky top-0 z-40 border-b border-line bg-mist">
       <div className="mx-auto flex min-h-[60px] max-w-[1200px] flex-wrap items-center justify-between gap-y-1.5 px-3 py-1.5 sm:h-[68px] sm:flex-nowrap sm:justify-start sm:gap-7 sm:px-4 sm:py-0 md:px-8 max-[980px]:gap-3 max-[860px]:gap-1.5">
         <Link
           href={ROUTES.home}

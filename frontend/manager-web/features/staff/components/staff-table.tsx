@@ -36,7 +36,7 @@ export function StaffTable({ staff, onEdit, onDeactivate, isDeactivating = false
     <Card>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[760px] border-collapse">
-          <thead className="bg-mist">
+          <thead className="bg-oat">
             <tr>
               <th scope="col" className={headerClass}>Nhân viên</th>
               <th scope="col" className={headerClass}>Số điện thoại (đăng nhập)</th>

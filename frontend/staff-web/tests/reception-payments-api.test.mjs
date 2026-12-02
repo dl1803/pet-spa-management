@@ -198,3 +198,11 @@ test("loadCounterPayments: lỗi tải giá giải thích không chặn danh sá
   assert.deepEqual(data.rows.map((row) => row.payment.paymentId), ["e1", "e2", "e4"]);
   assert.equal(data.rows[1].hotelRate, null);
 });
+
+test("loadCounterPayments: liên kết từ chi tiết lấy đúng khoản của lịch được chọn", async () => {
+  requests.length = 0;
+  const data = await loadCounterPayments("Thu Hà", SPA_ID);
+  assert.deepEqual(data.rows.map((row) => row.payment.paymentId), ["e1"]);
+  assert.equal(requests.filter((item) => item.pathname === `/api/v1/appointments/${SPA_ID}`).length, 1);
+  assert.equal(requests.filter((item) => item.pathname === "/api/v1/appointments").length, 0);
+});

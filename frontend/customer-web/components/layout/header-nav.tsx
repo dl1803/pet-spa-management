@@ -14,8 +14,8 @@ function isUnder(pathname: string | null, base: string) {
 }
 
 const navItemClass =
-  "inline-flex h-[38px] items-center gap-2 whitespace-nowrap rounded-full px-3.5 text-sm font-medium text-ink hover:bg-mist max-[860px]:gap-0 max-[860px]:px-[11px]";
-const navItemActiveClass = "bg-lagoon-50 font-semibold text-lagoon-700 hover:bg-lagoon-50";
+  "inline-flex h-[38px] items-center gap-2 whitespace-nowrap rounded-control px-3.5 text-sm font-medium text-ink hover:bg-oat max-[860px]:gap-0 max-[860px]:px-[11px]";
+const navItemActiveClass = "bg-lagoon-50 font-semibold text-lagoon-700 shadow-[inset_0_-2px_var(--color-lagoon)] hover:bg-lagoon-50";
 
 function NavLabel({ children }: { children: string }) {
   return <span className="max-[860px]:sr-only">{children}</span>;
@@ -64,7 +64,7 @@ export function HeaderNav({ pathname }: { pathname: string | null }) {
             </span>
           </Link>
           <Link href={ROUTES.hotelBooking} className={dropdownItemClass}>
-            <Icon name="bed" className="size-[18px] text-[#6A5BC4]" />
+            <Icon name="bed" className="size-[18px] text-st-received" />
             <span>
               Lưu trú
               <span className="block text-xs text-muted">Gửi bé ở lại theo đêm</span>
@@ -85,7 +85,7 @@ export function HeaderNav({ pathname }: { pathname: string | null }) {
         <NotificationBell active={notificationsActive} />
         <Dropdown
           align="right"
-          buttonClassName="flex h-[42px] cursor-pointer items-center gap-2.5 whitespace-nowrap rounded-full border border-line bg-white pl-1 pr-2.5 text-sm font-medium text-ink hover:border-[#B9CED2] max-[860px]:gap-1 max-[860px]:pr-1.5"
+          buttonClassName="flex h-[42px] cursor-pointer items-center gap-2.5 whitespace-nowrap rounded-control border border-line bg-white pl-1 pr-2.5 text-sm font-medium text-ink hover:border-control max-[860px]:gap-1 max-[860px]:pr-1.5"
           label={
             <>
               <span className="grid size-8 place-items-center rounded-full bg-apricot-100 text-apricot-700">

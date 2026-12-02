@@ -64,7 +64,7 @@ export function LoginScreen() {
       description="Xác nhận lịch, phân công nhân viên spa, gán chuồng, theo dõi tiến độ và thanh toán của cả cửa hàng."
       species={["GuineaPig", "Cat", "Dog"]}
     >
-      <h1 className="text-[26px] leading-[34px]">Đăng nhập quản lý</h1>
+      <h1>Đăng nhập quản lý</h1>
       <p className="mt-1 text-muted">Dùng số điện thoại và mật khẩu của tài khoản quản lý.</p>
 
       {sessionExpired && error === null && (

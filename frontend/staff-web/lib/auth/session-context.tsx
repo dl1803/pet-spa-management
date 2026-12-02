@@ -2,7 +2,7 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
-import { getMe } from "@/lib/api/endpoints/accounts";
+import { getMe, updateMe } from "@/lib/api/endpoints/accounts";
 import { setAccessTokenProvider, setSessionHandlers } from "@/lib/api/client";
 import { ApiError, toApiError } from "@/lib/api/errors";
 import type { LoginRequest, Me, StaffRole } from "@/lib/api/types";
@@ -31,6 +31,7 @@ type SessionContextValue = {
   signIn: (request: LoginRequest) => Promise<Me>;
   restore: () => Promise<void>;
   signOut: () => Promise<void>;
+  saveFullName: (fullName: string) => Promise<void>;
 };
 
 const SessionContext = createContext<SessionContextValue | null>(null);
@@ -141,9 +142,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     leaveSession({ expired: false });
   }, [queryClient]);
 
+  const userId = me?.userId;
+  const saveFullName = useCallback(async (fullName: string) => {
+    await updateMe(fullName);
+    if (signingOut.current) return;
+    setMe((current) => current && current.userId === userId ? { ...current, fullName } : current);
+  }, [userId]);
+
   const value = useMemo<SessionContextValue>(
-    () => ({ status, me, staffRole: me?.staffRole ?? null, error, signIn, restore, signOut }),
-    [status, me, error, signIn, restore, signOut],
+    () => ({ status, me, staffRole: me?.staffRole ?? null, error, signIn, restore, signOut, saveFullName }),
+    [status, me, error, signIn, restore, signOut, saveFullName],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

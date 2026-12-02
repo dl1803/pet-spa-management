@@ -60,7 +60,7 @@ export function LoginScreen() {
       description="Đăng nhập để xem lịch hẹn, xác nhận chi phí khi cần và nhận thông báo từ cửa hàng."
       species={["Cat", "Dog"]}
     >
-      <h1 className="text-[26px] leading-[34px]">Đăng nhập</h1>
+      <h1>Đăng nhập</h1>
       <p className="mt-1 text-muted">Dùng số điện thoại bạn đã đăng ký.</p>
 
       {isSessionExpired && <Alert tone="warn" className="mt-4">{SESSION_EXPIRED_MESSAGE}</Alert>}

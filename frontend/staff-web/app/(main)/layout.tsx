@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { SessionSiteHeader } from "@/components/layout/session-site-header";
 import { SessionGate } from "@/lib/auth/session-gate";
+import { ServingCustomerProvider } from "@/lib/serving-customer";
 
 export default function MainLayout({ children }: { children: ReactNode }) {
   return (
@@ -17,7 +18,9 @@ export default function MainLayout({ children }: { children: ReactNode }) {
         tabIndex={-1}
         className="mx-auto w-full max-w-[1320px] px-6 pb-[72px] pt-6 max-[980px]:px-4 max-[980px]:pb-14 max-[980px]:pt-5"
       >
-        <SessionGate>{children}</SessionGate>
+        <SessionGate>
+          <ServingCustomerProvider>{children}</ServingCustomerProvider>
+        </SessionGate>
       </main>
     </>
   );

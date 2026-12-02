@@ -119,7 +119,10 @@ export function AppointmentDetailScreen() {
     isWindowClosedByCancel || searchParams.get(WINDOW_CLOSED_PARAM) === WINDOW_CLOSED_VALUE;
 
   const petName = pet?.name ?? appointment?.petName ?? "—";
-  const pendingCost = appointment?.pendingCostConfirmation ?? null;
+  const costConfirmation = appointment?.pendingCostConfirmation;
+  const pendingCost = costConfirmation != null && (costConfirmation.status ?? "Pending") === "Pending"
+    ? costConfirmation
+    : null;
 
   function openCancelDialog() {
     cancel.reset();
@@ -162,7 +165,7 @@ export function AppointmentDetailScreen() {
 
   function respondToCost(accept: boolean) {
     if (respond.isPending || appointment === undefined) return;
-    if (pendingCost === null || pendingCost.status !== "Pending") {
+    if (pendingCost === null) {
       setIsRejectDialogOpen(false);
       setIsCostConfirmationGone(true);
       return;
@@ -227,7 +230,7 @@ export function AppointmentDetailScreen() {
         )}
         {isCostConfirmationGone && <Alert tone="danger">{COST_CONFIRMATION_EXPIRED_MESSAGE}</Alert>}
         <AppointmentDetailHeader appointment={appointment} petName={petName} species={pet?.species ?? null} />
-        {pendingCost !== null && pendingCost.status === "Pending" && (
+        {pendingCost !== null && (
           <CostConfirmationBanner
             confirmation={pendingCost}
             petName={petName}

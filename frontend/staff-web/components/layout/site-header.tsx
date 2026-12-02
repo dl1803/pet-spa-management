@@ -8,7 +8,7 @@ import { onDarkFocusClass, onDarkMutedTextClass } from "./header-styles";
 
 export function BrandMark() {
   return (
-    <span className="relative grid size-[34px] shrink-0 place-items-center rounded-[11px] bg-white after:absolute after:-right-[3px] after:-top-[3px] after:size-[11px] after:rounded-full after:border-2 after:border-lagoon-700 after:bg-apricot after:content-['']">
+    <span className="grid size-[34px] shrink-0 place-items-center rounded-control bg-white">
       <PawLogo className="size-5 fill-lagoon-700" />
     </span>
   );
@@ -16,14 +16,15 @@ export function BrandMark() {
 
 type SiteHeaderProps = {
   role: StaffRole | null;
+  accountName?: string | null;
   pending?: boolean;
   unreadNotifications?: number | null;
   onLogout?: () => void;
 };
 
-export function SiteHeader({ role, pending, unreadNotifications, onLogout }: SiteHeaderProps) {
+export function SiteHeader({ role, accountName, pending, unreadNotifications, onLogout }: SiteHeaderProps) {
   return (
-    <header className="sticky top-0 z-40 bg-lagoon-700 text-white">
+    <header className="sticky top-0 z-40 bg-chrome text-white">
       <div className="mx-auto flex h-16 max-w-[1320px] items-center gap-5 px-6 max-[980px]:gap-3 max-[980px]:px-3">
         <Link
           href={ROUTES.home}
@@ -37,8 +38,8 @@ export function SiteHeader({ role, pending, unreadNotifications, onLogout }: Sit
             </small>
           </span>
         </Link>
-        <Suspense fallback={<HeaderNav pathname={null} role={role} pending={pending} unreadNotifications={unreadNotifications} onLogout={onLogout} />}>
-          <ActiveHeaderNav role={role} pending={pending} unreadNotifications={unreadNotifications} onLogout={onLogout} />
+        <Suspense fallback={<HeaderNav pathname={null} role={role} accountName={accountName} pending={pending} unreadNotifications={unreadNotifications} onLogout={onLogout} />}>
+          <ActiveHeaderNav role={role} accountName={accountName} pending={pending} unreadNotifications={unreadNotifications} onLogout={onLogout} />
         </Suspense>
       </div>
     </header>

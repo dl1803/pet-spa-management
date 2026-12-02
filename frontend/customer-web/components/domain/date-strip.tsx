@@ -21,7 +21,7 @@ export function DateStrip({ label, dates, value, onChange }: DateStripProps) {
             aria-pressed={isSelected}
             aria-label={formatLongDate(date)}
             onClick={() => onChange(date)}
-            className={`w-[78px] flex-none cursor-pointer rounded-xl border py-2.5 text-center ${
+            className={`w-[78px] flex-none cursor-pointer rounded-surface border py-2.5 text-center ${
               isSelected ? "border-lagoon bg-lagoon text-white" : "border-line bg-white text-ink hover:border-[#A9C6CB]"
             }`}
           >

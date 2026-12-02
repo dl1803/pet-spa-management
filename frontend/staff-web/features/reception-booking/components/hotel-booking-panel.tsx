@@ -106,8 +106,11 @@ export function HotelBookingPanel({ customer, pets, pet, onPetSelect }: HotelBoo
     availability && (notice.kind === "available" || notice.kind === "full")
       ? { nights: availability.nights, estimatedAmount: availability.estimatedAmount }
       : null;
-  const lockReason =
-    notice.kind === "full" ? NO_CAPACITY_REASON : isCheckOutNotAfter(values) ? CHECK_OUT_NOT_AFTER_MESSAGE : null;
+  const lockReason = notice.kind === "checking"
+    ? "Đang kiểm tra chỗ…"
+    : notice.kind === "full"
+      ? NO_CAPACITY_REASON
+      : isCheckOutNotAfter(values) ? CHECK_OUT_NOT_AFTER_MESSAGE : null;
 
   function revalidateCheckOutDate() {
     if (getValues("checkOutDate") !== "") void trigger("checkOutDate");

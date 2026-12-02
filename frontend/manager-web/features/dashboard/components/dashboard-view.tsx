@@ -1,16 +1,23 @@
 // MW-02 Tổng quan và giám sát tiến độ – UI-Screens.md. Chỉ xem, không có thao tác ghi.
+import Link from "next/link";
 import { AttentionList } from "@/features/dashboard/components/attention-list";
 import { KpiSummary } from "@/features/dashboard/components/kpi-summary";
 import { OccupiedCages } from "@/features/dashboard/components/occupied-cages";
 import { StaffTimeline } from "@/features/dashboard/components/staff-timeline";
 import { buildAttentionItems, describeUpdatedAt, listOccupiedCages, type DashboardSnapshot } from "@/features/dashboard/overview";
+import { ROUTES } from "@/lib/routes";
 
 export function DashboardView({ snapshot }: { snapshot: DashboardSnapshot }) {
   return (
     <div className="flex flex-col gap-5">
-      <header>
-        <h1>Tổng quan hôm nay</h1>
-        <p className="mt-1 text-muted">{describeUpdatedAt(snapshot.now)}</p>
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1>Tổng quan hôm nay</h1>
+          <p className="mt-1 text-muted">{describeUpdatedAt(snapshot.now)}</p>
+        </div>
+        <Link href={ROUTES.appointments} className="inline-flex min-h-[42px] items-center rounded-control border border-control bg-white px-4 font-semibold text-lagoon-700 hover:bg-lagoon-25">
+          Tất cả lịch hẹn
+        </Link>
       </header>
       <KpiSummary snapshot={snapshot} />
       <div className="grid grid-cols-[minmax(0,1fr)_340px] items-start gap-5 max-[1100px]:grid-cols-1">

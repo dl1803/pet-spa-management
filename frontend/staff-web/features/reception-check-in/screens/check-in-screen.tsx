@@ -174,7 +174,7 @@ type CheckInCardProps = {
 };
 
 function CheckInCard({ data: loaded, reload }: CheckInCardProps) {
-  // Backend chưa trả pendingCostConfirmation ở chi tiết lịch: ghép yêu cầu đã nhận sau lần đối chiếu cân nặng để màn vẫn hiện đồng hồ và nút ghi nhận phản hồi.
+  // Dùng kết quả đối chiếu trong phiên nếu bản chi tiết lịch chưa có yêu cầu chờ xác nhận.
   const appointment = resolvePendingCostConfirmation(loaded.appointment, getRememberedPendingCostConfirmation(loaded.appointment.appointmentId));
   const data: CheckInData = { ...loaded, appointment };
   const { pet } = data;

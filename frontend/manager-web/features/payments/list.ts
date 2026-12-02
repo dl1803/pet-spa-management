@@ -1,6 +1,7 @@
 import type { Payment, PaymentKind, PaymentMethod, PaymentPage, PaymentStatus } from "@/lib/api/types";
 import { formatAppointmentCode, formatShortDate, formatTime, lowerFirst } from "@/lib/format";
 import { PAYMENT_KIND_LABELS, PAYMENT_METHOD_LABELS } from "@/lib/labels";
+export { getPageRange, parsePage, resolvePage } from "@/lib/pagination";
 
 // Số khoản mỗi trang của bảng (Frontend-Conventions 8).
 export const PAYMENT_PAGE_SIZE = 20;
@@ -34,18 +35,6 @@ export function parsePaymentMethodFilter(value: string | null): PaymentMethodFil
   return parseOption(value, PAYMENT_METHOD_ORDER);
 }
 
-// Trang bắt đầu từ 1; giá trị không phải số nguyên dương coi như trang 1.
-export function parsePage(value: string | null): number {
-  if (value === null || !/^\d+$/.test(value)) return 1;
-  const page = Number(value);
-  return Number.isSafeInteger(page) && page >= 1 ? page : 1;
-}
-
-// Trang vượt quá số trang hiện có thì lùi về trang cuối (luôn ≥ 1).
-export function resolvePage(requested: number, total: number, pageSize: number): number {
-  return Math.min(requested, Math.max(1, Math.ceil(total / pageSize)));
-}
-
 // Thẻ “Chưa thanh toán” (UI-Screens MW-10 vùng 1): số khoản và tổng tiền, cộng đúng `amount` do server trả.
 export function summarizeUnpaid(payments: Payment[]) {
   const unpaid = payments.filter((payment) => payment.status === "Unpaid");
@@ -68,12 +57,6 @@ export function filterPageRows(rows: PaymentRow[], kind: PaymentKindFilter, meth
   return rows.filter(
     (row) => (kind === "all" || row.kind === kind) && (method === "all" || row.method === method),
   );
-}
-
-// “Hiển thị a – b trong n khoản”; không có khoản nào thì 0 – 0.
-export function getPageRange(page: number, pageSize: number, total: number) {
-  if (total === 0) return { from: 0, to: 0 };
-  return { from: (page - 1) * pageSize + 1, to: Math.min(total, page * pageSize) };
 }
 
 // Tên người xem: “<tên thú cưng>, <khoản>, <mã>.” (MW-10·D1); chưa có tên thú cưng thì bỏ phần tên.

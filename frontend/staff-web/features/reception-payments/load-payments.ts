@@ -68,10 +68,11 @@ async function optional<T>(request: Promise<T>): Promise<T | null> {
 // Thay cho dữ liệu mô phỏng: danh sách lịch có thể đến hạn → GET /appointments/{id}/payments (giữ khoản đến hạn)
 // → GET /pets/{id} (loài) → GET /appointments/{id} (dịch vụ lịch spa), GET /services, GET /hotel/pricing (chỉ để giải thích cách tính).
 // Lễ tân không gọi được GET /payments (chỉ Quản lý) nên không có cách lấy khoản theo trạng thái trực tiếp (G-07).
-export async function loadCounterPayments(confirmerName: string): Promise<CounterPaymentsData> {
-  const todayKey = getStoreDateKey(new Date());
-  const pages = await Promise.all(buildDueListParams(todayKey).map((params) => listAppointments(params)));
-  const appointments = pages.flatMap((page) => page.items);
+export async function loadCounterPayments(confirmerName: string, appointmentId?: string | null): Promise<CounterPaymentsData> {
+  const requested = appointmentId ? await getAppointment(appointmentId) : null;
+  const appointments = requested ? [requested] : (
+    await Promise.all(buildDueListParams(getStoreDateKey(new Date())).map((params) => listAppointments(params)))
+  ).flatMap((page) => page.items);
 
   const paymentLists = await Promise.all(appointments.map((appointment) => listAppointmentPayments(appointment.appointmentId)));
   const due = appointments.flatMap((appointment, index) =>
@@ -84,7 +85,7 @@ export async function loadCounterPayments(confirmerName: string): Promise<Counte
   const speciesByPet = new Map(pets.map((pet) => [pet.petId, pet.species]));
 
   const spaIds = [...new Set(due.filter((item) => item.payment.kind === "Spa").map((item) => item.appointment.appointmentId))];
-  const detailList = await Promise.all(spaIds.map((appointmentId) => optional(getAppointment(appointmentId))));
+  const detailList = requested ? [requested] : await Promise.all(spaIds.map((id) => optional(getAppointment(id))));
   const details = new Map<string, AppointmentDetail>();
   detailList.forEach((detail, index) => {
     if (detail) details.set(spaIds[index], detail);

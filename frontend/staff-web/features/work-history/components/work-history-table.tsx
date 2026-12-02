@@ -15,9 +15,9 @@ function describeServices(entry: WorkHistoryEntry) {
 // SW-12 vùng 2 – Bảng lịch sử công việc (UI-Screens.md).
 export function WorkHistoryTable({ entries }: { entries: WorkHistoryEntry[] }) {
   return (
-    <div className="overflow-x-auto">
+    <div className="relative overflow-x-auto" role="region" aria-label="Bảng lịch sử công việc" tabIndex={0}>
       <table className="w-full min-w-[760px] border-collapse">
-        <thead className="bg-mist">
+        <thead className="bg-oat">
           <tr>
             <th scope="col" className={headerClass}>Ngày</th>
             <th scope="col" className={headerClass}>Khung giờ</th>

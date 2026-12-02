@@ -94,7 +94,7 @@ export type CostConfirmation = {
   newSizeGroup: SizeGroup;
   oldAmount: number;
   newAmount: number;
-  status: CostConfirmationStatus;
+  status?: CostConfirmationStatus;
   createdAt?: string;
   expiresAt: string;
   respondedAt?: string | null;

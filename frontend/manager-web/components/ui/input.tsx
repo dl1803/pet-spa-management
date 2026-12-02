@@ -2,7 +2,7 @@ import type { ComponentProps } from "react";
 import { Icon, type IconName } from "@/components/icons";
 
 const controlClass =
-  "block min-h-[42px] w-full rounded-[10px] border border-line bg-white px-3 tabular-nums text-ink placeholder:text-muted focus:border-lagoon focus:outline-none focus:ring-3 focus:ring-lagoon/20 aria-[invalid=true]:border-danger read-only:bg-mist disabled:bg-line-soft";
+  "block min-h-11 w-full rounded-control border border-control bg-white px-3 tabular-nums text-ink placeholder:text-muted focus:border-lagoon focus:outline-2 focus:outline-offset-1 focus:outline-lagoon aria-[invalid=true]:border-danger aria-[invalid=true]:focus:outline-danger read-only:bg-mist disabled:bg-disabled disabled:text-disabled-ink";
 
 type InputProps = Omit<ComponentProps<"input">, "className"> & {
   // Biểu tượng trang trí đầu ô (màn đăng nhập: điện thoại, khóa).
@@ -18,7 +18,7 @@ export function Input({ prefixIcon, suffix, ...rest }: InputProps) {
   return (
     <div className="relative">
       {prefixIcon && (
-        <Icon name={prefixIcon} className="pointer-events-none absolute left-3 top-3 size-[18px] text-muted" />
+        <Icon name={prefixIcon} className="pointer-events-none absolute left-3 top-1/2 size-[18px] -translate-y-1/2 text-muted" />
       )}
       <input className={className} {...rest} />
       {suffix && (

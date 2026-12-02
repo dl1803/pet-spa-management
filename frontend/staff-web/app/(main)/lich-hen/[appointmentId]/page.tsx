@@ -1,13 +1,18 @@
+"use client";
+
 import { Suspense } from "react";
-import { RoleGate } from "@/lib/auth/role-gate";
+import { ForbiddenState } from "@/components/feedback/forbidden-state";
+import { ReceptionAppointmentDetailScreen } from "@/features/reception-appointments/screens/reception-appointment-detail-screen";
 import { SpaAppointmentDetailScreen } from "@/features/spa-appointments/screens/spa-appointment-detail-screen";
+import { useSession } from "@/lib/auth/session-context";
 
 export default function Page() {
+  const { staffRole } = useSession();
+  if (staffRole !== "Receptionist" && staffRole !== "SpaStaff") return <ForbiddenState />;
+
   return (
-    <RoleGate allow={["SpaStaff"]}>
-      <Suspense fallback={null}>
-        <SpaAppointmentDetailScreen />
-      </Suspense>
-    </RoleGate>
+    <Suspense fallback={null}>
+      {staffRole === "Receptionist" ? <ReceptionAppointmentDetailScreen /> : <SpaAppointmentDetailScreen />}
+    </Suspense>
   );
 }

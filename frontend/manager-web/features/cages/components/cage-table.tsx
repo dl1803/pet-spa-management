@@ -52,7 +52,7 @@ export function CageTable({
       <div className="overflow-x-auto">
         <table className="w-full min-w-[760px] border-collapse">
           <caption className="sr-only">Danh sách chuồng lưu trú</caption>
-          <thead className="bg-mist">
+          <thead className="bg-oat">
             <tr>
               <th scope="col" className={headerClass}>Mã</th>
               <th scope="col" className={headerClass}>Loài</th>

@@ -316,8 +316,9 @@ test("resolvePendingCostConfirmation: ưu tiên backend, ghép yêu cầu đã n
   assert.equal(resolvePendingCostConfirmation(spa, remembered).pendingCostConfirmation, remembered);
   assert.equal(resolvePendingCostConfirmation(spa, null), spa);
 
-  const fromServer = { ...spa, pendingCostConfirmation: { ...remembered, newAmount: 1 } };
+  const fromServer = { ...spa, pendingCostConfirmation: { ...remembered, status: undefined, newAmount: 1 } };
   assert.equal(resolvePendingCostConfirmation(fromServer, remembered), fromServer);
+  assert.equal(getCheckInPanel(fromServer).kind, "pending");
 
   for (const settled of [
     { ...spa, sizeGroup: "Medium" },

@@ -1,10 +1,11 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { listPayments, payAtCounter, type ListPaymentsParams } from "@/lib/api/endpoints/payments";
+import { listAppointmentPayments, listPayments, payAtCounter, type ListPaymentsParams } from "@/lib/api/endpoints/payments";
 import type { CounterPaymentRequest } from "@/lib/api/types";
 
 export const paymentKeys = {
   all: ["payments"] as const,
   list: (params: ListPaymentsParams) => ["payments", "list", params] as const,
+  appointment: (appointmentId: string) => ["payments", "appointment", appointmentId] as const,
 };
 
 // MW-10 vùng 1: thẻ “Chưa thanh toán” và số trên chip lấy từ tối đa 100 khoản chưa thanh toán (UI-Screens).
@@ -18,6 +19,14 @@ export function usePayments(params: ListPaymentsParams) {
     queryKey: paymentKeys.list(params),
     queryFn: () => listPayments(params),
     placeholderData: keepPreviousData,
+  });
+}
+
+export function useAppointmentPayments(appointmentId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: paymentKeys.appointment(appointmentId),
+    queryFn: () => listAppointmentPayments(appointmentId),
+    enabled,
   });
 }
 

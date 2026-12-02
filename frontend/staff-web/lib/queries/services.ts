@@ -6,6 +6,6 @@ export const serviceKeys = {
   list: (params: ListServicesParams) => ["services", "list", params] as const,
 };
 
-export function useServices(params: ListServicesParams) {
-  return useQuery({ queryKey: serviceKeys.list(params), queryFn: () => listServices(params) });
+export function useServices(params: ListServicesParams, options?: { enabled?: boolean }) {
+  return useQuery({ queryKey: serviceKeys.list(params), queryFn: () => listServices(params), enabled: options?.enabled });
 }

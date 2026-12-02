@@ -4,10 +4,9 @@ import type { ReactNode } from "react";
 import { KpiTile } from "@/components/ui/kpi-tile";
 import { summarizeKpis, type DashboardSnapshot } from "@/features/dashboard/overview";
 import { formatMoney } from "@/lib/format";
-import { ROUTES } from "@/lib/routes";
+import { ROUTES, withQuery } from "@/lib/routes";
+import { getStoreDateKey } from "@/lib/time";
 
-// Thẻ chỉ thành liên kết khi trang đích đã có: Chờ xác nhận → MW-04, Chuồng đang chứa → MW-07, Khoản chưa thanh toán → MW-10.
-// Lịch spa hôm nay (MW-03) chưa có trang nên để là thẻ thường.
 function TileLink({ href, label, children }: { href: string; label: string; children: ReactNode }) {
   return (
     <Link href={href} aria-label={label} className="block rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lagoon">
@@ -25,7 +24,12 @@ export function KpiSummary({ snapshot }: { snapshot: DashboardSnapshot }) {
       <TileLink href={ROUTES.pending} label={`Chờ xác nhận: ${kpis.pending.total}. Mở danh sách chờ xác nhận`}>
         <KpiTile icon="clipboard" label="Chờ xác nhận" value={String(kpis.pending.total)} caption={kpis.pending.caption} accent={kpis.pending.total > 0} />
       </TileLink>
-      <KpiTile icon="droplet" label="Lịch spa hôm nay" value={String(kpis.spaToday.total)} caption={kpis.spaToday.caption} />
+      <TileLink
+        href={withQuery(ROUTES.appointments, { type: "Spa", date: getStoreDateKey(snapshot.now) })}
+        label={`Lịch spa hôm nay: ${kpis.spaToday.total}. Mở danh sách lịch spa trong ngày`}
+      >
+        <KpiTile icon="droplet" label="Lịch spa hôm nay" value={String(kpis.spaToday.total)} caption={kpis.spaToday.caption} />
+      </TileLink>
       <TileLink href={ROUTES.cages} label={`Chuồng đang chứa: ${kpis.cages.occupied} trên ${kpis.cages.active}. Mở trang chuồng và giá`}>
         <KpiTile icon="grid" label="Chuồng đang chứa" value={`${kpis.cages.occupied} / ${kpis.cages.active}`} caption={kpis.cages.caption} />
       </TileLink>

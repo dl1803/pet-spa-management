@@ -4,9 +4,13 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ToastProvider } from "../components/feedback/toast.tsx";
+import { AppointmentsTable } from "../features/appointments/components/appointments-table.tsx";
 import { LiveAppointmentDetail } from "../features/appointments/components/live-appointment-detail.tsx";
+import { appointmentsHref, readAppointmentFilters } from "../features/appointments/list.ts";
 import { ApiError } from "../lib/api/errors.ts";
 import { appointmentKeys } from "../lib/queries/appointments.ts";
+import { cageKeys } from "../lib/queries/cages.ts";
+import { paymentKeys } from "../lib/queries/payments.ts";
 import { petKeys } from "../lib/queries/pets.ts";
 
 const SPA_ID = "5f1c2a9b-7e44-4c0a-9d21-0a1b2c3d4e99";
@@ -147,6 +151,38 @@ const SAMPLE_SPA_APPOINTMENT = {
   createdAt: "2026-11-20T10:00:00+07:00",
   updatedAt: "2026-11-20T10:00:00+07:00",
 };
+
+test("danh sách MW-03 giữ bộ lọc và trang hợp lệ trên URL", () => {
+  const valid = readAppointmentFilters(new URLSearchParams("type=Hotel&status=InStay&date=2028-02-29&page=3"));
+  assert.deepEqual(valid, { type: "Hotel", status: "InStay", date: "2028-02-29", page: 3 });
+  assert.equal(appointmentsHref({ ...valid, page: 1 }), "/lich-hen?type=Hotel&status=InStay&date=2028-02-29");
+  for (const params of ["type=bad&status=unknown&date=2026-02-30&page=2147483647", "date=2101-01-01&page=-9"]) {
+    assert.equal(appointmentsHref(readAppointmentFilters(new URLSearchParams(params))), "/lich-hen");
+  }
+});
+
+test("danh sách MW-03 dùng lịch đang chờ để xử lý và giữ dữ liệu chuồng, thanh toán của lịch đã xác nhận", () => {
+  const pending = { ...SAMPLE_SPA_APPOINTMENT, status: "Pending" };
+  const hotel = {
+    appointmentId: HOTEL_ID, type: "Hotel", status: "Confirmed", cageId: "cage-1", petName: "Lu Lu",
+    customerId: "cust-02", petId: "pet-02", customerName: "Trần Thị B", sizeGroup: "Medium",
+    plannedCheckIn: "2026-11-26T02:00:00Z", plannedCheckOut: "2026-11-28T05:00:00Z",
+    createdAt: "2026-11-25T02:00:00Z", updatedAt: "2026-11-25T02:00:00Z",
+  };
+  const client = new QueryClient();
+  client.setQueryData(cageKeys.list(), { page: 1, pageSize: 100, total: 1, items: [
+    { cageId: hotel.cageId, code: "C-24", species: "Dog", sizeGroup: "Medium", isActive: true },
+  ] });
+  client.setQueryData(paymentKeys.appointment(HOTEL_ID), [
+    { paymentId: "payment-1", appointmentId: HOTEL_ID, kind: "Stay", amount: 300000, status: "Unpaid" },
+  ]);
+  const html = renderToStaticMarkup(React.createElement(QueryClientProvider, { client }, React.createElement(AppointmentsTable, { rows: [pending, hotel] })));
+  assert.ok(html.includes(`/cho-xac-nhan?appointmentId=${SPA_ID}`) && html.includes(">Xử lý</a>"));
+  assert.ok(html.includes(`/lich-hen/${HOTEL_ID}`) && html.includes(">Xem</a>"));
+  for (const label of ["Nhận 09:00 · 26/11/2026", "Trả 12:00 · 28/11/2026", "C-24", "Tiền lưu trú", "Chưa thanh toán", "Chưa phân công"]) {
+    assert.ok(html.includes(label), label);
+  }
+});
 
 const SAMPLE_SPA_PET = {
   petId: "pet-01",

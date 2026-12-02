@@ -40,7 +40,7 @@ function Countdown({ expiresAt, onExpire }: CountdownProps) {
       role="timer"
       aria-live="off"
       aria-label="Thời gian còn lại để phản hồi"
-      className="inline-flex items-center gap-1 rounded-full bg-ink px-2.5 py-0.5 text-[13px] font-semibold tabular-nums text-white"
+      className="inline-flex items-center gap-1 rounded-label bg-ink px-2.5 py-0.5 text-[13px] font-semibold tabular-nums text-white"
     >
       <Icon name="timer" className="size-3.5" />
       {formatCountdown(remaining)}
@@ -79,9 +79,9 @@ export function CostConfirmationBanner({
   const fromGroup = currentSizeGroup === null ? "sang nhóm" : `từ nhóm ${SIZE_GROUP_LABELS[currentSizeGroup]} sang nhóm`;
 
   return (
-    <section aria-labelledby={titleId} className="rounded-2xl border border-[#F1D9A2] bg-apricot-50 p-5">
+    <section aria-labelledby={titleId} className="rounded-panel border border-warning-line bg-apricot-50 p-5">
       <div className="flex flex-wrap items-center gap-4">
-        <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-xl bg-apricot text-white">
+        <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-control bg-apricot-100 text-ink">
           <Icon name="scale" className="size-6" />
         </span>
         <div className="min-w-0 flex-1 basis-[320px]">
