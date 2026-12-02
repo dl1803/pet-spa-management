@@ -10435,6 +10435,107 @@ var tests = new (string Name, Func<Task> Run)[]
         var deleteResult = await controller.Delete(createdBody.ShiftId, CancellationToken.None);
         Check(deleteResult is NoContentResult, "Delete phải trả 204 NoContent.");
     }),
+    ("BE-01: BookingService.GetSpaSlotsAsync đánh dấu mốc giờ đã qua là NotAccepted", async () =>
+    {
+        var petId = Guid.NewGuid();
+        var serviceId = Guid.NewGuid();
+        var staffId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
+        var yesterday = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-1));
+        var tomorrow = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(1));
+
+        var service = new Service
+        {
+            ServiceId = serviceId,
+            Name = "Cắt móng",
+            IsActive = true,
+            LatestStartTime = new TimeOnly(19, 0),
+        };
+        var pricing = new ServicePricing
+        {
+            ServiceId = serviceId,
+            Species = Species.Dog,
+            SizeGroup = SizeGroup.Small,
+            Price = 100000m,
+            DurationMinutes = 30,
+            StaffRequired = 1,
+        };
+        var catalog = new TestCatalogRepo(
+            new ServiceWithPricing(service, [pricing]),
+            [new TimeOnly(9, 0), new TimeOnly(17, 0)]);
+
+        var pets = new TestPetRepo(new Pet
+        {
+            PetId = petId,
+            CustomerId = Guid.NewGuid(),
+            Name = "Rin",
+            Species = Species.Dog,
+            SizeGroup = SizeGroup.Small,
+            Temperament = Temperament.Normal,
+            IsActive = true,
+        }, userId);
+
+        var schedule = new TestScheduleRepo(
+            15,
+            isLocked: false,
+            shifts: [
+                new StaffShiftWindow(
+                    staffId,
+                    new DateTimeOffset(yesterday.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero),
+                    new DateTimeOffset(tomorrow.AddDays(1).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero)),
+            ],
+            held: []);
+
+        var bookingService = new BookingService(
+            pets, new TestStaffRoleReader(null), catalog, schedule, new TestConcurrencyGuard(), new ShopTimeZone(TimeZoneInfo.Utc), NoNotifier());
+        var user = new CurrentUser(userId, UserRole.Customer);
+
+        var pastDaySlots = await bookingService.GetSpaSlotsAsync(user, yesterday, petId, [serviceId]);
+        Check(pastDaySlots.Slots.All(s => s.Status == SlotStatus.NotAccepted),
+            "Mọi mốc giờ của ngày đã qua phải trả NotAccepted.");
+
+        var futureDaySlots = await bookingService.GetSpaSlotsAsync(user, tomorrow, petId, [serviceId]);
+        Check(futureDaySlots.Slots.All(s => s.Status == SlotStatus.Available),
+            "Mọi mốc giờ của ngày tương lai còn nhân viên phải trả Available.");
+    }),
+    ("BE-02: AuthController.Refresh dùng policy Refresh riêng biệt và RateLimitPolicies kiểm tra RefreshPermitPerMinute", () =>
+    {
+        var refreshAttr = typeof(AuthController)
+            .GetMethod(nameof(AuthController.Refresh))!
+            .GetCustomAttributes(typeof(EnableRateLimitingAttribute), inherit: false)
+            .Cast<EnableRateLimitingAttribute>()
+            .Single();
+        Check(refreshAttr.PolicyName == RateLimitPolicies.Refresh,
+            "AuthController.Refresh phải dùng RateLimitPolicies.Refresh.");
+
+        var loginAttr = typeof(AuthController)
+            .GetMethod(nameof(AuthController.Login))!
+            .GetCustomAttributes(typeof(EnableRateLimitingAttribute), inherit: false)
+            .Cast<EnableRateLimitingAttribute>()
+            .Single();
+        Check(loginAttr.PolicyName == RateLimitPolicies.Auth,
+            "AuthController.Login phải giữ nguyên RateLimitPolicies.Auth.");
+
+        var invalidConfig = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["RateLimit:RefreshPermitPerMinute"] = "0"
+            })
+            .Build();
+
+        var threw = false;
+        try
+        {
+            new ServiceCollection().AddPetSpaRateLimiting(invalidConfig);
+        }
+        catch (InvalidOperationException)
+        {
+            threw = true;
+        }
+
+        Check(threw, "AddPetSpaRateLimiting phải từ chối RefreshPermitPerMinute <= 0.");
+        return Task.CompletedTask;
+    }),
 };
 
 var failures = 0;

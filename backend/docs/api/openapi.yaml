@@ -1638,7 +1638,7 @@ components:
     SlotStatus:
       type: string
       enum: [Available, Full, NotAccepted]
-      description: "NotAccepted: muộn hơn mốc bắt đầu muộn nhất của dịch vụ."
+      description: "NotAccepted: muộn hơn mốc bắt đầu muộn nhất của dịch vụ hoặc mốc giờ đã qua."
     CostConfirmationStatus: { type: string, enum: [Pending, Accepted, Rejected, Expired] }
     # ── Xác thực & tài khoản ──
     RegisterRequest:

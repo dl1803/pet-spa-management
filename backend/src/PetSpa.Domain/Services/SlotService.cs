@@ -54,13 +54,14 @@ public static class SlotService
         int staffRequired,
         int bufferMinutes,
         IReadOnlyList<SlotStaffShift> shifts,
-        IReadOnlyList<SlotHeldBooking> held)
+        IReadOnlyList<SlotHeldBooking> held,
+        DateTimeOffset? now = null)
     {
         var results = new List<SlotResult>(candidates.Count);
 
         foreach (var slot in candidates)
         {
-            if (slot.Time > latestStart)
+            if (slot.Time > latestStart || (now is { } current && slot.Start <= current))
             {
                 results.Add(new SlotResult(slot.Time, SlotStatus.NotAccepted));
                 continue;
