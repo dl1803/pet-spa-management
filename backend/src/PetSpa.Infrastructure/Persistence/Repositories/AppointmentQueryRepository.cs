@@ -169,6 +169,12 @@ public sealed class AppointmentQueryRepository(AppDbContext db, ShopTimeZone sho
             select new { s.StaffId, st.FullName, s.IsHolding, s.AssignedAt })
             .ToListAsync(ct);
 
+        var validityDays = await AppointmentPhotoRepository.GetValidityDaysAsync(db, ct);
+        var latestBeforePhoto = await AppointmentPhotoRepository.FindLatestBeforePhotoUploadedAtByPetAsync(
+            db, row.Appointment.PetId, ct);
+        var hasValidBeforePhoto = SpaAppointment.IsBeforePhotoValid(
+            latestBeforePhoto, validityDays, DateTimeOffset.UtcNow);
+
         return new AppointmentDetailData(
             row.Appointment,
             row.OwnerUserId,
@@ -176,7 +182,8 @@ public sealed class AppointmentQueryRepository(AppDbContext db, ShopTimeZone sho
             serviceRows.Select(r => new AppointmentServiceLine(r.ServiceId, r.Name, r.IsDone, r.DoneAt, r.Note)).ToList(),
             staffRows.Select(r => new AppointmentStaffLine(r.StaffId, r.FullName, r.IsHolding, r.AssignedAt)).ToList(),
             row.CustomerName,
-            pendingConfirmation);
+            pendingConfirmation,
+            hasValidBeforePhoto);
     }
 
     public Task<AppointmentType?> FindTypeAsync(Guid appointmentId, CancellationToken ct = default) =>

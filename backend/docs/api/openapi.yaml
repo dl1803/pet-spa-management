@@ -1945,6 +1945,10 @@ components:
               allOf: [{ $ref: '#/components/schemas/CostConfirmation' }]
               nullable: true
               description: Yêu cầu xác nhận chi phí đang Pending (tối đa một mỗi lịch).
+            hasValidBeforePhoto:
+              type: boolean
+              nullable: true
+              description: Chỉ lịch Spa; true nếu thú cưng có ảnh Before gần nhất trong Photo.ValidityDays ngày tính đến hiện tại, null với lịch lưu trú.
     UpdateAppointmentRequest:
       type: object
       description: "Spa: slotStart, petId, serviceIds. Lưu trú: plannedCheckIn, plannedCheckOut, petId. Không có status, amount. `staffIds`, `cageId`, `confirmOutOfShift` chỉ QL gửi, KH gửi thì bị bỏ qua (đề xuất)."
