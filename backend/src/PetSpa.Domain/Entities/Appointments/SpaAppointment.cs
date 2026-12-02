@@ -140,11 +140,15 @@ public class SpaAppointment : Appointment
         Start();
     }
 
+    public static bool IsBeforePhotoValid(
+        DateTimeOffset? latestBeforePhotoUploadedAt, int validityDays, DateTimeOffset asOf) =>
+        latestBeforePhotoUploadedAt is not null
+        && latestBeforePhotoUploadedAt.Value >= asOf.AddDays(-validityDays);
+
     public void EnsureBeforePhotoValid(
         DateTimeOffset? latestBeforePhotoUploadedAt, int validityDays, DateTimeOffset startedAt)
     {
-        if (latestBeforePhotoUploadedAt is null
-            || latestBeforePhotoUploadedAt.Value < startedAt.AddDays(-validityDays))
+        if (!IsBeforePhotoValid(latestBeforePhotoUploadedAt, validityDays, startedAt))
         {
             throw new BusinessException(
                 ErrorCodes.PhotoRequired,
