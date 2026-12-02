@@ -5,6 +5,7 @@ using System.Security.Claims;
 using System.Text;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 using PetSpa.Api.Controllers;
@@ -18,6 +19,7 @@ using PetSpa.Application.Services.Assignment;
 using PetSpa.Application.Services;
 using PetSpa.Application.Services.Auth;
 using PetSpa.Application.Services.Booking;
+using PetSpa.Application.Services.Config;
 using PetSpa.Application.Services.Notifications;
 using PetSpa.Application.Services.StaffManagement;
 using PetSpa.Application.Services.Payments;
@@ -10536,6 +10538,129 @@ var tests = new (string Name, Func<Task> Run)[]
         Check(threw, "AddPetSpaRateLimiting phải từ chối RefreshPermitPerMinute <= 0.");
         return Task.CompletedTask;
     }),
+    ("ConfigController: khai báo route api/v1/config và chỉ cho phép Manager", () =>
+    {
+        var route = typeof(ConfigController).GetCustomAttributes(typeof(RouteAttribute), false).Single() as RouteAttribute;
+        Check(route?.Template == "api/v1/config", "Route phải là api/v1/config.");
+
+        foreach (var methodName in new[] { nameof(ConfigController.Get), nameof(ConfigController.Update) })
+        {
+            var method = typeof(ConfigController).GetMethod(methodName)!;
+            var auth = method.GetCustomAttributes(typeof(AuthorizeAttribute), false).SingleOrDefault() as AuthorizeAttribute;
+            Check(auth?.Policy == AuthorizationPolicies.Manager, $"{methodName} phải yêu cầu policy Manager.");
+        }
+
+        return Task.CompletedTask;
+    }),
+    ("ConfigController.Get: trả đủ settings (đúng key openapi), sizeRules và weightTolerances", async () =>
+    {
+        var repo = new TestSystemConfigRepo();
+        var controller = new ConfigController(new SystemConfigService(repo));
+
+        var result = await controller.Get(CancellationToken.None) as OkObjectResult;
+        var payload = result?.Value as ConfigResponse;
+        Check(payload is not null, "GET /config phải trả 200 ConfigResponse.");
+        Check(payload!.Settings.ChangeCancelDeadlineMinutes == 60
+            && payload.Settings.BufferMinutes == 15
+            && payload.Settings.HotelLateFeePerBlock == 50000
+            && payload.Settings.SlotTimes!.SequenceEqual(["09:00", "10:00", "11:00"]),
+            "Settings phải ánh xạ đúng các giá trị từ SystemConfig.");
+        Check(payload.SizeRules.Count == 5 && payload.WeightTolerances.Count == 7,
+            "Phải trả đủ sizeRules và weightTolerances.");
+
+        var json = JsonSerializer.Serialize(payload, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        Check(json.Contains("\"Booking.ChangeCancelDeadlineMinutes\":60", StringComparison.Ordinal)
+            && json.Contains("\"Booking.SlotTimes\":[\"09:00\",\"10:00\",\"11:00\"]", StringComparison.Ordinal)
+            && json.Contains("\"Hotel.LateFeePerBlock\":50000", StringComparison.Ordinal),
+            "JSON trả về phải giữ đúng tên key có dấu chấm theo openapi.");
+    }),
+    ("ConfigController.Update: cập nhật từng phần, bỏ qua Hotel.LateFeePerBlock và từ chối body null", async () =>
+    {
+        var repo = new TestSystemConfigRepo();
+        var controller = new ConfigController(new SystemConfigService(repo));
+
+        Check(await FailureCodeAsync(() => controller.Update(null, CancellationToken.None)) == ErrorCodes.ValidationError,
+            "Body null phải trả VALIDATION_ERROR.");
+
+        var ok = await controller.Update(
+            new UpdateConfigRequest(
+                new ConfigSettingsDto(
+                    ChangeCancelDeadlineMinutes: 90,
+                    BufferMinutes: 20,
+                    SlotTimes: ["08:30", "10:00", "14:00"],
+                    HotelLateFeePerBlock: 999999),
+                null,
+                null),
+            CancellationToken.None);
+        Check(ok is OkResult, "PUT /config hợp lệ phải trả 200.");
+        Check(repo.Settings["Booking.ChangeCancelDeadlineMinutes"] == "90"
+            && repo.Settings["Booking.BufferMinutes"] == "20"
+            && repo.Settings["Booking.SlotTimes"] == "08:30,10:00,14:00"
+            && repo.Settings["Hotel.LateFeePerBlock"] == "50000",
+            "Chỉ cập nhật các trường được gửi và giữ nguyên Hotel.LateFeePerBlock.");
+
+        await controller.Update(
+            new UpdateConfigRequest(
+                null,
+                [new SizeRuleDto(Species.Dog, SizeCriterion.Weight, 12m, 28m)],
+                [new WeightToleranceDto(Species.Dog, SizeGroup.Small, SizeGroup.Medium, 2.0m)]),
+            CancellationToken.None);
+        var dogWeight = repo.SizeRules.Single(r => r.Species == Species.Dog && r.Criterion == SizeCriterion.Weight);
+        var dogTol = repo.WeightTolerances.Single(t => t.Species == Species.Dog && t.FromGroup == SizeGroup.Small && t.ToGroup == SizeGroup.Medium);
+        Check(dogWeight.SmallUpper == 12m && dogWeight.MediumUpper == 28m && dogTol.ToleranceKg == 2.0m,
+            "Cập nhật sizeRules và weightTolerances phải ghi nhận đúng giá trị mới.");
+    }),
+    ("SystemConfigService.UpdateAsync: từ chối giá trị ngoài khoảng, mốc giờ sai thứ tự, sizeRule/tolerance sai quy tắc", async () =>
+    {
+        var service = new SystemConfigService(new TestSystemConfigRepo());
+
+        var invalidInputs = new[]
+        {
+            new ConfigUpdateInput(Settings: new ConfigSettingsUpdate(ChangeCancelDeadlineMinutes: 59)),
+            new ConfigUpdateInput(Settings: new ConfigSettingsUpdate(ChangeCancelDeadlineMinutes: 121)),
+            new ConfigUpdateInput(Settings: new ConfigSettingsUpdate(BufferMinutes: 14)),
+            new ConfigUpdateInput(Settings: new ConfigSettingsUpdate(BufferMinutes: 21)),
+            new ConfigUpdateInput(Settings: new ConfigSettingsUpdate(HoldMinutes: 0)),
+            new ConfigUpdateInput(Settings: new ConfigSettingsUpdate(SlotTimes: [])),
+            new ConfigUpdateInput(Settings: new ConfigSettingsUpdate(SlotTimes: ["9:00"])),
+            new ConfigUpdateInput(Settings: new ConfigSettingsUpdate(SlotTimes: ["10:00", "10:00"])),
+            new ConfigUpdateInput(Settings: new ConfigSettingsUpdate(SlotTimes: ["11:00", "10:00"])),
+            new ConfigUpdateInput(SizeRules: [new SizeRuleInput(Species.Cat, SizeCriterion.Height, 10m, 20m)]),
+            new ConfigUpdateInput(SizeRules: [new SizeRuleInput(Species.GuineaPig, SizeCriterion.Weight, 1m, 2m)]),
+            new ConfigUpdateInput(SizeRules: [new SizeRuleInput(Species.Dog, SizeCriterion.Weight, 20m, 20m)]),
+            new ConfigUpdateInput(SizeRules: [new SizeRuleInput(Species.Dog, SizeCriterion.Weight, 0m, 20m)]),
+            new ConfigUpdateInput(SizeRules:
+            [
+                new SizeRuleInput(Species.Cat, SizeCriterion.Weight, 3m, 5m),
+                new SizeRuleInput(Species.Cat, SizeCriterion.Weight, 4m, 6m),
+            ]),
+            new ConfigUpdateInput(WeightTolerances: [new WeightToleranceInput(Species.Dog, SizeGroup.Medium, SizeGroup.Small, 1m)]),
+            new ConfigUpdateInput(WeightTolerances: [new WeightToleranceInput(Species.Dog, SizeGroup.Small, SizeGroup.Medium, -0.1m)]),
+            new ConfigUpdateInput(WeightTolerances: [new WeightToleranceInput(Species.GuineaPig, SizeGroup.Small, SizeGroup.Medium, 0.2m)]),
+            new ConfigUpdateInput(WeightTolerances:
+            [
+                new WeightToleranceInput(Species.Cat, SizeGroup.Small, SizeGroup.Medium, 0.5m),
+                new WeightToleranceInput(Species.Cat, SizeGroup.Small, SizeGroup.Medium, 0.6m),
+            ]),
+        };
+
+        foreach (var input in invalidInputs)
+        {
+            Check(await FailureCodeAsync(() => service.UpdateAsync(input)) == ErrorCodes.ValidationError,
+                $"Dữ liệu không hợp lệ phải bị từ chối bằng VALIDATION_ERROR: {input}");
+        }
+    }),
+    ("AddApplication đăng ký SystemConfigService trong DI", () =>
+    {
+        var services = new ServiceCollection();
+        services.AddApplication();
+        services.AddScoped<ISystemConfigRepository, TestSystemConfigRepo>();
+        using var provider = services.BuildServiceProvider();
+        using var scope = provider.CreateScope();
+        Check(scope.ServiceProvider.GetRequiredService<SystemConfigService>() is not null,
+            "SystemConfigService phải resolve được từ DI.");
+        return Task.CompletedTask;
+    }),
 };
 
 var failures = 0;
@@ -12535,6 +12660,89 @@ sealed class TestWorkShiftRepo(IEnumerable<Guid> activeSpaStaffIds) : IWorkShift
     public Task DeleteAsync(WorkShift shift, CancellationToken ct = default)
     {
         Shifts.Remove(shift);
+        return Task.CompletedTask;
+    }
+}
+
+sealed class TestSystemConfigRepo : ISystemConfigRepository
+{
+    public Dictionary<string, string> Settings { get; } = new(StringComparer.Ordinal)
+    {
+        [SystemConfigService.Keys.ChangeCancelDeadlineMinutes] = "60",
+        [SystemConfigService.Keys.HoldMinutes] = "15",
+        [SystemConfigService.Keys.BufferMinutes] = "15",
+        [SystemConfigService.Keys.SlotTimes] = "09:00,10:00,11:00",
+        [SystemConfigService.Keys.SuggestLookbackDays] = "30",
+        [SystemConfigService.Keys.NoShowLockThreshold] = "3",
+        [SystemConfigService.Keys.NoShowWindowDays] = "30",
+        [SystemConfigService.Keys.CostConfirmTimeoutMinutes] = "30",
+        [SystemConfigService.Keys.HotelLateGraceMinutes] = "30",
+        [SystemConfigService.Keys.HotelLateBlockMinutes] = "60",
+        [SystemConfigService.Keys.PhotoValidityDays] = "7",
+        [SystemConfigService.Keys.HotelLateFeePerBlock] = "50000",
+    };
+
+    public List<SizeRule> SizeRules { get; } =
+    [
+        new SizeRule { Species = Species.Dog, Criterion = SizeCriterion.Weight, SmallUpper = 10m, MediumUpper = 25m },
+        new SizeRule { Species = Species.Dog, Criterion = SizeCriterion.Height, SmallUpper = 35m, MediumUpper = 55m },
+        new SizeRule { Species = Species.Cat, Criterion = SizeCriterion.Weight, SmallUpper = 3m, MediumUpper = 5m },
+        new SizeRule { Species = Species.Rabbit, Criterion = SizeCriterion.Weight, SmallUpper = 1.5m, MediumUpper = 3m },
+        new SizeRule { Species = Species.GuineaPig, Criterion = SizeCriterion.Weight, SmallUpper = 1m, MediumUpper = null },
+    ];
+
+    public List<WeightTolerance> WeightTolerances { get; } =
+    [
+        new WeightTolerance { Species = Species.GuineaPig, FromGroup = SizeGroup.Small, ToGroup = SizeGroup.Large, ToleranceKg = 0.2m },
+        new WeightTolerance { Species = Species.Rabbit, FromGroup = SizeGroup.Small, ToGroup = SizeGroup.Medium, ToleranceKg = 0.3m },
+        new WeightTolerance { Species = Species.Rabbit, FromGroup = SizeGroup.Medium, ToGroup = SizeGroup.Large, ToleranceKg = 0.3m },
+        new WeightTolerance { Species = Species.Cat, FromGroup = SizeGroup.Small, ToGroup = SizeGroup.Medium, ToleranceKg = 0.5m },
+        new WeightTolerance { Species = Species.Cat, FromGroup = SizeGroup.Medium, ToGroup = SizeGroup.Large, ToleranceKg = 0.5m },
+        new WeightTolerance { Species = Species.Dog, FromGroup = SizeGroup.Small, ToGroup = SizeGroup.Medium, ToleranceKg = 1.5m },
+        new WeightTolerance { Species = Species.Dog, FromGroup = SizeGroup.Medium, ToGroup = SizeGroup.Large, ToleranceKg = 2.5m },
+    ];
+
+    public Task<SystemConfigSnapshot> GetAsync(CancellationToken ct = default) =>
+        Task.FromResult(new SystemConfigSnapshot(Settings, SizeRules, WeightTolerances));
+
+    public Task UpdateAsync(SystemConfigUpdate update, CancellationToken ct = default)
+    {
+        if (update.Settings is not null)
+        {
+            foreach (var (key, value) in update.Settings)
+                Settings[key] = value;
+        }
+
+        if (update.SizeRules is not null)
+        {
+            foreach (var rule in update.SizeRules)
+            {
+                var existing = SizeRules.FirstOrDefault(r => r.Species == rule.Species && r.Criterion == rule.Criterion);
+                if (existing is not null)
+                {
+                    existing.SmallUpper = rule.SmallUpper;
+                    existing.MediumUpper = rule.MediumUpper;
+                }
+                else
+                {
+                    SizeRules.Add(rule);
+                }
+            }
+        }
+
+        if (update.WeightTolerances is not null)
+        {
+            foreach (var tolerance in update.WeightTolerances)
+            {
+                var existing = WeightTolerances.FirstOrDefault(t =>
+                    t.Species == tolerance.Species && t.FromGroup == tolerance.FromGroup && t.ToGroup == tolerance.ToGroup);
+                if (existing is not null)
+                    existing.ToleranceKg = tolerance.ToleranceKg;
+                else
+                    WeightTolerances.Add(tolerance);
+            }
+        }
+
         return Task.CompletedTask;
     }
 }
