@@ -17,7 +17,6 @@ export function AuthLayout({ heading, description, species, children }: AuthLayo
   return (
     <main className="grid min-h-screen flex-1 grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] max-[980px]:grid-cols-1">
       <div className="relative flex flex-col overflow-hidden bg-chrome px-14 py-12 text-white max-[980px]:hidden">
-        <span aria-hidden="true" className="pointer-events-none absolute top-[18%] right-0 h-[36%] w-[48%] rounded-l-panel border-y border-l border-on-dark/20" />
         <div className="relative flex items-center gap-2.5 whitespace-nowrap text-base font-bold">
           <span className="grid size-[34px] shrink-0 place-items-center rounded-control bg-white">
             <PawLogo className="size-5 fill-lagoon-700" />

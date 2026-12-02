@@ -85,6 +85,32 @@ test("màn: đủ điều kiện bắt đầu (có ảnh trước, nút bật, k
   assert.doesNotMatch(html, /role="timer"/);
 });
 
+test("màn: trạng thái ảnh và nút bắt đầu cùng dùng điều kiện ảnh từ API", () => {
+  const ready = byId(MOCK_APPOINTMENT_IDS.ready);
+  const reusable = render({
+    ...ready,
+    appointment: { ...ready.appointment, hasValidBeforePhoto: true },
+    photos: [],
+  });
+  assert.match(reusable, /Thú cưng có ảnh trước chăm sóc còn hạn từ lịch trước\./);
+  assert.doesNotMatch(reusable, /Chưa hợp lệ|id="start-blockers"/);
+  const start = buttonOf(reusable, "Bắt đầu thực hiện");
+  assert.ok(start);
+  assert.equal(hasDisabledAttribute(start), false);
+
+  const invalid = render({ ...ready, appointment: { ...ready.appointment, hasValidBeforePhoto: false } });
+  assert.match(invalid, /Ảnh trước chăm sóc hiện tại không còn hợp lệ\./);
+  assert.match(invalid, /Đổi ảnh trước chăm sóc/);
+  assert.equal(hasDisabledAttribute(buttonOf(invalid, "Bắt đầu thực hiện")), true);
+});
+
+test("màn hoàn tất chỉ hiển thị ảnh lịch sử dù thời hạn ảnh đã hết", () => {
+  const completed = createMockCompletedExecutions()[0];
+  const html = render({ ...completed, appointment: { ...completed.appointment, hasValidBeforePhoto: false } });
+  assert.match(html, /alt="Ảnh trước chăm sóc/);
+  assert.doesNotMatch(html, /Cần chụp ảnh mới|Đổi ảnh trước chăm sóc/);
+});
+
 test("màn: đang thực hiện (dịch vụ xong có giờ và ghi chú, ô ghi chú, không có nút bắt đầu hay hoàn tất)", () => {
   const html = render(byId(MOCK_APPOINTMENT_IDS.inProgress));
   assert.match(html, /Đang thực hiện/);
@@ -97,8 +123,8 @@ test("màn: đang thực hiện (dịch vụ xong có giờ và ghi chú, ô ghi
   const markDone = html.match(/<button[^>]*type="submit"[^>]*>(?:(?!<\/button>)[\s\S])*Đánh dấu xong<\/button>/)?.[0] ?? "";
   assert.ok(markDone.length > 0);
   assert.equal(hasDisabledAttribute(markDone), false);
-  assert.match(html, /Chụp ảnh sau khi xong mọi dịch vụ/);
-  assert.doesNotMatch(html, /Chưa thể tải ảnh sau/);
+  assert.match(html, /Hoàn thành mọi dịch vụ để tải ảnh sau chăm sóc\./);
+  assert.doesNotMatch(html, /id="after-photo"/);
   assert.doesNotMatch(html, /Bắt đầu thực hiện/);
   assert.doesNotMatch(html, /role="timer"/);
   // Còn 1 dịch vụ chưa xong và chưa có ảnh sau: nút Hoàn tất khóa kèm lý do.
@@ -203,7 +229,13 @@ test("màn: nút Đổi ảnh chỉ hiện khi đã có ảnh và lịch còn ch
   const base = byId(MOCK_APPOINTMENT_IDS.inProgress); // InProgress, có ảnh trước, chưa có ảnh sau
   assert.doesNotMatch(render(base), /Đổi ảnh/);
   const afterPhoto = photo("After", "2026-11-06T06:00:00Z");
-  const withAfter = render({ ...base, photos: [...base.photos, afterPhoto] });
+  const withEarlyAfter = render({ ...base, photos: [...base.photos, afterPhoto] });
+  assert.match(withEarlyAfter, /alt="Ảnh sau chăm sóc/);
+  assert.doesNotMatch(withEarlyAfter, AFTER);
+  const services = base.appointment.services.map((service) => ({ ...service, isDone: true }));
+  const finished = { ...base, appointment: { ...base.appointment, services } };
+  assert.match(render(finished), /id="after-photo"/);
+  const withAfter = render({ ...finished, photos: [...base.photos, afterPhoto] });
   assert.match(withAfter, AFTER);
   assert.doesNotMatch(withAfter, BEFORE);
   const completed = { ...base, appointment: { ...base.appointment, status: "Completed" }, photos: [...base.photos, afterPhoto] };

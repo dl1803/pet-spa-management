@@ -25,7 +25,8 @@ import type { Pet } from "@/lib/api/types";
 import { formatAppointmentCode, formatDayAndTime } from "@/lib/format";
 import { useCreateHotelAppointment } from "@/lib/queries/appointments";
 import { useHotelAvailability, useHotelPricing } from "@/lib/queries/hotel";
-import { ROUTES } from "@/lib/routes";
+import { ROUTES, withQuery } from "@/lib/routes";
+import { getStoreDateKey } from "@/lib/time";
 import type { ServingCustomer } from "@/lib/serving-customer";
 import { buildStoreDateTime } from "@/lib/time";
 
@@ -121,7 +122,7 @@ export function HotelBookingPanel({ customer, pets, pet, onPetSelect }: HotelBoo
     mutate(toHotelBookingRequest(customer.customerId, pet.petId, stay), {
       onSuccess: (created) => {
         showSuccess(`Đã tạo lịch lưu trú ${formatAppointmentCode(created.appointmentId)}, đang chờ quản lý xác nhận`);
-        router.push(ROUTES.appointments);
+        router.replace(withQuery(ROUTES.appointmentDetail(created.appointmentId), { date: getStoreDateKey(stay.from) }));
       },
     });
   }

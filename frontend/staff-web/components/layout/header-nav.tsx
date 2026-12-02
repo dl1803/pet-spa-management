@@ -54,17 +54,13 @@ function isUnder(pathname: string | null, base: string) {
   return pathname === base || pathname.startsWith(`${base}/`);
 }
 
-const navItemClass = `inline-flex h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-control px-[13px] max-[640px]:gap-0 max-[640px]:px-[11px] ${onDarkFocusClass}`;
+const navItemClass = `inline-flex h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-control px-[13px] max-[640px]:gap-1.5 max-[640px]:px-2.5 max-[640px]:text-xs ${onDarkFocusClass}`;
 const navItemIdleClass = "font-medium text-on-dark hover:bg-white/[.08] hover:text-white";
 const navItemActiveClass = "bg-white font-semibold text-lagoon-700 hover:bg-white hover:text-lagoon-700";
 
 const iconButtonClass = `relative grid size-11 place-items-center rounded-control ${onDarkFocusClass}`;
 const chipClass = "flex h-11 items-center gap-2.5 whitespace-nowrap rounded-full border border-white/25 pl-1 pr-2.5 text-sm font-medium text-white max-[860px]:gap-1 max-[860px]:pr-1.5";
 const disabledMenuItemClass = "flex w-full cursor-not-allowed items-center gap-2.5 rounded-lg px-2.5 py-[9px] text-left text-sm text-muted";
-
-function NavLabel({ children }: { children: string }) {
-  return <span className="max-[640px]:sr-only">{children}</span>;
-}
 
 function AccountAvatar() {
   return (
@@ -99,7 +95,7 @@ export function HeaderNav({ pathname, role, accountName, pending = false, unread
       {navItems.length > 0 && (
         <nav
           aria-label="Menu nhân viên"
-          className="flex min-w-0 items-center gap-0.5 overflow-x-auto [scrollbar-width:none] max-[980px]:flex-1 [&::-webkit-scrollbar]:hidden"
+          className="flex min-w-0 items-center gap-0.5 overflow-x-auto [scrollbar-color:var(--color-on-dark-muted)_transparent] [scrollbar-width:thin] max-[980px]:flex-1"
         >
           {navItems.map((item) => {
             const active = isUnder(pathname, item.href);
@@ -110,8 +106,8 @@ export function HeaderNav({ pathname, role, accountName, pending = false, unread
                 aria-current={active ? "page" : undefined}
                 className={`${navItemClass} ${active ? navItemActiveClass : navItemIdleClass}`}
               >
-                <Icon name={item.icon} />
-                <NavLabel>{item.label}</NavLabel>
+                <Icon name={item.icon} className="max-[640px]:size-4" />
+                <span>{item.label}</span>
               </Link>
             );
           })}

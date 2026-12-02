@@ -29,7 +29,9 @@ function renderWorkspace(rows, appointmentId = null) {
       React.createElement(
         ToastProvider,
         null,
-        React.createElement(PaymentsWorkspace, { data: { rows, confirmerName: MOCK_CONFIRMER_NAME }, appointmentId, todayKey: TODAY }),
+        React.createElement(PaymentsWorkspace, {
+          data: { rows, confirmerName: MOCK_CONFIRMER_NAME }, appointmentId, todayKey: TODAY, onPaymentRecorded() {},
+        }),
       ),
     ),
   );
@@ -90,6 +92,8 @@ test("chuyển khoản QR: hình QR minh họa, ngân hàng, số tài khoản, 
     }),
   );
   assert.match(html, /role="img" aria-label="Mã QR chuyển khoản \(hình minh họa\)"/);
+  assert.match(html, /Dữ liệu chuyển khoản minh họa<\/div>/);
+  assert.match(html, />Không quét mã hoặc chuyển tiền vào số tài khoản bên dưới\./);
   assert.match(html, />Vietcombank<\/dd>/);
   assert.match(html, />0071 0006 86868<\/dd>/);
   assert.match(html, />LHA2800001<\/dd>/);

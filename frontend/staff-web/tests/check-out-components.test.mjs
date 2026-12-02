@@ -60,7 +60,7 @@ test("CheckOutPaymentsCard tiền lưu trú chưa thanh toán: hiện Chưa than
   const html = render(h(CheckOutPaymentsCard, { payments: unpaidStay, appointmentId: appointment.appointmentId }));
   assert.match(html, /420\.000đ/);
   assert.match(html, /Chưa thanh toán/);
-  assert.match(html, /<a [^>]*href="\/thanh-toan\?appointmentId=a1000000-0000-4000-8000-000000000008"[^>]*>.*Thu tiền lưu trú<\/a>/);
+  assert.match(html, /<a [^>]*href="\/thanh-toan\?appointmentId=a1000000-0000-4000-8000-000000000008&amp;from=check-out"[^>]*>.*Thu tiền lưu trú<\/a>/);
 });
 
 test("CheckOutPaymentsCard phí trả muộn chưa thanh toán: số tiền, huy hiệu Chưa thanh toán và nút Thu phí trả muộn", () => {
@@ -70,7 +70,7 @@ test("CheckOutPaymentsCard phí trả muộn chưa thanh toán: số tiền, huy
   assert.match(html, /50\.000đ/);
   assert.match(html, /Chưa thanh toán/);
   assert.doesNotMatch(html, /Không phát sinh/);
-  assert.match(html, /<a [^>]*href="\/thanh-toan\?appointmentId=a1000000-0000-4000-8000-000000000012"[^>]*>.*Thu phí trả muộn<\/a>/);
+  assert.match(html, /<a [^>]*href="\/thanh-toan\?appointmentId=a1000000-0000-4000-8000-000000000012&amp;from=check-out"[^>]*>.*Thu phí trả muộn<\/a>/);
 });
 
 test("CheckOutPaymentsCard phí trả muộn đã thanh toán: số tiền, ngày và phương thức, không còn nút thu", () => {

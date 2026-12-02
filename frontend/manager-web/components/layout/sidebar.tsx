@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { PawLogo } from "@/components/icons";
+import { Icon, PawLogo } from "@/components/icons";
 import { ROUTES } from "@/lib/routes";
 import { SidebarAccount } from "./sidebar-account";
 import { ActiveSidebarNav, SidebarNav } from "./sidebar-nav";
@@ -20,9 +20,15 @@ export function Sidebar() {
           <small className="block text-[11px] font-medium leading-[14px] text-on-dark-muted">Web quản lý</small>
         </span>
       </Link>
-      <Suspense fallback={<SidebarNav pathname={null} pendingCount={null} />}>
-        <ActiveSidebarNav />
-      </Suspense>
+      <div className="flex min-h-0 min-w-0 flex-1">
+        <Suspense fallback={<SidebarNav pathname={null} pendingCount={null} />}>
+          <ActiveSidebarNav />
+        </Suspense>
+        <div id="manager-menu-scroll-hint" className="hidden shrink-0 place-items-center border-l border-white/15 px-1 text-on-dark max-[980px]:grid" title="Cuộn ngang để xem các mục khác">
+          <Icon name="chev-r" className="size-4" />
+          <span className="sr-only">Cuộn ngang để xem các mục khác.</span>
+        </div>
+      </div>
       <SidebarAccount />
     </aside>
   );

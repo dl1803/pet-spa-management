@@ -20,6 +20,8 @@ export type DashboardSnapshot = {
   pendingCounts: { spa: number; hotel: number };
   // Lịch spa trong ngày kèm staff[] (GET /appointments?type=Spa&date=… rồi GET /appointments/{id}, UI-Screens G-05).
   spaToday: AppointmentDetail[];
+  spaTodayTotal?: number;
+  spaDateKey?: string;
   // Lịch lưu trú liên quan hôm nay: Confirmed nhận hôm nay, InStay trả hôm nay.
   hotelAppointments: AppointmentDetail[];
   // GET /cages.
@@ -40,7 +42,7 @@ export const TIMELINE_HOUR_LABELS: string[] = Array.from(
   (_, index) => String(TIMELINE_START_HOUR + index).padStart(2, "0"),
 );
 
-// Chỉ 4 trạng thái này được tính và vẽ trên tổng quan (UI-Screens MW-02: màu st-1 … st-4); lịch đã xong hoặc đã hủy không hiện.
+// Chỉ vẽ 4 trạng thái này trên biểu đồ tiến độ (UI-Screens MW-02: màu st-1 … st-4).
 export const TRACKED_SPA_STATUSES = ["Pending", "Confirmed", "Received", "InProgress"] as const satisfies readonly AppointmentStatus[];
 export type TrackedSpaStatus = (typeof TRACKED_SPA_STATUSES)[number];
 
@@ -99,12 +101,6 @@ export type TimelineRow = {
   blocks: TimelineBlock[];
 };
 
-// Tên gọi ngắn trên hàng: từ cuối của họ tên, như UI demo (“Nguyễn Thị Hạnh” → “Hạnh”).
-export function getShortName(fullName: string): string {
-  const words = fullName.trim().split(/\s+/);
-  return words[words.length - 1] ?? "";
-}
-
 function toBlock(appointment: AppointmentDetail & { status: TrackedSpaStatus }, bufferMinutes: number, dayKey: string): TimelineBlock | null {
   if (!appointment.slotStart || !appointment.slotEnd) return null;
   if (!isOnStoreDay(appointment.slotStart, dayKey)) return null;
@@ -133,7 +129,7 @@ export function buildTimelineRows(snapshot: DashboardSnapshot): TimelineRow[] {
 
   const rows: TimelineRow[] = spaStaff.map((member) => ({
     staffId: member.staffId,
-    label: getShortName(member.fullName),
+    label: member.fullName,
     fullName: member.fullName,
     shifts: snapshot.shifts
       .filter((shift) => shift.staffId === member.staffId)
@@ -181,6 +177,7 @@ function describeUnpaid(payments: Payment[], total: number): string {
 export function summarizeKpis(snapshot: DashboardSnapshot): KpiSummary {
   const dayKey = getStoreDateKey(snapshot.now);
   const tracked = snapshot.spaToday.filter(isTrackedSpa);
+  const spaTotal = snapshot.spaTodayTotal ?? snapshot.spaToday.length;
   const pendingTotal = snapshot.pendingCounts.spa + snapshot.pendingCounts.hotel;
   const occupied = snapshot.cages.filter((cage) => cage.occupant);
   const checkInsToday = snapshot.hotelAppointments.filter(
@@ -199,8 +196,10 @@ export function summarizeKpis(snapshot: DashboardSnapshot): KpiSummary {
         : `Spa ${snapshot.pendingCounts.spa}, lưu trú ${snapshot.pendingCounts.hotel}. Cần bạn xử lý`,
     },
     spaToday: {
-      total: tracked.length,
-      caption: `${countByStatus(tracked, "InProgress")} đang làm, ${countByStatus(tracked, "Received")} đã tiếp nhận, ${countByStatus(tracked, "Confirmed")} chờ đến`,
+      total: spaTotal,
+      caption: spaTotal > snapshot.spaToday.length
+        ? "Gồm lịch ở mọi trạng thái."
+        : `${countByStatus(tracked, "InProgress")} đang làm, ${countByStatus(tracked, "Received")} đã tiếp nhận, ${countByStatus(tracked, "Confirmed")} chờ đến`,
     },
     cages: {
       occupied: occupied.length,

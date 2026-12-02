@@ -36,7 +36,7 @@ type InlineFailure = Extract<SpaActionFailure, { kind: "message" | "error" }>;
 export function SpaAssignment({ appointment, onProcessed }: SpaAssignmentProps) {
   const { appointmentId } = appointment;
   const { showError, showSuccess } = useToast();
-  const { data: suggestions, error, isPending } = useSpaSuggestions(appointmentId);
+  const { data: suggestions, error, isPending, isError } = useSpaSuggestions(appointmentId, appointment.updatedAt);
   const refreshAppointments = useRefreshAppointments();
   const confirm = useConfirmAppointment();
   const reject = useRejectAppointment();
@@ -48,7 +48,7 @@ export function SpaAssignment({ appointment, onProcessed }: SpaAssignmentProps) 
 
   const staffIds = chosenStaffIds ?? (suggestions ? getInitialStaffIds(suggestions) : []);
   const isBusy = confirm.isPending || reject.isPending;
-  const canConfirm = suggestions !== undefined && isStaffSelectionComplete(staffIds, suggestions.staffRequired);
+  const canConfirm = !isError && suggestions !== undefined && isStaffSelectionComplete(staffIds, suggestions.staffRequired);
 
   function handleFailure(caught: unknown, selectedStaffIds: string[]) {
     const result = classifySpaActionError(caught, suggestions?.staffRequired ?? appointment.staffRequired ?? 1);
@@ -66,11 +66,11 @@ export function SpaAssignment({ appointment, onProcessed }: SpaAssignmentProps) 
   }
 
   function submitConfirm(selectedStaffIds: string[], confirmOutOfShift: boolean) {
-    if (isBusy || suggestions === undefined) return;
+    if (isBusy || isError || suggestions === undefined) return;
     setFailure(null);
     confirm.mutate(
       {
-        appointmentId,
+        appointment,
         request: confirmOutOfShift ? { staffIds: selectedStaffIds, confirmOutOfShift: true } : { staffIds: selectedStaffIds },
       },
       {
@@ -87,7 +87,7 @@ export function SpaAssignment({ appointment, onProcessed }: SpaAssignmentProps) 
     setIsRejecting(false);
     if (isBusy) return;
     setFailure(null);
-    reject.mutate(appointmentId, {
+    reject.mutate(appointment, {
       onSuccess: () => {
         showSuccess(getSpaRejectedMessage(appointmentId));
         onProcessed();
@@ -110,7 +110,7 @@ export function SpaAssignment({ appointment, onProcessed }: SpaAssignmentProps) 
   }
 
   function renderStaffArea() {
-    if (suggestions === undefined) {
+    if (suggestions === undefined || isError) {
       if (isPending) {
         return (
           <p role="status" aria-busy="true" className="text-muted">

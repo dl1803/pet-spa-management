@@ -50,7 +50,7 @@ export function HotelStayPaymentStep({ stay, appointment, canCollect, isHighligh
         <div className="text-xs text-muted">{formula !== null ? `${formula}. ${note}` : note}</div>
       </div>
       {canCollect ? (
-        <ButtonLink variant="secondary" href={withQuery(ROUTES.payments, { appointmentId: appointment.appointmentId })}>
+        <ButtonLink variant="secondary" href={withQuery(ROUTES.payments, { appointmentId: appointment.appointmentId, from: "check-in" })}>
           Thu tiền
         </ButtonLink>
       ) : (

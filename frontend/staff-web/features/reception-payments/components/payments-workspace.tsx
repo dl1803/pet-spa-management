@@ -17,7 +17,7 @@ import {
 } from "@/features/reception-payments/payment";
 import { toApiError } from "@/lib/api/errors";
 import { payAtCounter } from "@/lib/api/endpoints/payments";
-import type { CounterPaymentRequest } from "@/lib/api/types";
+import type { CounterPaymentRequest, Payment, PaymentKind } from "@/lib/api/types";
 import { formatMoney } from "@/lib/format";
 import { appointmentKeys } from "@/lib/queries/appointments";
 
@@ -26,6 +26,7 @@ type PaymentsWorkspaceProps = {
   // ?appointmentId=: chọn sẵn khoản của lịch hẹn đó nếu có.
   appointmentId: string | null;
   todayKey: string;
+  onPaymentRecorded: (kind: PaymentKind, appointmentId: string) => void;
 };
 
 type PayVariables = {
@@ -35,7 +36,7 @@ type PayVariables = {
   request: CounterPaymentRequest;
 };
 
-export function PaymentsWorkspace({ data, appointmentId, todayKey }: PaymentsWorkspaceProps) {
+export function PaymentsWorkspace({ data, appointmentId, todayKey, onPaymentRecorded }: PaymentsWorkspaceProps) {
   const { rows, confirmerName } = data;
   const [selectedPaymentId, setSelectedPaymentId] = useState<string | null>(null);
   const queryClient = useQueryClient();
@@ -44,12 +45,19 @@ export function PaymentsWorkspace({ data, appointmentId, todayKey }: PaymentsWor
 
   const payMutation = useMutation({
     mutationFn: ({ paymentId, request }: PayVariables) => payAtCounter(paymentId, request),
-    onSuccess: (_result, variables) => {
+    onSuccess: async ({ status }, variables) => {
+      const paymentKey = appointmentKeys.payments(variables.appointmentId);
+      // Bước tiếp nhận/trả dùng lại cache của khoản thanh toán đã mở trước khi thu.
+      await queryClient.cancelQueries({ queryKey: paymentKey });
+      queryClient.setQueryData<Payment[]>(paymentKey, (payments) => payments?.map((payment) => (
+        payment.paymentId === variables.paymentId
+          ? { ...payment, status, method: variables.request.method, receivedAmount: variables.request.receivedAmount }
+          : payment
+      )));
       showSuccess(`Đã ghi nhận thanh toán ${formatMoney(variables.amount)}`);
-      // Trả về Promise để nút giữ trạng thái đang gửi tới khi danh sách tải lại, tránh thu một khoản hai lần.
-      return Promise.all([
+      await Promise.all([
         queryClient.invalidateQueries({ queryKey: COUNTER_PAYMENTS_QUERY_KEY }),
-        queryClient.invalidateQueries({ queryKey: appointmentKeys.payments(variables.appointmentId) }),
+        queryClient.invalidateQueries({ queryKey: paymentKey }),
       ]);
     },
     onError: async (error, { paymentId }) => {
@@ -115,12 +123,15 @@ export function PaymentsWorkspace({ data, appointmentId, todayKey }: PaymentsWor
           onClearAmountError={payMutation.reset}
           onSubmit={(request) => {
             if (payMutation.isPending) return;
-            payMutation.mutate({
-              paymentId: selectedPayment.paymentId,
-              appointmentId: selected.appointment.appointmentId,
-              amount: selectedPayment.amount,
-              request,
-            });
+            payMutation.mutate(
+              {
+                paymentId: selectedPayment.paymentId,
+                appointmentId: selected.appointment.appointmentId,
+                amount: selectedPayment.amount,
+                request,
+              },
+              { onSuccess: () => onPaymentRecorded(selectedPayment.kind, selectedPayment.appointmentId) },
+            );
           }}
         />
       </Card>

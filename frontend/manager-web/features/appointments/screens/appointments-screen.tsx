@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useEffect } from "react";
 import { ErrorAlert } from "@/components/feedback/error-alert";
 import { ForbiddenState } from "@/components/feedback/forbidden-state";
@@ -11,6 +11,7 @@ import { Field } from "@/components/ui/field";
 import { Input, Select } from "@/components/ui/input";
 import { Pager } from "@/components/ui/pager";
 import { isForbiddenError } from "@/lib/api/errors";
+import { formatDate } from "@/lib/format";
 import { APPOINTMENT_STATUS_LABELS, APPOINTMENT_TYPE_LABELS } from "@/lib/labels";
 import { getPageRange, resolvePage } from "@/lib/pagination";
 import { useAppointments } from "@/lib/queries/appointments";
@@ -33,8 +34,8 @@ export function AppointmentsLoading() {
 }
 
 export function AppointmentsScreen() {
-  const router = useRouter();
   const searchParams = useSearchParams();
+  const observedSearch = searchParams.toString();
   const filters = readAppointmentFilters(searchParams);
   const list = useAppointments({ ...filters, pageSize: APPOINTMENT_PAGE_SIZE });
   const { data } = list;
@@ -42,17 +43,23 @@ export function AppointmentsScreen() {
   const correctedHref = page !== filters.page ? appointmentsHref({ ...filters, page }) : null;
 
   useEffect(() => {
-    if (correctedHref) router.replace(correctedHref, { scroll: false });
-  }, [correctedHref, router]);
+    if (correctedHref && window.location.pathname === ROUTES.appointments
+      && new URLSearchParams(window.location.search).toString() === observedSearch) {
+      window.history.replaceState(null, "", correctedHref);
+    }
+  }, [correctedHref, observedSearch]);
 
   function navigate(next: Partial<AppointmentFilters>) {
-    router.replace(appointmentsHref({ ...filters, page: 1, ...next }), { scroll: false });
+    const current = readAppointmentFilters(new URLSearchParams(window.location.search));
+    window.history.replaceState(null, "", appointmentsHref({ ...current, page: 1, ...next }));
   }
 
   if (isForbiddenError(list.error)) return <ForbiddenState />;
 
   const isFiltered = Boolean(filters.type || filters.status || filters.date);
   const range = data && getPageRange(data.page, data.pageSize, data.total);
+  const listSearch = appointmentsHref(filters).split("?")[1];
+  const dateLabel = filters.date ? `Ngày · ${formatDate(filters.date)}` : "Ngày (định dạng trình duyệt)";
 
   return (
     <Card>
@@ -77,7 +84,7 @@ export function AppointmentsScreen() {
             {APPOINTMENT_STATUSES.map((status) => <option key={status} value={status}>{APPOINTMENT_STATUS_LABELS[status]}</option>)}
           </Select>
         </Field>
-        <Field id="appointment-date" label="Ngày" className="min-w-36 flex-1 sm:flex-none">
+        <Field id="appointment-date" label={dateLabel} className="min-w-36 flex-1 sm:flex-none">
           <Input
             id="appointment-date"
             type="date"
@@ -87,7 +94,7 @@ export function AppointmentsScreen() {
             onChange={(event) => navigate({ date: parseAppointmentDate(event.target.value) })}
           />
         </Field>
-        {isFiltered && <Button variant="ghost" onClick={() => router.replace(ROUTES.appointments, { scroll: false })}>Bỏ bộ lọc</Button>}
+        {isFiltered && <Button variant="ghost" onClick={() => window.history.replaceState(null, "", ROUTES.appointments)}>Bỏ bộ lọc</Button>}
         {data && !correctedHref && (
           <p role="status" className="pb-2 text-sm text-muted tabular-nums sm:ml-auto">{data.total} lịch hẹn</p>
         )}
@@ -108,7 +115,7 @@ export function AppointmentsScreen() {
               title={isFiltered ? "Không có lịch hẹn khớp bộ lọc" : "Chưa có lịch hẹn"}
               description={isFiltered ? "Đổi hoặc bỏ bộ lọc để xem các lịch hẹn khác." : "Lịch spa và lưu trú sẽ xuất hiện sau khi được đặt."}
             />
-          ) : <AppointmentsTable rows={data.items} />}
+          ) : <AppointmentsTable rows={data.items} listSearch={listSearch} />}
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line-soft px-4 py-3">
             <p className="text-xs text-muted tabular-nums">
               Hiển thị {range.from} – {range.to} trong {data.total} lịch hẹn

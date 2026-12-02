@@ -2,18 +2,19 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   cancelAppointment,
   completeAppointment,
-  confirmAppointment,
+  confirmPendingAppointment,
   getAppointment,
   getHotelSuggestions,
   getSuggestions,
   listAppointments,
   listPhotos,
-  rejectAppointment,
+  rejectPendingAppointment,
   startAppointment,
   updateAppointment,
   type ListAppointmentsParams,
 } from "@/lib/api/endpoints/appointments";
 import type {
+  Appointment,
   AppointmentType,
   CancelRequest,
   ConfirmHotelRequest,
@@ -25,7 +26,8 @@ export const appointmentKeys = {
   all: ["appointments"] as const,
   list: (params: ListAppointmentsParams) => ["appointments", "list", params] as const,
   detail: (appointmentId: string) => ["appointments", "detail", appointmentId] as const,
-  suggestions: (appointmentId: string) => ["appointments", "detail", appointmentId, "suggestions"] as const,
+  suggestions: (appointmentId: string, version?: string) =>
+    ["appointments", "detail", appointmentId, "suggestions", ...(version ? [version] : [])] as const,
   photos: (appointmentId: string) => ["appointments", "detail", appointmentId, "photos"] as const,
   dashboardSpaToday: ["appointments", "dashboard", "spa-today"] as const,
   dashboardHotelToday: ["appointments", "dashboard", "hotel-today"] as const,
@@ -51,6 +53,7 @@ export function usePendingCount(options?: { enabled?: boolean }) {
 export const PENDING_PAGE_SIZE = 50;
 
 const PENDING_PARAMS: ListAppointmentsParams = { status: "Pending", page: 1, pageSize: PENDING_PAGE_SIZE };
+const PENDING_POLLING = { refetchInterval: 15_000, refetchIntervalInBackground: false } as const;
 
 export function useAppointments(params: ListAppointmentsParams) {
   return useQuery({
@@ -60,22 +63,28 @@ export function useAppointments(params: ListAppointmentsParams) {
 }
 
 export function usePendingAppointments() {
-  return useAppointments(PENDING_PARAMS);
+  return useQuery({
+    queryKey: appointmentKeys.list(PENDING_PARAMS),
+    queryFn: () => listAppointments(PENDING_PARAMS),
+    ...PENDING_POLLING,
+  });
 }
 
 // MW-04 vùng 5: đề xuất nhân viên spa của một lịch Chờ xác nhận.
-export function useSpaSuggestions(appointmentId: string) {
+export function useSpaSuggestions(appointmentId: string, version: string) {
   return useQuery({
-    queryKey: appointmentKeys.suggestions(appointmentId),
+    queryKey: appointmentKeys.suggestions(appointmentId, version),
     queryFn: () => getSuggestions(appointmentId),
+    ...PENDING_POLLING,
   });
 }
 
 // MW-04 vùng 8: đề xuất chuồng của một lịch lưu trú Chờ xác nhận. Cùng khóa với đề xuất spa vì cùng một đường dẫn và một mã lịch chỉ thuộc một loại.
-export function useHotelSuggestions(appointmentId: string) {
+export function useHotelSuggestions(appointmentId: string, version: string) {
   return useQuery({
-    queryKey: appointmentKeys.suggestions(appointmentId),
+    queryKey: appointmentKeys.suggestions(appointmentId, version),
     queryFn: () => getHotelSuggestions(appointmentId),
+    ...PENDING_POLLING,
   });
 }
 
@@ -93,10 +102,10 @@ export function useRefreshAppointments() {
 export function useConfirmAppointment() {
   const refreshAppointments = useRefreshAppointments();
   return useMutation({
-    mutationFn: (params: { appointmentId: string; request: ConfirmSpaRequest | ConfirmHotelRequest }) =>
-      confirmAppointment(params.appointmentId, params.request),
-    onSettled: (_data, error, { appointmentId }) => {
-      void refreshAppointments(error ? undefined : appointmentId);
+    mutationFn: ({ appointment, request }: { appointment: Appointment; request: ConfirmSpaRequest | ConfirmHotelRequest }) =>
+      confirmPendingAppointment(appointment, request),
+    onSettled: (_data, error, { appointment }) => {
+      void refreshAppointments(error ? undefined : appointment.appointmentId);
     },
   });
 }
@@ -104,19 +113,20 @@ export function useConfirmAppointment() {
 export function useRejectAppointment() {
   const refreshAppointments = useRefreshAppointments();
   return useMutation({
-    mutationFn: (appointmentId: string) => rejectAppointment(appointmentId),
-    onSettled: (_data, error, appointmentId) => {
-      void refreshAppointments(error ? undefined : appointmentId);
+    mutationFn: rejectPendingAppointment,
+    onSettled: (_data, error, appointment) => {
+      void refreshAppointments(error ? undefined : appointment.appointmentId);
     },
   });
 }
 
 // MW-05: chi tiết một lịch hẹn thật.
-export function useAppointment(appointmentId: string, enabled = true) {
+export function useAppointment(appointmentId: string, enabled = true, pollPending = false) {
   return useQuery({
     queryKey: appointmentKeys.detail(appointmentId),
     queryFn: () => getAppointment(appointmentId),
     enabled,
+    ...(pollPending ? PENDING_POLLING : {}),
   });
 }
 

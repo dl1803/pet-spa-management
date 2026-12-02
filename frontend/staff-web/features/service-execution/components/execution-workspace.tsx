@@ -8,6 +8,7 @@ import { PetProfileNote } from "@/features/service-execution/components/pet-prof
 import { ServicesCard } from "@/features/service-execution/components/services-card";
 import {
   PHOTO_ERROR_UNREADABLE,
+  countServices,
   getCompleteFeedback,
   getExecutionFlags,
   getStartFeedback,
@@ -58,6 +59,8 @@ export function ExecutionWorkspace({ data, todayKey, onCompleted }: ExecutionWor
   const { appointment, pet, photos } = data;
   const appointmentId = appointment.appointmentId;
   const flags = getExecutionFlags(appointment.status);
+  const services = countServices(appointment);
+  const canUploadAfter = flags.canUploadAfter && services.total > 0 && services.done === services.total;
   // Một thao tác ghi tại một thời điểm: tránh gửi trùng và tránh thao tác chồng lên lịch đang đổi trạng thái.
   const busy = upload !== null || startMutation.isPending || markMutation.isPending || completeMutation.isPending;
 
@@ -69,7 +72,7 @@ export function ExecutionWorkspace({ data, todayKey, onCompleted }: ExecutionWor
   }
 
   async function handleUpload(kind: PhotoKind, file: File) {
-    if (busy) return;
+    if (busy || (kind === "Before" ? !flags.canUploadBefore : !canUploadAfter)) return;
     clearFeedback();
     setUpload({ kind, percent: 0 });
     try {
@@ -142,6 +145,7 @@ export function ExecutionWorkspace({ data, todayKey, onCompleted }: ExecutionWor
         <div className="grid grid-cols-2 items-start gap-4 max-[640px]:grid-cols-1">
           <BeforePhotoCard
             photo={pickLatestPhoto(photos, "Before")}
+            hasValidBeforePhoto={appointment.hasValidBeforePhoto}
             petName={pet.name}
             todayKey={todayKey}
             canUpload={flags.canUploadBefore}
@@ -155,7 +159,8 @@ export function ExecutionWorkspace({ data, todayKey, onCompleted }: ExecutionWor
             photo={pickLatestPhoto(photos, "After")}
             petName={pet.name}
             todayKey={todayKey}
-            canUpload={flags.canUploadAfter}
+            canUpload={canUploadAfter}
+            unavailableHint={flags.canUploadAfter ? "Hoàn thành mọi dịch vụ để tải ảnh sau chăm sóc." : undefined}
             onUpload={(file) => void handleUpload("After", file)}
             disabled={busy}
             uploading={uploadingOf("After")}

@@ -5,9 +5,10 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { AppointmentErrorState } from "@/components/domain/appointment-error-state";
 import { AppointmentTicket } from "@/components/domain/appointment-ticket";
+import { useToast } from "@/components/feedback/toast";
 import { Icon } from "@/components/icons";
 import { PageHeader } from "@/components/layout/page-header";
-import { ButtonLink } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FilterChip } from "@/components/ui/filter-chip";
@@ -54,6 +55,7 @@ function AppointmentsSkeleton() {
 export function AppointmentsScreen() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { showSuccess } = useToast();
   const [now] = useState(() => new Date());
   const todayKey = getStoreDateKey(now);
 
@@ -86,6 +88,11 @@ export function AppointmentsScreen() {
     router.replace(href, { scroll: false });
   }
 
+  async function refreshAppointments() {
+    const result = await refetch();
+    if (result.isSuccess) showSuccess("Đã cập nhật lịch hẹn");
+  }
+
   const names = formatNameList(pets.map((pet) => pet.name));
   const emptyState = EMPTY_STATES[tab];
 
@@ -95,6 +102,9 @@ export function AppointmentsScreen() {
         title="Lịch hẹn của tôi"
         description={names ? `Lịch spa và lưu trú của ${names}.` : "Lịch spa và lưu trú của bạn."}
       >
+        <Button variant="secondary" onClick={refreshAppointments} disabled={isFetching}>
+          {isFetching ? "Đang cập nhật lịch…" : "Cập nhật lịch"}
+        </Button>
         <ButtonLink href={ROUTES.history} variant="secondary">
           <Icon name="history" />
           Lịch sử dịch vụ

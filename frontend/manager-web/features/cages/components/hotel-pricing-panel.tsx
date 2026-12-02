@@ -113,7 +113,7 @@ export function HotelPricingPanel({ register, problems, lateFeeError, submitErro
                 />
               </Field>
               <p className="mt-3 text-xs text-muted">
-                Miễn phí 30 phút đầu sau giờ trả dự kiến. Từ phút thứ 31, mỗi 60 phút tính 1 lần. Hai mốc thời gian này đổi tại Cấu hình.
+                Miễn phí 30 phút đầu sau giờ trả dự kiến. Từ phút thứ 31, mỗi 60 phút tính 1 lần.
               </p>
             </CardBody>
           </Card>

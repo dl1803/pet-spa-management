@@ -13,6 +13,7 @@ import { ROUTES, withQuery } from "@/lib/routes";
 import { CANCEL_REASON_LABELS, mayHaveAppointmentPayments, needsAppointmentDetail } from "../list";
 
 const HEADERS = ["Mã lịch", "Thú cưng / Khách hàng", "Thời gian", "Nhân viên / Chuồng", "Trạng thái", "Thanh toán", "Thao tác"];
+const ACTION_CELL = "px-4 py-3 text-right max-[640px]:sticky max-[640px]:right-0 max-[640px]:border-l max-[640px]:border-line-soft";
 
 function AppointmentTime({ appointment }: { appointment: Appointment }) {
   if (appointment.type === "Spa") {
@@ -37,7 +38,7 @@ function AppointmentTime({ appointment }: { appointment: Appointment }) {
   );
 }
 
-function AppointmentRow({ appointment, cageCode }: { appointment: Appointment; cageCode?: string }) {
+function AppointmentRow({ appointment, cageCode, listSearch }: { appointment: Appointment; cageCode?: string; listSearch?: string }) {
   const { appointmentId, type, status, cancelReason } = appointment;
   const pending = status === "Pending";
   const detailEnabled = needsAppointmentDetail(appointment);
@@ -47,7 +48,9 @@ function AppointmentRow({ appointment, cageCode }: { appointment: Appointment; c
   const detail = !detailQuery.isError && detailQuery.data?.status === status ? detailQuery.data : undefined;
   const code = formatAppointmentCode(appointmentId);
   const action = pending ? "Xử lý" : "Xem";
-  const href = pending ? withQuery(ROUTES.pending, { appointmentId }) : ROUTES.appointmentDetail(appointmentId);
+  const href = pending
+    ? withQuery(ROUTES.pending, { appointmentId, list: listSearch })
+    : withQuery(ROUTES.appointmentDetail(appointmentId), { list: listSearch });
 
   function assignmentLabel() {
     if (type === "Hotel") return appointment.cageId ? cageCode ?? "Đã gán chuồng" : "Chưa gán";
@@ -93,7 +96,7 @@ function AppointmentRow({ appointment, cageCode }: { appointment: Appointment; c
           </ul>
         ) : <span className="text-xs text-muted">{payments.isPending ? "Đang tải…" : "–"}</span>}
       </td>
-      <td className="px-4 py-3 text-right">
+      <td className={`${ACTION_CELL} max-[640px]:bg-white`}>
         <Link
           href={href}
           aria-label={`${action} lịch hẹn ${code}`}
@@ -106,7 +109,7 @@ function AppointmentRow({ appointment, cageCode }: { appointment: Appointment; c
   );
 }
 
-export function AppointmentsTable({ rows }: { rows: Appointment[] }) {
+export function AppointmentsTable({ rows, listSearch }: { rows: Appointment[]; listSearch?: string }) {
   const cages = useCages({ enabled: rows.some((row) => row.type === "Hotel" && row.cageId) });
   const cageCodes = new Map(cages.data?.items.map((cage) => [cage.cageId, cage.code]));
   const needsMoreCages = cages.data && rows.some((row) => row.cageId && !cageCodes.has(row.cageId));
@@ -122,22 +125,27 @@ export function AppointmentsTable({ rows }: { rows: Appointment[] }) {
   }
 
   return (
-    <div role="region" aria-label="Bảng lịch hẹn" tabIndex={0} className="overflow-x-auto">
-      <table className="w-full min-w-[880px] text-left text-sm">
-        <caption className="sr-only">Danh sách lịch hẹn của cửa hàng</caption>
-        <thead className="bg-mist text-xs font-semibold text-muted">
-          <tr>
-            {HEADERS.map((header) => (
-              <th scope="col" key={header} className={header === "Thao tác" ? "px-4 py-3 text-right" : "px-4 py-3"}>{header}</th>
+    <>
+      <p id="appointment-table-scroll" className="border-b border-line-soft px-4 py-2 text-xs text-muted min-[641px]:sr-only">
+        Cuộn ngang để xem thời gian, phân công, trạng thái và thanh toán.
+      </p>
+      <div role="region" aria-label="Bảng lịch hẹn" aria-describedby="appointment-table-scroll" tabIndex={0} className="overflow-x-auto">
+        <table className="w-full min-w-[880px] text-left text-sm">
+          <caption className="sr-only">Danh sách lịch hẹn của cửa hàng</caption>
+          <thead className="bg-mist text-xs font-semibold text-muted">
+            <tr>
+              {HEADERS.map((header) => (
+                <th scope="col" key={header} className={header === "Thao tác" ? `${ACTION_CELL} max-[640px]:bg-mist` : "px-4 py-3"}>{header}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <AppointmentRow key={row.appointmentId} appointment={row} cageCode={row.cageId ? cageCodes.get(row.cageId) : undefined} listSearch={listSearch} />
             ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => (
-            <AppointmentRow key={row.appointmentId} appointment={row} cageCode={row.cageId ? cageCodes.get(row.cageId) : undefined} />
-          ))}
-        </tbody>
-      </table>
-    </div>
+          </tbody>
+        </table>
+      </div>
+    </>
   );
 }

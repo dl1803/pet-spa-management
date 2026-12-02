@@ -136,7 +136,7 @@ test("HotelStayPaymentStep chưa thu: tiền, công thức, ghi chú và nút Th
   const html = render(h(HotelStayPaymentStep, { stay, appointment, canCollect: true, isHighlighted: false }));
   assert.match(html, /Thu tiền lưu trú: 250\.000đ/);
   assert.match(html, /2 đêm × \(100\.000đ \+ 25\.000đ\)\. Thu tại quầy trước khi bé vào chuồng\./);
-  assert.match(html, /<a [^>]*href="\/thanh-toan\?appointmentId=a1000000-0000-4000-8000-000000000004"[^>]*>Thu tiền<\/a>/);
+  assert.match(html, /<a [^>]*href="\/thanh-toan\?appointmentId=a1000000-0000-4000-8000-000000000004&amp;from=check-in"[^>]*>Thu tiền<\/a>/);
   assert.doesNotMatch(html, /data-highlighted/);
   assert.doesNotMatch(html, /Đã thanh toán/);
 });

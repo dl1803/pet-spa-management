@@ -19,9 +19,9 @@ const http = (status, code, detail) => new ApiError({ kind: "http", status, code
 
 function render({ suggestions, error } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retryOnMount: false } } });
-  if (suggestions !== undefined) client.setQueryData(appointmentKeys.suggestions(ID), suggestions);
+  if (suggestions !== undefined) client.setQueryData(appointmentKeys.suggestions(ID, appointment.updatedAt), suggestions);
   if (error !== undefined) {
-    const query = client.getQueryCache().build(client, { queryKey: appointmentKeys.suggestions(ID) });
+    const query = client.getQueryCache().build(client, { queryKey: appointmentKeys.suggestions(ID, appointment.updatedAt) });
     query.setState({ ...query.state, status: "error", fetchStatus: "idle", error, errorUpdatedAt: Date.now() });
   }
   return renderToStaticMarkup(

@@ -11,7 +11,11 @@ export function ReturnList({ items }: { items: ReturnListItem[] }) {
   if (items.length === 0) {
     return (
       <Card>
-        <EmptyState icon="handover" title="Hôm nay chưa có lịch trả" description="Không có thú cưng lưu trú nào đến hạn trả trong hôm nay." />
+        <EmptyState
+          icon="handover"
+          title="Hôm nay chưa có lịch trả"
+          description="Không có thú cưng lưu trú nào đến hạn trả trong hôm nay. Nếu khách đón sớm, hãy mở chi tiết lịch lưu trú để trả thú cưng."
+        />
       </Card>
     );
   }

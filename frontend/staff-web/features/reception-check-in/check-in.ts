@@ -41,7 +41,9 @@ export type CheckInPanel =
 
 export function getCheckInPanel(appointment: AppointmentDetail): CheckInPanel {
   const confirmation = appointment.pendingCostConfirmation;
-  if (confirmation != null && (confirmation.status ?? "Pending") === "Pending") return { kind: "pending", confirmation };
+  if (isAwaitingCostAnswer(appointment) && confirmation != null && (confirmation.status ?? "Pending") === "Pending") {
+    return { kind: "pending", confirmation };
+  }
 
   const actualWeightKg = appointment.actualWeightKg ?? null;
   if (appointment.type === "Spa") {
@@ -60,18 +62,6 @@ function isAwaitingCostAnswer(appointment: AppointmentDetail) {
     (appointment.type === "Spa" && appointment.status === "Received") ||
     (appointment.type === "Hotel" && appointment.status === "Confirmed")
   );
-}
-
-// Backend chưa trả pendingCostConfirmation ở GET /appointments/{id}.
-// Giá trị của backend luôn được ưu tiên; nếu thiếu thì dùng yêu cầu đã nhận ngay sau lần đối chiếu cân nặng trong phiên này,
-// trừ khi lịch không còn chờ khách hoặc khách đã đồng ý (nhóm kích cỡ của lịch đã thành nhóm mới).
-export function resolvePendingCostConfirmation(
-  appointment: AppointmentDetail,
-  remembered: CostConfirmation | null,
-): AppointmentDetail {
-  if (appointment.pendingCostConfirmation != null || remembered === null) return appointment;
-  if (!isAwaitingCostAnswer(appointment) || appointment.sizeGroup === remembered.newSizeGroup) return appointment;
-  return { ...appointment, pendingCostConfirmation: remembered };
 }
 
 // Đơn giá mỗi đêm của nhóm kích cỡ đang áp dụng của lịch; null khi bảng giá chưa tải hoặc không có dòng phù hợp.
@@ -93,7 +83,7 @@ export function findCageCode(cages: Cage[] | undefined, cageId: string | null | 
 }
 
 // Giây còn lại tới expiresAt (làm tròn lên và không âm).
-export function getRemainingSeconds(expiresAt: string, nowMs: number) {
+export function getRemainingSeconds(expiresAt: string, nowMs = Date.now()) {
   return Math.max(0, Math.ceil((Date.parse(expiresAt) - nowMs) / 1000));
 }
 

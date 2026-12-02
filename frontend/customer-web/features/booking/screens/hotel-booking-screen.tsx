@@ -261,9 +261,9 @@ function HotelBookingForm({ pets }: HotelBookingFormProps) {
     // Chỉ gửi khi đã có kết quả "còn chỗ" cho đúng khoảng đang chọn.
     if (notice.kind !== "available") return;
     mutate(toHotelBookingRequest(pet.petId, stay), {
-      onSuccess: () => {
+      onSuccess: (created) => {
         showSuccess("Đã gửi yêu cầu lưu trú");
-        router.push(ROUTES.appointments);
+        router.replace(ROUTES.appointmentDetail(created.appointmentId));
       },
       onError: (failure) => {
         if (isBookingLockedError(failure)) setIsBookingLocked(true);

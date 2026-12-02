@@ -42,9 +42,11 @@ export function Modal({ icon, tone = "teal", title, description, onClose, fallba
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const fallbackTarget = fallbackFocusRef?.current;
     if (dialog && !dialog.open) {
+      // Chọn đích focus khi mở để tránh chạm rồi rời ô nhập đầu tiên trước khi người dùng thao tác.
+      const initialFocus = dialog.querySelector<HTMLElement>("[data-initial-focus]");
+      initialFocus?.setAttribute("autofocus", "");
       dialog.showModal();
-      // Design-System 4.1: focus nút đầu chân hộp thoại khi mở; trình duyệt chỉ tự chọn phần tử đầu tiên theo thứ tự cây.
-      dialog.querySelector<HTMLElement>("[data-initial-focus]")?.focus();
+      initialFocus?.removeAttribute("autofocus");
     }
     return () => {
       dialog?.close();

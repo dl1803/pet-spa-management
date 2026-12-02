@@ -1,6 +1,7 @@
 import { Icon } from "@/components/icons";
-import { Button } from "@/components/ui/button";
+import { ButtonLink } from "@/components/ui/button";
 import { getInitials } from "@/features/reception-booking/forms";
+import { ROUTES } from "@/lib/routes";
 import type { ServingCustomer } from "@/lib/serving-customer";
 
 export function ServingCustomerBar({ customer }: { customer: ServingCustomer }) {
@@ -16,10 +17,10 @@ export function ServingCustomerBar({ customer }: { customer: ServingCustomer }) 
         <div className="font-semibold">{customer.fullName}</div>
         <div className="text-xs text-muted">{customer.phone}</div>
       </div>
-      <Button variant="ghost" size="sm" disabled>
+      <ButtonLink variant="ghost" size="sm" href={ROUTES.customers}>
         <Icon name="swap" className="size-3.5" />
         Đổi khách
-      </Button>
+      </ButtonLink>
     </div>
   );
 }

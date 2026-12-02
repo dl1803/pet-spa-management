@@ -44,6 +44,10 @@ export function appointmentsHref({ page, ...filters }: AppointmentFilters) {
   return withQuery(ROUTES.appointments, { ...filters, page: page > 1 ? page : undefined });
 }
 
+export function appointmentListReturnHref(listSearch?: string) {
+  return appointmentsHref(readAppointmentFilters(new URLSearchParams(listSearch)));
+}
+
 export function needsAppointmentDetail({ type, status }: Appointment) {
   if (type === "Hotel") return status === "Confirmed";
   return status === "Confirmed" || status === "Received" || status === "InProgress" || status === "Completed";

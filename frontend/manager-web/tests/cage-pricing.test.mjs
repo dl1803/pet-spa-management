@@ -36,7 +36,8 @@ test("HotelPricingPanel: khối Phí trả muộn có ô bắt buộc, mô tả 
   const html = render(PricingHarness, {});
   assert.ok(html.includes("<h2>Phí trả muộn</h2>") && html.includes("Mức phí mỗi lần"));
   assert.match(html, /<input[^>]*id="[^"]*-late-fee"[^>]*aria-required="true"|<input[^>]*aria-required="true"[^>]*id="[^"]*-late-fee"/);
-  assert.ok(html.includes("Miễn phí 30 phút đầu sau giờ trả dự kiến. Từ phút thứ 31, mỗi 60 phút tính 1 lần. Hai mốc thời gian này đổi tại Cấu hình."));
+  assert.ok(html.includes("Miễn phí 30 phút đầu sau giờ trả dự kiến. Từ phút thứ 31, mỗi 60 phút tính 1 lần."));
+  assert.ok(!html.includes("đổi tại Cấu hình"));
   assert.ok(html.includes("Giá mới áp dụng cho lịch lưu trú tạo sau khi lưu. Tiền lưu trú = số đêm × (chỗ ở + thức ăn)."));
   assert.ok(!html.includes("<a ") && !html.includes("<button"));
 });

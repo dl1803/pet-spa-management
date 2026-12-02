@@ -25,7 +25,7 @@ export function KpiSummary({ snapshot }: { snapshot: DashboardSnapshot }) {
         <KpiTile icon="clipboard" label="Chờ xác nhận" value={String(kpis.pending.total)} caption={kpis.pending.caption} accent={kpis.pending.total > 0} />
       </TileLink>
       <TileLink
-        href={withQuery(ROUTES.appointments, { type: "Spa", date: getStoreDateKey(snapshot.now) })}
+        href={withQuery(ROUTES.appointments, { type: "Spa", date: snapshot.spaDateKey ?? getStoreDateKey(snapshot.now) })}
         label={`Lịch spa hôm nay: ${kpis.spaToday.total}. Mở danh sách lịch spa trong ngày`}
       >
         <KpiTile icon="droplet" label="Lịch spa hôm nay" value={String(kpis.spaToday.total)} caption={kpis.spaToday.caption} />

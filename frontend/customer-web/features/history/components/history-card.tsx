@@ -22,14 +22,13 @@ const EMPTY_VIEW: HistoryView = { date: "—", sub: "", title: "", note: "" };
 
 function getHistoryView(appointment: AppointmentDetail): HistoryView {
   if (appointment.type === "Hotel") {
-    const { plannedCheckIn, plannedCheckOut } = appointment;
-    const checkOut = appointment.actualCheckOut ?? plannedCheckOut;
-    if (!plannedCheckIn || !plannedCheckOut || !checkOut) return EMPTY_VIEW;
+    const { plannedCheckIn, plannedCheckOut, actualCheckOut } = appointment;
+    if (!plannedCheckIn || !plannedCheckOut) return EMPTY_VIEW;
     return {
-      date: formatDate(checkOut),
-      sub: `${countNights(plannedCheckIn, plannedCheckOut)} đêm`,
-      title: `Nhận ${formatShortDate(plannedCheckIn)} ${formatTime(plannedCheckIn)}, trả ${formatShortDate(checkOut)} ${formatTime(checkOut)}.`,
-      note: "",
+      date: formatDate(actualCheckOut ?? plannedCheckOut),
+      sub: `${countNights(plannedCheckIn, plannedCheckOut)} đêm tính phí theo lịch`,
+      title: `Nhận dự kiến ${formatShortDate(plannedCheckIn)} ${formatTime(plannedCheckIn)}, trả dự kiến ${formatShortDate(plannedCheckOut)} ${formatTime(plannedCheckOut)}.`,
+      note: actualCheckOut ? `Trả thực tế ${formatShortDate(actualCheckOut)} ${formatTime(actualCheckOut)}.` : "",
     };
   }
 

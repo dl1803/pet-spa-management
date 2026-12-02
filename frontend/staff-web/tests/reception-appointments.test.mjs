@@ -199,7 +199,7 @@ test("ReceptionAppointmentsTable: cấu trúc bảng, cột, nút Tiếp nhận,
 
   // Có liên kết chi tiết cho từng lịch.
   assert.equal(countOccurrences(html, /Xem<\/a>/g), sortedRows.length);
-  assert.match(html, /href="\/lich-hen\/a1000000-0000-4000-8000-000000000008"/);
+  assert.match(html, /href="\/lich-hen\/a1000000-0000-4000-8000-000000000008\?date=2026-11-06"/);
   assert.ok(!html.includes("Thu tiền"));
   assert.ok(!html.includes("Có tài khoản"));
   assert.ok(!html.includes("Khách vãng lai"));
@@ -231,6 +231,13 @@ test("ReceptionAppointmentsTable: cấu trúc bảng, cột, nút Tiếp nhận,
     React.createElement(ReceptionAppointmentsTable, { rows: [confirmedCheckOutDay], dateKey: DATE_KEY }),
   );
   assert.doesNotMatch(checkOutDayHtml, /Tiếp nhận<\/a>|Trả thú cưng<\/a>/);
+});
+
+test("liên kết chi tiết giữ ngày đang xem và nhóm được lọc", () => {
+  const html = renderToStaticMarkup(React.createElement(ReceptionAppointmentsTable, {
+    rows: [mockRows[0]], dateKey: "2026-11-06", filter: "waiting",
+  }));
+  assert.match(html, /href="\/lich-hen\/[^"?]+\?date=2026-11-06&amp;filter=waiting"/);
 });
 
 const apiAppointment = (overrides = {}) => ({

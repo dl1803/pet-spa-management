@@ -125,7 +125,7 @@ export function StaffScreen() {
           isDeactivating={deactivateStaff.isPending}
         />
         <p className="text-xs text-muted">
-          Màn hình này chỉ tạo tài khoản lễ tân và nhân viên spa. Lịch làm việc của nhân viên spa đặt tại Lịch làm việc.
+          Tạo tài khoản lễ tân và nhân viên spa.
         </p>
       </>
     );

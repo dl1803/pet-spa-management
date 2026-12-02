@@ -34,7 +34,7 @@ export function HeaderNav({ pathname }: { pathname: string | null }) {
           aria-current={pathname === ROUTES.home ? "page" : undefined}
           className={`${navItemClass} ${pathname === ROUTES.home ? navItemActiveClass : ""}`}
         >
-          <Icon name="home" />
+          <Icon name="droplet" />
           <NavLabel>Dịch vụ</NavLabel>
         </Link>
         <Link

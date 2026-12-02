@@ -29,7 +29,7 @@ import { SIZE_GROUP_LABELS, SPECIES_LABELS } from "@/lib/labels";
 import { useCreateSpaAppointment } from "@/lib/queries/appointments";
 import { useServices } from "@/lib/queries/services";
 import { useSpaSlots } from "@/lib/queries/spa-slots";
-import { ROUTES } from "@/lib/routes";
+import { ROUTES, withQuery } from "@/lib/routes";
 import type { ServingCustomer } from "@/lib/serving-customer";
 import { getStoreDateKey } from "@/lib/time";
 
@@ -112,7 +112,7 @@ export function SpaBookingPanel({ customer, pets, pet, onPetSelect }: SpaBooking
     mutate(toSpaBookingRequest(customer.customerId, pet.petId, { ...values, serviceIds: selectedIds }), {
       onSuccess: (created) => {
         showSuccess(`Đã tạo lịch spa ${formatAppointmentCode(created.appointmentId)}, đang chờ quản lý xác nhận`);
-        router.push(ROUTES.appointments);
+        router.replace(withQuery(ROUTES.appointmentDetail(created.appointmentId), { date: values.date }));
       },
       onError: (failure) => {
         if (isSlotFullError(failure)) {

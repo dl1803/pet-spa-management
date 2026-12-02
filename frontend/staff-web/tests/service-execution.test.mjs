@@ -83,6 +83,28 @@ test("lý do khóa nút bắt đầu: thiếu ảnh trước, chờ xác nhận 
   assert.deepEqual(getStartBlockers(afterOnly), [START_BLOCKED_NO_PHOTO]);
 });
 
+test("điều kiện ảnh do API trả cho phép dùng ảnh của lịch trước, vẫn chặn chi phí đang chờ", () => {
+  const ready = byId(MOCK_APPOINTMENT_IDS.ready);
+  assert.deepEqual(getStartBlockers({
+    ...ready,
+    appointment: { ...ready.appointment, hasValidBeforePhoto: true },
+    photos: [],
+  }), []);
+  const blocked = byId(MOCK_APPOINTMENT_IDS.blocked);
+  assert.deepEqual(getStartBlockers({
+    ...blocked,
+    appointment: { ...blocked.appointment, hasValidBeforePhoto: true },
+  }), [START_BLOCKED_COST_PENDING]);
+});
+
+test("API trả ảnh không hợp lệ thì khóa bắt đầu dù lịch hiện tại có ảnh Before", () => {
+  const ready = byId(MOCK_APPOINTMENT_IDS.ready);
+  assert.deepEqual(getStartBlockers({
+    ...ready,
+    appointment: { ...ready.appointment, hasValidBeforePhoto: false },
+  }), [START_BLOCKED_NO_PHOTO]);
+});
+
 test("ảnh mới nhất theo loại; không có thì null", () => {
   const photos = [photo("Before", "2026-11-06T01:00:00Z", "a"), photo("Before", "2026-11-06T02:00:00Z", "b"), photo("After", "2026-11-06T01:30:00Z", "c")];
   assert.equal(pickLatestPhoto(photos, "Before")?.photoId, "b");

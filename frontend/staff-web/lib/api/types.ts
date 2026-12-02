@@ -104,6 +104,7 @@ export type AppointmentDetail = Appointment & {
   services?: AppointmentServiceItem[];
   staff?: AppointmentStaffItem[];
   pendingCostConfirmation?: CostConfirmation | null;
+  hasValidBeforePhoto?: boolean;
 };
 
 export type AppointmentPage = {
@@ -210,7 +211,7 @@ export type Service = {
   pricing: PricingRow[];
 };
 
-export type SlotStatus = "Available" | "Full" | "NotAccepted";
+export type SlotStatus = "Available" | "Full" | "NotAccepted" | "Past";
 
 export type SlotInfo = {
   time: string;

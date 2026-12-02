@@ -27,6 +27,10 @@ export const APPOINTMENT_FILTERS: { value: AppointmentFilter; label: string }[] 
   { value: "pending", label: "Chờ xác nhận" },
 ];
 
+export function resolveAppointmentFilter(value: string | null): AppointmentFilter {
+  return APPOINTMENT_FILTERS.find((filter) => filter.value === value)?.value ?? "all";
+}
+
 export type HotelEvent = "checkIn" | "checkOut";
 
 const DATE_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -35,10 +39,14 @@ export const RECEPTION_MAX_DATE = "2100-12-31";
 
 // ?date= hợp lệ là ngày có thật dạng YYYY-MM-DD; thiếu hoặc sai thì dùng hôm nay.
 export function resolveDateKey(value: string | null, todayKey: string): string {
-  if (value === null || !DATE_KEY_PATTERN.test(value)) return todayKey;
-  if (value < RECEPTION_MIN_DATE || value > RECEPTION_MAX_DATE) return todayKey;
-  if (Number.isNaN(Date.parse(`${value}T00:00:00Z`))) return todayKey;
-  return addDaysToDateKey(value, 0) === value ? value : todayKey;
+  return parseReceptionDateKey(value) ?? todayKey;
+}
+
+export function parseReceptionDateKey(value: string | null): string | null {
+  if (value === null || !DATE_KEY_PATTERN.test(value)) return null;
+  if (value < RECEPTION_MIN_DATE || value > RECEPTION_MAX_DATE) return null;
+  if (Number.isNaN(Date.parse(`${value}T00:00:00Z`))) return null;
+  return addDaysToDateKey(value, 0) === value ? value : null;
 }
 
 function toDateKey(value: string | null | undefined): string | null {

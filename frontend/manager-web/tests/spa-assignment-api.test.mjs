@@ -3,11 +3,13 @@ import { createServer } from "node:http";
 import test, { after, before } from "node:test";
 import { ApiError } from "../lib/api/errors.ts";
 import { apiClient, setAccessTokenProvider } from "../lib/api/client.ts";
-import { confirmAppointment, getSuggestions, rejectAppointment } from "../lib/api/endpoints/appointments.ts";
+import { confirmAppointment, confirmPendingAppointment, getSuggestions, rejectAppointment, rejectPendingAppointment } from "../lib/api/endpoints/appointments.ts";
 import { appointmentKeys } from "../lib/queries/appointments.ts";
 
 const ID = "5f1c2a9b-7e44-4c0a-9d21-0a1b2c3d4e01";
 const STAFF = "6f1c2a9b-0d3e-4f51-8a47-1b2c3d4e5f01";
+const UPDATED_AT = "2026-12-02T03:00:00.123456+00:00";
+const current = { appointmentId: ID, status: "Pending", updatedAt: UPDATED_AT };
 const requests = [];
 const originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
 const originalBaseURL = apiClient.defaults.baseURL;
@@ -27,6 +29,8 @@ const server = createServer((incoming, response) => {
     response.setHeader("Content-Type", "application/json");
     if (method === "GET" && url === `/api/v1/appointments/${ID}/suggestions`) {
       response.end(JSON.stringify({ staffRequired: 1, suggested: [{ staffId: STAFF, fullName: "Lê Minh Tâm", recentAssignmentCount: 5 }], alternatives: [] }));
+    } else if (method === "GET" && url === `/api/v1/appointments/${ID}`) {
+      response.end(JSON.stringify(current));
     } else if (method === "POST" && url === `/api/v1/appointments/${ID}/confirm`) {
       const request = JSON.parse(body);
       if (request.confirmOutOfShift === true) response.end(JSON.stringify({ status: "Confirmed" }));
@@ -93,4 +97,22 @@ test("rejectAppointment: POST /appointments/{id}/reject không có body; mã l�
   assert.deepEqual(requests, [{ method: "POST", url: `/api/v1/appointments/${ID}/reject`, authorization: "Bearer manager-token", body: null }]);
   await assert.rejects(rejectAppointment("a/b"), ApiError);
   assert.equal(requests[1].url, "/api/v1/appointments/a%2Fb/reject");
+});
+
+test("quyết định trên lịch chờ đã đổi không gửi POST", async () => {
+  const displayed = { ...current, updatedAt: "2026-12-02T03:00:00.123455+00:00" };
+  requests.length = 0;
+  await assert.rejects(() => confirmPendingAppointment(displayed, { staffIds: [STAFF] }), { status: 409, code: "APPOINTMENT_CHANGED" });
+  await assert.rejects(() => rejectPendingAppointment(displayed), { status: 409, code: "APPOINTMENT_CHANGED" });
+  assert.deepEqual(requests.map((request) => request.method), ["GET", "GET"]);
+});
+
+test("quyết định trên lịch chờ mới nhất giữ nguyên hợp đồng gửi yêu cầu", async () => {
+  requests.length = 0;
+  await confirmPendingAppointment(current, { staffIds: [STAFF], confirmOutOfShift: true });
+  await rejectPendingAppointment(current);
+  assert.deepEqual(requests.map((request) => request.method), ["GET", "POST", "GET", "POST"]);
+  assert.deepEqual(requests[1].body, { staffIds: [STAFF], confirmOutOfShift: true });
+  assert.equal(requests[3].url, `/api/v1/appointments/${ID}/reject`);
+  assert.equal(requests[3].body, null);
 });

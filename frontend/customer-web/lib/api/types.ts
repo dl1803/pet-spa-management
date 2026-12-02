@@ -58,7 +58,7 @@ export type Service = {
   pricing: PricingRow[];
 };
 
-export type SlotStatus = "Available" | "Full" | "NotAccepted";
+export type SlotStatus = "Available" | "Full" | "NotAccepted" | "Past";
 
 export type SlotInfo = {
   // HH:mm theo múi giờ cửa hàng.

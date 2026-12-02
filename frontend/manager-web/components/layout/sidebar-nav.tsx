@@ -38,6 +38,7 @@ export function SidebarNav({ pathname, pendingCount }: SidebarNavProps) {
   return (
     <nav
       aria-label="Menu quản lý"
+      aria-describedby="manager-menu-scroll-hint"
       className="relative flex min-w-0 flex-1 flex-col gap-0.5 overflow-y-auto px-3 pb-3 pt-1 max-[980px]:flex-row max-[980px]:overflow-x-auto max-[980px]:p-2"
     >
       <p id="navigation-unavailable" className="sr-only">Chức năng chưa khả dụng.</p>

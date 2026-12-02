@@ -164,7 +164,7 @@ function SpaBookingForm({ pets, services }: SpaBookingFormProps) {
   const selected = applicable.filter(({ service }) => serviceIds.includes(service.serviceId));
   const selectedServiceIds = selected.map(({ service }) => service.serviceId);
 
-  const { mutate, isPending, error: submitError, reset: resetSubmit } = useCreateSpaAppointment();
+  const { mutate, isPending, isSuccess, error: submitError, reset: resetSubmit } = useCreateSpaAppointment();
 
   const isSlotFull = submitError !== null && isSlotFullError(submitError);
   // Lỗi kín mốc và bị khóa có chỗ hiển thị riêng; lỗi còn lại hiện chung trên nút gửi.
@@ -219,11 +219,11 @@ function SpaBookingForm({ pets, services }: SpaBookingFormProps) {
       goToStep(3);
       return;
     }
-    if (isPending) return;
+    if (isPending || isSuccess) return;
     mutate(toSpaBookingRequest(values), {
       onSuccess: (created) => {
         showSuccess(`Đã gửi yêu cầu đặt lịch ${formatAppointmentCode(created.appointmentId)}`);
-        router.push(ROUTES.appointments);
+        router.replace(ROUTES.appointmentDetail(created.appointmentId));
       },
       onError: (failure) => {
         // Mốc vừa kín: về bước chọn giờ; mốc giờ được tải lại trong useCreateSpaAppointment.
@@ -424,7 +424,7 @@ function SpaBookingForm({ pets, services }: SpaBookingFormProps) {
             staffRequired={staffRequired}
             timeText={timeText}
             totalPrice={summary.totalPrice}
-            isSubmitting={isPending}
+            isSubmitting={isPending || isSuccess}
             submitError={generalError}
             isLocked={isBookingLocked}
             onBack={handleBack}

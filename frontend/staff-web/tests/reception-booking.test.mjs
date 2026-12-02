@@ -94,12 +94,12 @@ test("findPricingRow: đúng loài và nhóm kích cỡ, không có thì null", 
   assert.equal(findPricingRow([], BAP) ?? null, null);
 });
 
-test("ServingCustomerBar: chữ cái đầu, tên, số điện thoại, nút Đổi khách bị vô hiệu hóa", () => {
+test("ServingCustomerBar: chữ cái đầu, tên, số điện thoại và lối quay về tra cứu khách", () => {
   const html = renderToStaticMarkup(createElement(ServingCustomerBar, { customer: CUSTOMER }));
   assert.match(html, />TB</);
   assert.match(html, /Ngô Thanh Bình/);
   assert.match(html, /0962345118/);
-  assert.match(html, /<button[^>]*disabled[^>]*>.*Đổi khách/s);
+  assert.match(html, /<a[^>]*href="\/khach-hang"[^>]*>(?:(?!<\/a>).)*Đổi khách/s);
   assert.doesNotMatch(html, /vãng lai/);
 });
 

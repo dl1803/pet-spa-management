@@ -2,7 +2,7 @@ import { AppointmentTypeLabel } from "@/components/domain/appointment-type-label
 import { PetAvatar } from "@/components/domain/pet-avatar";
 import { StatusBadge } from "@/components/domain/status-badge";
 import { ButtonLink } from "@/components/ui/button";
-import { getHotelEvent, getRowTime, type ReceptionAppointmentRow } from "@/features/reception-appointments/list";
+import { getHotelEvent, getRowTime, type AppointmentFilter, type ReceptionAppointmentRow } from "@/features/reception-appointments/list";
 import { formatTime } from "@/lib/format";
 import { SPECIES_LABELS } from "@/lib/labels";
 import { ROUTES, withQuery } from "@/lib/routes";
@@ -27,7 +27,11 @@ function Assignee({ row }: { row: ReceptionAppointmentRow }) {
 }
 
 // Bảng lịch hẹn toàn cửa hàng của lễ tân.
-export function ReceptionAppointmentsTable({ rows, dateKey }: { rows: ReceptionAppointmentRow[]; dateKey: string }) {
+export function ReceptionAppointmentsTable({ rows, dateKey, filter = "all" }: {
+  rows: ReceptionAppointmentRow[];
+  dateKey: string;
+  filter?: AppointmentFilter;
+}) {
   return (
     <div className="relative overflow-x-auto" role="region" aria-label="Bảng lịch hẹn" tabIndex={0}>
       <table className="w-full min-w-[920px] border-collapse">
@@ -107,7 +111,7 @@ export function ReceptionAppointmentsTable({ rows, dateKey }: { rows: ReceptionA
                     </ButtonLink>
                   )}
                   <ButtonLink
-                    href={ROUTES.appointmentDetail(appointmentId)}
+                    href={withQuery(ROUTES.appointmentDetail(appointmentId), { date: dateKey, filter: filter === "all" ? null : filter })}
                     variant="ghost"
                     size="sm"
                     aria-label={`Xem lịch hẹn của ${name}`}

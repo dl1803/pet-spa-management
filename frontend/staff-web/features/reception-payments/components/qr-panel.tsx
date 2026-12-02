@@ -1,4 +1,5 @@
 import type { UseFormRegisterReturn } from "react-hook-form";
+import { Alert } from "@/components/feedback/alert";
 import { MoneyField } from "@/features/reception-payments/components/money-field";
 import { getTransferContent } from "@/features/reception-payments/payment";
 import { STORE_BANK } from "@/lib/store-info";
@@ -55,6 +56,9 @@ export function QrPanel({ appointmentId, receivedId, confirmId, receivedRegistra
 
   return (
     <div className="flex flex-wrap items-start gap-5 rounded-xl border border-line px-4 py-4">
+      <Alert tone="warn" title="Dữ liệu chuyển khoản minh họa" className="basis-full">
+        Không quét mã hoặc chuyển tiền vào số tài khoản bên dưới.
+      </Alert>
       <svg
         role="img"
         aria-label="Mã QR chuyển khoản (hình minh họa)"
@@ -64,7 +68,7 @@ export function QrPanel({ appointmentId, receivedId, confirmId, receivedRegistra
       >
         <path d={QR_PATH} fill="currentColor" />
       </svg>
-      <div className="flex min-w-[240px] flex-1 flex-col gap-3">
+      <div className="flex min-w-[min(240px,100%)] flex-1 flex-col gap-3">
         <dl className="flex flex-col gap-2 text-sm">
           {rows.map((row) => (
             <div key={row.label} className="flex items-baseline justify-between gap-4">

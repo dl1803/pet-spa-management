@@ -1,4 +1,4 @@
-import { skipToken, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { skipToken, useMutation, useQuery, useQueryClient, type QueryClient, type UseQueryOptions } from "@tanstack/react-query";
 import {
   checkInAppointment,
   checkInHotelAppointment,
@@ -17,12 +17,9 @@ import {
   type ListAppointmentsParams,
 } from "@/lib/api/endpoints/appointments";
 import { toApiError } from "@/lib/api/errors";
+import type { AppointmentDetail } from "@/lib/api/types";
 import { cageKeys } from "@/lib/queries/cages";
 import { hotelKeys } from "@/lib/queries/hotel";
-import {
-  forgetPendingCostConfirmation,
-  rememberPendingCostConfirmation,
-} from "@/lib/queries/pending-cost-confirmation";
 import { invalidatePets } from "@/lib/queries/pets";
 import { spaSlotKeys } from "@/lib/queries/spa-slots";
 
@@ -88,7 +85,10 @@ export function useInStayAppointments() {
 }
 
 // appointmentId là null, undefined hoặc rỗng thì không tải.
-export function useAppointment(appointmentId: string | null | undefined, options: PollingOptions = {}) {
+export function useAppointment(
+  appointmentId: string | null | undefined,
+  options: Pick<UseQueryOptions<AppointmentDetail>, "refetchInterval"> = {},
+) {
   const isValidId = typeof appointmentId === "string" && appointmentId.trim().length > 0;
   return useQuery({
     queryKey: appointmentKeys.detail(appointmentId ?? ""),
@@ -165,10 +165,9 @@ export function useUploadPhoto() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: uploadPhoto,
-    onSuccess: (_data, variables) => {
-      void queryClient.invalidateQueries({ queryKey: appointmentKeys.photos(variables.appointmentId) });
-      void refreshAppointments(queryClient);
-    },
+    // Cập nhật điều kiện ảnh trước và danh sách ảnh trước khi kết thúc trạng thái đang tải.
+    onSuccess: (_data, { appointmentId }) =>
+      queryClient.invalidateQueries({ queryKey: appointmentKeys.detail(appointmentId) }),
     onError: (error, variables) => {
       // Lịch đổi trạng thái hoặc ngoài phạm vi: tải lại chi tiết (gồm ảnh) để màn khớp dữ liệu mới nhất.
       const status = toApiError(error).status;
@@ -184,16 +183,10 @@ function refreshCheckInData(queryClient: QueryClient) {
   return Promise.all([refreshAppointments(queryClient), invalidatePets(queryClient)]);
 }
 
-// Ghi nhớ yêu cầu xác nhận trong onSuccess (chạy trước onSettled) để lần tải lại ngay sau đó đã thấy yêu cầu.
 export function useCheckInAppointment() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: checkInAppointment,
-    onSuccess: (result, variables) => {
-      if (result.weightCheck) {
-        rememberPendingCostConfirmation(variables.appointmentId, variables.request.actualWeightKg, result.weightCheck);
-      }
-    },
     onSettled: () => refreshCheckInData(queryClient),
   });
 }
@@ -202,9 +195,6 @@ export function useWeightCheckAppointment() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: weightCheckAppointment,
-    onSuccess: (result, variables) => {
-      rememberPendingCostConfirmation(variables.appointmentId, variables.request.actualWeightKg, result.weightCheck);
-    },
     onSettled: () => refreshCheckInData(queryClient),
   });
 }
@@ -213,18 +203,7 @@ export function useRespondCostConfirmation() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: respondCostConfirmation,
-    onSettled: async (_result, error, variables) => {
-      const apiError = error === null ? null : toApiError(error);
-      // Xóa bộ nhớ tạm trước khi làm mới cache để component không render lại với yêu cầu cũ trong lúc đang refetch.
-      if (
-        apiError === null ||
-        apiError.status === 404 ||
-        (apiError.status === 409 && apiError.code === "COST_CONFIRMATION_EXPIRED")
-      ) {
-        forgetPendingCostConfirmation(variables.appointmentId);
-      }
-      await refreshCheckInData(queryClient);
-    },
+    onSettled: () => refreshCheckInData(queryClient),
   });
 }
 

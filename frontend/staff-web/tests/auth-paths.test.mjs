@@ -2,6 +2,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { getLandingPath, getSafeNextPath, buildLoginPath } from "../lib/auth/paths.ts";
 import { decideProxy } from "../lib/auth/proxy-rule.ts";
+import Home from "../app/(main)/page.tsx";
+
+test("trang gốc nhân viên chuyển đến lịch hẹn", () => {
+  assert.throws(Home, (error) => /^NEXT_REDIRECT;[^;]+;\/lich-hen;/.test(error.digest ?? ""));
+});
 
 test("getSafeNextPath chỉ nhận đường dẫn nội bộ", () => {
   assert.equal(getSafeNextPath("/lich-hen?date=2026-11-13"), "/lich-hen?date=2026-11-13");

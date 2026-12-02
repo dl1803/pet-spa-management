@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import { PetAvatar } from "@/components/domain/pet-avatar";
 import { PaymentBadge } from "@/components/domain/payment-badge";
 import { StatusBadge } from "@/components/domain/status-badge";
@@ -13,6 +13,7 @@ import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
+import { parseReceptionDateKey, resolveAppointmentFilter } from "@/features/reception-appointments/list";
 import { canCheckOut } from "@/features/reception-check-out/check-out";
 import { isCounterPaymentDue } from "@/features/reception-payments/load-payments";
 import { PetProfileCard } from "@/features/spa-appointments/components/pet-profile-card";
@@ -73,6 +74,10 @@ function AppointmentLifecycle({ appointment }: { appointment: AppointmentDetail 
 
 export function ReceptionAppointmentDetailScreen() {
   const { appointmentId } = useParams<{ appointmentId: string }>();
+  const searchParams = useSearchParams();
+  const date = parseReceptionDateKey(searchParams.get("date"));
+  const filter = resolveAppointmentFilter(searchParams.get("filter"));
+  const listHref = withQuery(ROUTES.appointments, { date, filter: filter === "all" ? null : filter });
   const detail = useAppointment(appointmentId, { refetchInterval: 30_000 });
   const appointment = detail.data;
   const pet = usePet(appointment?.petId ?? null);
@@ -98,7 +103,7 @@ export function ReceptionAppointmentDetailScreen() {
         icon="calendar"
         title="Không tìm thấy lịch hẹn"
         description="Lịch hẹn này không còn tồn tại."
-        action={<ButtonLink href={ROUTES.appointments} variant="secondary">Về danh sách lịch hẹn</ButtonLink>}
+        action={<ButtonLink href={listHref} variant="secondary">Về danh sách lịch hẹn</ButtonLink>}
       />
     );
   }
@@ -133,7 +138,7 @@ export function ReceptionAppointmentDetailScreen() {
     <>
       <header className="mb-5">
         <nav aria-label="Đường dẫn" className="mb-3 flex items-center gap-1.5 text-sm text-muted">
-          <Link href={ROUTES.appointments} className="hover:text-lagoon">Lịch hẹn</Link>
+          <Link href={listHref} className="hover:text-lagoon">Lịch hẹn</Link>
           <Icon name="chev-r" className="size-3.5" />
           <span aria-current="page">{code}</span>
         </nav>

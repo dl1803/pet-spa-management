@@ -1,7 +1,7 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { Alert } from "@/components/feedback/alert";
 import { ErrorAlert } from "@/components/feedback/error-alert";
@@ -28,12 +28,12 @@ import {
   findStayRate,
   getCheckInPanel,
   getHotelCheckInGate,
+  getRemainingSeconds,
   isConflictError,
   isCostConfirmationPendingError,
   isNotFoundError,
   isPaymentNotDueError,
   NOT_CHECK_IN_STEP_MESSAGE,
-  resolvePendingCostConfirmation,
   type CheckInData,
   type WeightOutcome,
 } from "@/features/reception-check-in/check-in";
@@ -57,13 +57,13 @@ import {
 import { useCages } from "@/lib/queries/cages";
 import { useHotelPricing } from "@/lib/queries/hotel";
 import { useAppointmentPayments } from "@/lib/queries/payments";
-import { getRememberedPendingCostConfirmation } from "@/lib/queries/pending-cost-confirmation";
 import { usePet } from "@/lib/queries/pets";
 import { ROUTES } from "@/lib/routes";
 import { buildStoreDateTime, getStoreDateKey } from "@/lib/time";
 
 const TITLE = "Tiếp nhận thú cưng";
 const HOTEL_LOCK_REASON_ID = "hotel-check-in-lock-reason";
+const CHECK_IN_REFRESH_MS = 10_000;
 
 export function CheckInScreen() {
   const searchParams = useSearchParams();
@@ -121,7 +121,11 @@ function CheckInSkeleton() {
 }
 
 function CheckInLoader({ appointmentId }: { appointmentId: string }) {
-  const appointmentQuery = useAppointment(appointmentId);
+  const appointmentQuery = useAppointment(appointmentId, {
+    refetchInterval: ({ state }) => (
+      state.data && getCheckInPanel(state.data).kind !== "unavailable" ? CHECK_IN_REFRESH_MS : false
+    ),
+  });
   const appointment = appointmentQuery.data;
   const petQuery = usePet(appointment?.petId ?? null);
   const pet = petQuery.data;
@@ -131,6 +135,19 @@ function CheckInLoader({ appointmentId }: { appointmentId: string }) {
   const cagesQuery = useCages({ enabled: isHotel && !!appointment?.cageId });
   const pricingQuery = useHotelPricing({ enabled: isHotel });
   const payments = paymentsQuery.data;
+  const hasPendingCost = appointment?.pendingCostConfirmation != null;
+  const hadPendingCost = useRef(false);
+  const reloadPet = petQuery.refetch;
+  const reloadPayments = paymentsQuery.refetch;
+
+  useEffect(() => {
+    // Khách có thể đồng ý từ web khác và làm đổi cân nặng trong hồ sơ, giá lưu trú.
+    if (hadPendingCost.current && !hasPendingCost) {
+      void reloadPet();
+      if (isHotel) void reloadPayments();
+    }
+    hadPendingCost.current = hasPendingCost;
+  }, [hasPendingCost, isHotel, reloadPayments, reloadPet]);
 
   if (appointment === undefined || pet === undefined || (isHotel && payments === undefined)) {
     // Xét lỗi theo thứ tự: lịch, hồ sơ thú cưng, khoản thanh toán.
@@ -173,17 +190,18 @@ type CheckInCardProps = {
   reload: () => void;
 };
 
-function CheckInCard({ data: loaded, reload }: CheckInCardProps) {
-  // Dùng kết quả đối chiếu trong phiên nếu bản chi tiết lịch chưa có yêu cầu chờ xác nhận.
-  const appointment = resolvePendingCostConfirmation(loaded.appointment, getRememberedPendingCostConfirmation(loaded.appointment.appointmentId));
-  const data: CheckInData = { ...loaded, appointment };
-  const { pet } = data;
+function CheckInCard({ data, reload }: CheckInCardProps) {
+  const { pet, appointment } = data;
   const appointmentId = appointment.appointmentId;
   const isSpa = appointment.type === "Spa";
   const panel = getCheckInPanel(appointment);
   const { showSuccess } = useToast();
   const [outcome, setOutcome] = useState<WeightOutcome | null>(null);
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [dialogDeadline, setDialogDeadline] = useState<string | null>(null);
+  const [expiredDeadline, setExpiredDeadline] = useState<string | null>(null);
+  const pendingDeadline = panel.kind === "pending" ? panel.confirmation.expiresAt : null;
+  const canRespond = pendingDeadline !== null && pendingDeadline !== expiredDeadline;
+  const isDialogOpen = canRespond && dialogDeadline === pendingDeadline;
 
   const {
     register,
@@ -216,11 +234,12 @@ function CheckInCard({ data: loaded, reload }: CheckInCardProps) {
   }
 
   function handleRespond(accept: boolean) {
+    if (!canRespond || getRemainingSeconds(pendingDeadline) === 0 || respondMutation.isPending) return;
     respondMutation.mutate(
       { appointmentId, request: { accept } },
       {
         onSuccess: () => {
-          setIsDialogOpen(false);
+          setDialogDeadline(null);
           setOutcome(null);
           showSuccess(
             accept
@@ -230,7 +249,7 @@ function CheckInCard({ data: loaded, reload }: CheckInCardProps) {
         },
         onError: (error) => {
           // Lịch đã đổi trạng thái hoặc không còn yêu cầu đang chờ: đóng hộp thoại để lỗi hiện ngoài hộp thoại; dữ liệu đã được tải lại.
-          if (isConflictError(error) || isNotFoundError(error)) setIsDialogOpen(false);
+          if (isConflictError(error) || isNotFoundError(error)) setDialogDeadline(null);
         },
       },
     );
@@ -260,8 +279,9 @@ function CheckInCard({ data: loaded, reload }: CheckInCardProps) {
   }
 
   function openDialog() {
+    if (!canRespond || getRemainingSeconds(pendingDeadline) === 0) return;
     respondMutation.reset();
-    setIsDialogOpen(true);
+    setDialogDeadline(pendingDeadline);
   }
 
   // 409 COST_CONFIRMATION_PENDING đã có vùng cảnh báo riêng khi biết yêu cầu đang chờ; chưa biết thì hiện lỗi của backend.
@@ -314,7 +334,11 @@ function CheckInCard({ data: loaded, reload }: CheckInCardProps) {
                     confirmation={panel.confirmation}
                     currentSizeGroup={appointment.sizeGroup}
                     declaredWeightKg={pet.weightKg}
-                    onExpire={reload}
+                    onExpire={() => {
+                      setExpiredDeadline(panel.confirmation.expiresAt);
+                      setDialogDeadline(null);
+                      reload();
+                    }}
                   />
                 </>
               )}
@@ -365,7 +389,7 @@ function CheckInCard({ data: loaded, reload }: CheckInCardProps) {
                 </Button>
               </div>
             )}
-            {panel.kind === "pending" && isSpa && (
+            {canRespond && isSpa && (
               <div className="ml-auto">
                 <Button variant="secondary" onClick={openDialog}>
                   <Icon name="phone" />
@@ -376,7 +400,7 @@ function CheckInCard({ data: loaded, reload }: CheckInCardProps) {
             {gate !== null && (
               <div className="ml-auto flex flex-col items-end gap-1.5 max-[640px]:w-full max-[640px]:items-stretch">
                 <div className="flex flex-wrap justify-end gap-2.5">
-                  {panel.kind === "pending" && (
+                  {canRespond && (
                     <Button variant="secondary" onClick={openDialog}>
                       <Icon name="phone" />
                       Ghi nhận phản hồi của khách
@@ -417,7 +441,7 @@ function CheckInCard({ data: loaded, reload }: CheckInCardProps) {
           isSubmitting={respondMutation.isPending}
           error={respondMutation.error}
           onSubmit={handleRespond}
-          onClose={() => setIsDialogOpen(false)}
+          onClose={() => setDialogDeadline(null)}
         />
       )}
     </>

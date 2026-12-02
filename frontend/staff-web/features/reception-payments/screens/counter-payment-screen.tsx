@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { ErrorAlert } from "@/components/feedback/error-alert";
 import { ForbiddenState } from "@/components/feedback/forbidden-state";
@@ -11,7 +11,7 @@ import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PaymentsWorkspace } from "@/features/reception-payments/components/payments-workspace";
 import { loadCounterPayments } from "@/features/reception-payments/load-payments";
-import { counterPaymentsKey } from "@/features/reception-payments/payment";
+import { counterPaymentsKey, getPaymentReturn } from "@/features/reception-payments/payment";
 import { isForbiddenError } from "@/lib/api/errors";
 import { useSession } from "@/lib/auth/session-context";
 import { ROUTES } from "@/lib/routes";
@@ -45,8 +45,12 @@ function PaymentsSkeleton() {
 }
 
 export function CounterPaymentScreen() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const appointmentId = searchParams.get("appointmentId")?.trim() || null;
+  const from = searchParams.get("from");
+  const returnKind = from === "check-in" ? "Stay" : from === "check-out" ? "LateFee" : null;
+  const returnTo = appointmentId && returnKind ? getPaymentReturn(returnKind, appointmentId) : null;
   const [todayKey] = useState(() => getStoreDateKey(new Date()));
   const { me } = useSession();
   // Người xác nhận ở chân thẻ là Lễ tân đang đăng nhập (GET /me đã tải khi khôi phục phiên).
@@ -62,13 +66,19 @@ export function CounterPaymentScreen() {
         title="Thanh toán tại quầy"
         description="Số tiền do hệ thống tính. Chỉ ghi nhận Đã thanh toán khi nhận đủ tiền."
       >
+        {returnTo && <ButtonLink href={returnTo.href} variant="secondary">{returnTo.label}</ButtonLink>}
         {appointmentId && (
           <ButtonLink href={ROUTES.payments} variant="secondary">Tất cả khoản cần thu</ButtonLink>
         )}
       </PageHeader>
       {query.data !== undefined ? (
-        <PaymentsWorkspace key={appointmentId} data={{ ...query.data, confirmerName }}
-          appointmentId={appointmentId} todayKey={todayKey} />
+        <PaymentsWorkspace
+          key={appointmentId}
+          data={{ ...query.data, confirmerName }}
+          appointmentId={appointmentId}
+          todayKey={todayKey}
+          onPaymentRecorded={(kind, id) => router.replace(getPaymentReturn(kind, id).href)}
+        />
       ) : query.isError ? (
         isForbiddenError(query.error) ? (
           <ForbiddenState />

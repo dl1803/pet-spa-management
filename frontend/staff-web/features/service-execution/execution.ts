@@ -50,10 +50,17 @@ export function countServices(appointment: AppointmentDetail) {
   return { done: services.filter((service) => service.isDone).length, total: services.length };
 }
 
-// Lý do khóa nút “Bắt đầu thực hiện”, tính ở web từ dữ liệu đang có; backend vẫn kiểm tra lại (UI-Screens SW-11, G-13).
+// Bản API cũ chỉ cung cấp ảnh của lịch hiện tại.
+export function isBeforePhotoValid(apiValidity: boolean | undefined, beforePhoto: Photo | null) {
+  return apiValidity ?? (beforePhoto !== null);
+}
+
+// Backend kiểm tra lại điều kiện ảnh và chi phí khi bắt đầu lịch.
 export function getStartBlockers({ appointment, photos }: ExecutionData): string[] {
   const reasons: string[] = [];
-  if (pickLatestPhoto(photos, "Before") === null) reasons.push(START_BLOCKED_NO_PHOTO);
+  if (!isBeforePhotoValid(appointment.hasValidBeforePhoto, pickLatestPhoto(photos, "Before"))) {
+    reasons.push(START_BLOCKED_NO_PHOTO);
+  }
   if (appointment.pendingCostConfirmation != null) reasons.push(START_BLOCKED_COST_PENDING);
   return reasons;
 }

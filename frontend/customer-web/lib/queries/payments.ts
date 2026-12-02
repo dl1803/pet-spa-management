@@ -6,7 +6,7 @@ import { findSpaPayment, isHttpsUrl, PAYMENT_RESULT_INTERVAL_MS, PAYMENT_RESULT_
 import { appointmentKeys } from "@/lib/queries/appointments";
 
 type AppointmentPaymentsOptions = {
-  // Chỉ tải khi lịch hẹn là lịch spa đã Hoàn tất.
+  // Tải cho lịch lưu trú hoặc lịch spa đã hoàn tất.
   enabled: boolean;
   // true khi vừa quay về từ cổng: hỏi lại định kỳ đến khi khoản Spa Đã thanh toán hoặc đủ số lần.
   isPolling: boolean;

@@ -40,7 +40,7 @@ type InlineFailure = Extract<HotelActionFailure, { kind: "message" | "error" }>;
 export function HotelAssignment({ appointment, onProcessed }: HotelAssignmentProps) {
   const { appointmentId, petId, sizeGroup, plannedCheckIn, plannedCheckOut } = appointment;
   const { showError, showSuccess } = useToast();
-  const { data: suggestions, error, isPending } = useHotelSuggestions(appointmentId);
+  const { data: suggestions, error, isPending, isError } = useHotelSuggestions(appointmentId, appointment.updatedAt);
   const { data: cagesPage, isError: isCagesError, refetch: refetchCages } = useCages();
   const { data: pet } = usePet(petId);
   const refreshAppointments = useRefreshAppointments();
@@ -69,7 +69,7 @@ export function HotelAssignment({ appointment, onProcessed }: HotelAssignmentPro
   const nights = plannedCheckIn && plannedCheckOut ? Math.max(countNights(plannedCheckIn, plannedCheckOut), 0) : 0;
   const cageId = chosenCageId ?? getInitialCageId(choices);
   const isBusy = confirm.isPending || reject.isPending;
-  const canConfirm = suggestions !== undefined && canConfirmCage(choices, cageId);
+  const canConfirm = !isError && suggestions !== undefined && canConfirmCage(choices, cageId);
 
   function handleFailure(caught: unknown) {
     const result = classifyHotelActionError(caught);
@@ -86,7 +86,7 @@ export function HotelAssignment({ appointment, onProcessed }: HotelAssignmentPro
     const cageCode = choices.find((choice) => choice.cage.cageId === cageId)?.cage.code ?? null;
     setFailure(null);
     confirm.mutate(
-      { appointmentId, request: { cageId } },
+      { appointment, request: { cageId } },
       {
         onSuccess: () => {
           showSuccess(getStayAssignedMessage(appointmentId, cageCode));
@@ -101,7 +101,7 @@ export function HotelAssignment({ appointment, onProcessed }: HotelAssignmentPro
     setIsRejecting(false);
     if (isBusy) return;
     setFailure(null);
-    reject.mutate(appointmentId, {
+    reject.mutate(appointment, {
       onSuccess: () => {
         showSuccess(getStayRejectedMessage(appointmentId));
         onProcessed();
@@ -124,7 +124,7 @@ export function HotelAssignment({ appointment, onProcessed }: HotelAssignmentPro
   }
 
   function renderCageArea() {
-    if (suggestions === undefined) {
+    if (suggestions === undefined || isError) {
       if (isPending) {
         return (
           <p role="status" aria-busy="true" className="text-muted">

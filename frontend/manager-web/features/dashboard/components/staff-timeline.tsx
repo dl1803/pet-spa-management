@@ -80,8 +80,8 @@ export function StaffTimeline({ snapshot }: { snapshot: DashboardSnapshot }) {
       </CardHeader>
       <CardBody>
         <div className="overflow-x-auto">
-          <div className="min-w-[720px]">
-            <div className="grid grid-cols-[112px_1fr]">
+          <div className="min-w-[792px]">
+            <div className="grid grid-cols-[184px_1fr]">
               <div />
               <div className="relative h-12" aria-hidden="true">
                 {TIMELINE_HOUR_LABELS.map((label, index) => (
@@ -105,18 +105,18 @@ export function StaffTimeline({ snapshot }: { snapshot: DashboardSnapshot }) {
             </div>
             <ul aria-label="Tiến độ spa theo nhân viên">
               {rows.map((row) => (
-                <li key={row.staffId ?? "unassigned"} className="grid grid-cols-[112px_1fr] border-t border-line-soft">
+                <li key={row.staffId ?? "unassigned"} className="grid grid-cols-[184px_1fr] border-t border-line-soft">
                   <div className="flex items-center gap-2 pr-2">
                     {row.fullName ? (
                       <>
                         <Avatar name={row.fullName} tone="teal" />
-                        <span className="font-semibold">{row.label}</span>
+                        <span className="min-w-0 break-words py-2 text-[13px] font-semibold">{row.label}</span>
                       </>
                     ) : (
                       <span className="text-[13px] text-muted">{row.label}</span>
                     )}
                   </div>
-                  <div className="relative h-14 border-l border-line-soft" style={GRID_STYLE}>
+                  <div className="relative min-h-14 border-l border-line-soft" style={GRID_STYLE}>
                     {row.shifts.map((shift) => (
                       <span
                         key={`${shift.left}-${shift.width}`}

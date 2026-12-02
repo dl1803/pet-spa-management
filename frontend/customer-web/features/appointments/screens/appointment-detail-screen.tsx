@@ -18,8 +18,10 @@ import {
   getCostDialogSubject,
 } from "@/features/appointments/cost-confirmation";
 import { AppointmentDetailHeader } from "@/features/appointments/components/appointment-detail-header";
+import { AppointmentDetailsCard } from "@/features/appointments/components/appointment-details-card";
 import { AppointmentPaymentCard } from "@/features/appointments/components/appointment-payment-card";
 import { AppointmentPhotosCard } from "@/features/appointments/components/appointment-photos-card";
+import { AppointmentProgressCard } from "@/features/appointments/components/appointment-progress-card";
 import { CancelAppointmentDialog } from "@/features/appointments/components/cancel-appointment-dialog";
 import { ChangeCancelBlock } from "@/features/appointments/components/change-cancel-block";
 import { CostConfirmationBanner } from "@/features/appointments/components/cost-confirmation-banner";
@@ -78,10 +80,17 @@ export function AppointmentDetailScreen() {
   const respond = useRespondCostConfirmation();
 
   const isCompletedSpa = appointment?.type === "Spa" && appointment.status === "Completed";
+  const isHotel = appointment?.type === "Hotel";
   const isPaymentReturn = searchParams.get(PAYMENT_RETURN_PARAM) === PAYMENT_RETURN_VALUE;
-  const payments = useAppointmentPayments(id, { enabled: isCompletedSpa, isPolling: isPaymentReturn });
+  const payments = useAppointmentPayments(id, {
+    enabled: isCompletedSpa || isHotel,
+    isPolling: isCompletedSpa && isPaymentReturn,
+  });
   const checkCount = payments.checkCount;
   const spaPayment = findSpaPayment(payments.data);
+  const visiblePayments = isHotel
+    ? (payments.data ?? []).filter((payment) => payment.kind !== "Spa" && (appointment.status !== "Cancelled" || payment.status === "Paid"))
+    : spaPayment ? [spaPayment] : [];
 
   // Lỗi khi tải khoản thanh toán thì không kết luận; khối thanh toán tự hiện lỗi và nút Thử lại.
   const resultState =
@@ -104,6 +113,7 @@ export function AppointmentDetailScreen() {
   const { reset: resetPayOnline } = payOnline;
   const { refetch: refetchPayments } = payments;
   useEffect(() => {
+    if (!isCompletedSpa) return;
     function handlePageShow(event: PageTransitionEvent) {
       if (!event.persisted) return;
       resetPayOnline();
@@ -112,7 +122,7 @@ export function AppointmentDetailScreen() {
     }
     window.addEventListener("pageshow", handlePageShow);
     return () => window.removeEventListener("pageshow", handlePageShow);
-  }, [refetchPayments, resetPayOnline]);
+  }, [isCompletedSpa, refetchPayments, resetPayOnline]);
 
   // Quá hạn khi API vừa trả 409 CHANGE_WINDOW_CLOSED: ở thao tác hủy tại đây, hoặc ở màn đổi lịch (chuyển về kèm tham số).
   const isWindowClosed =
@@ -244,6 +254,8 @@ export function AppointmentDetailScreen() {
             onExpire={() => void refetch()}
           />
         )}
+        <AppointmentProgressCard appointment={appointment} />
+        <AppointmentDetailsCard appointment={appointment} />
         {photoMode !== "hidden" && (
           <AppointmentPhotosCard
             isAwaiting={photoMode === "awaiting"}
@@ -253,15 +265,15 @@ export function AppointmentDetailScreen() {
             onRetry={() => void photos.refetch()}
           />
         )}
-        {isCompletedSpa && (
+        {(isCompletedSpa || isHotel) && (
           <AppointmentPaymentCard
-            payment={spaPayment}
+            type={appointment.type}
+            payments={visiblePayments}
             isLoading={payments.isPending}
             error={payments.error}
             isRetrying={payments.isFetching}
-            isOnlineActionHidden={resultState !== null}
             onRetry={() => void payments.refetch()}
-            onPayOnline={openPaymentDialog}
+            onPayOnline={isCompletedSpa && resultState === null ? openPaymentDialog : undefined}
           />
         )}
         <ChangeCancelBlock

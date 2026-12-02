@@ -9,12 +9,6 @@ import {
   respondCostConfirmation,
   weightCheckAppointment,
 } from "../lib/api/endpoints/appointments.ts";
-import {
-  forgetPendingCostConfirmation,
-  getRememberedPendingCostConfirmation,
-  rememberPendingCostConfirmation,
-  toPendingCostConfirmation,
-} from "../lib/queries/pending-cost-confirmation.ts";
 
 const APPOINTMENT_ID = "1031a003-0000-4000-8000-000000000003";
 const NEEDS_CONFIRMATION = {
@@ -152,28 +146,4 @@ test("lỗi 400 của /check-in trả ApiError VALIDATION_ERROR kèm câu chi ti
     () => checkInAppointment({ appointmentId: APPOINTMENT_ID, request: { actualWeightKg: 1000 } }),
     (error) => error instanceof ApiError && error.status === 400 && error.detail === "Cân nặng thực tế phải nhỏ hơn 1000 kg.",
   );
-});
-
-test("toPendingCostConfirmation: chỉ NEEDS_CONFIRMATION đủ trường mới tạo yêu cầu chờ", () => {
-  assert.deepEqual(toPendingCostConfirmation(11.2, NEEDS_CONFIRMATION), {
-    actualWeightKg: 11.2,
-    newSizeGroup: "Medium",
-    oldAmount: 150000,
-    newAmount: 200000,
-    status: "Pending",
-    expiresAt: NEEDS_CONFIRMATION.expiresAt,
-  });
-  assert.equal(toPendingCostConfirmation(9, { result: "OK" }), null);
-  assert.equal(toPendingCostConfirmation(9, { result: "PRICE_DECREASED", newSizeGroup: "Small", oldAmount: 2, newAmount: 1 }), null);
-  assert.equal(toPendingCostConfirmation(9, { result: "NEEDS_CONFIRMATION", newSizeGroup: "Medium" }), null);
-  assert.equal(toPendingCostConfirmation(9, { ...NEEDS_CONFIRMATION, oldAmount: null }), null);
-});
-
-test("bộ nhớ yêu cầu xác nhận: nhớ theo mã lịch, bỏ qua kết quả không cần xác nhận, quên khi được yêu cầu", () => {
-  rememberPendingCostConfirmation("a", 11.2, NEEDS_CONFIRMATION);
-  rememberPendingCostConfirmation("b", 9, { result: "OK" });
-  assert.equal(getRememberedPendingCostConfirmation("a")?.newAmount, 200000);
-  assert.equal(getRememberedPendingCostConfirmation("b"), null);
-  forgetPendingCostConfirmation("a");
-  assert.equal(getRememberedPendingCostConfirmation("a"), null);
 });

@@ -31,7 +31,7 @@ const UNPAID_DASHBOARD_PARAMS = { status: "Unpaid", page: 1, pageSize: DASHBOARD
 async function fetchSpaToday() {
   const dateKey = getStoreDateKey(new Date());
   const page = await listAppointments({ type: "Spa", date: dateKey, page: 1, pageSize: DASHBOARD_PAGE_SIZE });
-  return { dateKey, items: keepStoreDay(page.items, dateKey) };
+  return { dateKey, total: page.total, items: keepStoreDay(page.items, dateKey) };
 }
 
 async function fetchHotelToday() {
@@ -134,6 +134,8 @@ export function useDashboardSnapshot(): DashboardSnapshotResult {
       staff: staff.data.items,
       pendingCounts: { spa: pendingSpa.data.total, hotel: pendingHotel.data.total },
       spaItems: spaToday.data.items,
+      spaTodayTotal: spaToday.data.total,
+      spaDateKey: spaToday.data.dateKey,
       details: loadedDetails,
       hotelAppointments: hotelToday.data.items,
       cages: cages.data.items,

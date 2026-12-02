@@ -30,6 +30,7 @@ type CheckOutPaymentsCardProps = { payments: Payment[]; appointmentId: string };
 export function CheckOutPaymentsCard({ payments, appointmentId }: CheckOutPaymentsCardProps) {
   const stay = findPayment(payments, "Stay");
   const lateFee = findPayment(payments, "LateFee");
+  const counterHref = withQuery(ROUTES.payments, { appointmentId, from: "check-out" });
   return (
     <Card>
       <CardHeader title="Thanh toán" />
@@ -37,7 +38,7 @@ export function CheckOutPaymentsCard({ payments, appointmentId }: CheckOutPaymen
         <div className="flex flex-col gap-4">
           {stay !== null && <PaymentRow title="Tiền lưu trú" note={stay.status === "Paid" ? describePaid(stay) : null} payment={stay} />}
           {stay !== null && stay.status !== "Paid" && (
-            <ButtonLink variant="secondary" block href={withQuery(ROUTES.payments, { appointmentId })}>
+            <ButtonLink variant="secondary" block href={counterHref}>
               <Icon name="wallet" />
               Thu tiền lưu trú
             </ButtonLink>
@@ -48,7 +49,7 @@ export function CheckOutPaymentsCard({ payments, appointmentId }: CheckOutPaymen
             payment={lateFee}
           />
           {lateFee !== null && lateFee.status !== "Paid" && (
-            <ButtonLink variant="secondary" block href={withQuery(ROUTES.payments, { appointmentId })}>
+            <ButtonLink variant="secondary" block href={counterHref}>
               <Icon name="wallet" />
               Thu phí trả muộn
             </ButtonLink>

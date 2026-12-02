@@ -35,6 +35,8 @@ export type LiveSnapshotInput = {
   staff: Staff[];
   pendingCounts: { spa: number; hotel: number };
   spaItems: Appointment[];
+  spaTodayTotal?: number;
+  spaDateKey?: string;
   details: AppointmentDetail[];
   hotelAppointments: Appointment[];
   cages: Cage[];
@@ -51,6 +53,8 @@ export function buildLiveSnapshot(input: LiveSnapshotInput): DashboardSnapshot {
     shifts: [],
     pendingCounts: input.pendingCounts,
     spaToday: input.spaItems.map((item) => detailById.get(item.appointmentId) ?? item),
+    spaTodayTotal: input.spaTodayTotal,
+    spaDateKey: input.spaDateKey,
     hotelAppointments: input.hotelAppointments,
     cages: input.cages,
     unpaidPayments: input.unpaidPayments,

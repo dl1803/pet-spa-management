@@ -60,7 +60,6 @@ export function CounterPaymentForm({
     register,
     control,
     handleSubmit,
-    formState: { errors },
   } = useForm<CounterFormValues>({
     defaultValues: createCounterFormValues(payment.amount),
     mode: "onChange",
@@ -72,11 +71,15 @@ export function CounterPaymentForm({
   const state = getCounterFormState({ method, receivedAmount, bankConfirmed }, payment.amount);
   const amountMismatch = submissionFailure?.error.code === "AMOUNT_MISMATCH";
   const showAmountError = amountMismatch && state.received === submissionFailure.receivedAmount;
+  const validateAmount = validateReceivedAmount(payment.amount);
+  const amountValidation = validateAmount(receivedAmount);
   const receivedRegistration = register("receivedAmount", {
-    validate: validateReceivedAmount(payment.amount),
+    validate: validateAmount,
     onChange: amountMismatch ? onClearAmountError : undefined,
   });
-  const receivedError = errors.receivedAmount?.message ?? (showAmountError ? FORM_MESSAGES.receivedAmountInsufficient : undefined);
+  const receivedError = amountValidation !== true
+    ? amountValidation
+    : showAmountError ? FORM_MESSAGES.receivedAmountInsufficient : undefined;
 
   function submit(values: CounterFormValues) {
     if (isSubmitting || getCounterFormState(values, payment.amount).isLocked) return;

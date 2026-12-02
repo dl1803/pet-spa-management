@@ -18,7 +18,7 @@ const HOTEL_ID = "5f1c2a9b-7e44-4c0a-9d21-0a1b2c3d4e88";
 
 const http = (status, code, detail) => new ApiError({ kind: "http", status, code, title: "Lỗi", detail });
 
-function renderDetail(appointmentId, { appointment, pet, error, photos, photosError } = {}) {
+function renderDetail(appointmentId, { appointment, pet, error, photos, photosError, listSearch } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retryOnMount: false } } });
   if (appointment !== undefined) {
     client.setQueryData(appointmentKeys.detail(appointmentId), appointment);
@@ -41,7 +41,7 @@ function renderDetail(appointmentId, { appointment, pet, error, photos, photosEr
     React.createElement(
       QueryClientProvider,
       { client },
-      React.createElement(ToastProvider, null, React.createElement(LiveAppointmentDetail, { appointmentId })),
+      React.createElement(ToastProvider, null, React.createElement(LiveAppointmentDetail, { appointmentId, listSearch })),
     ),
   );
 }
@@ -151,6 +151,20 @@ const SAMPLE_SPA_APPOINTMENT = {
   createdAt: "2026-11-20T10:00:00+07:00",
   updatedAt: "2026-11-20T10:00:00+07:00",
 };
+
+test("mở chi tiết từ trang đã lọc rồi quay lại giữ loại, trạng thái, ngày và trang", () => {
+  const listSearch = "type=Spa&status=Completed&date=2026-11-25&page=2";
+  const client = new QueryClient();
+  const table = renderToStaticMarkup(React.createElement(QueryClientProvider, { client }, React.createElement(AppointmentsTable, {
+    rows: [SAMPLE_SPA_APPOINTMENT], listSearch,
+  })));
+  const encoded = new URLSearchParams({ list: listSearch }).toString();
+  assert.ok(table.includes(`/lich-hen/${SPA_ID}?${encoded}`));
+  const detail = renderDetail(SPA_ID, { appointment: SAMPLE_SPA_APPOINTMENT, listSearch });
+  assert.match(detail, /href="\/lich-hen\?type=Spa&amp;status=Completed&amp;date=2026-11-25&amp;page=2"[^>]*>Lịch hẹn<\/a>/);
+  const hostile = renderDetail(SPA_ID, { appointment: SAMPLE_SPA_APPOINTMENT, listSearch: "https://example.test/?type=Hotel&date=bad" });
+  assert.match(hostile, /href="\/lich-hen"[^>]*>Lịch hẹn<\/a>/);
+});
 
 test("danh sách MW-03 giữ bộ lọc và trang hợp lệ trên URL", () => {
   const valid = readAppointmentFilters(new URLSearchParams("type=Hotel&status=InStay&date=2028-02-29&page=3"));

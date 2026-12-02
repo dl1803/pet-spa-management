@@ -1,5 +1,7 @@
 import { apiClient } from "@/lib/api/client";
+import { ApiError, PENDING_APPOINTMENT_CHANGED_MESSAGE } from "@/lib/api/errors";
 import type {
+  Appointment,
   AppointmentDetail,
   AppointmentPage,
   AppointmentStatus,
@@ -41,12 +43,12 @@ export async function getHotelSuggestions(appointmentId: string) {
   return data;
 }
 
-// POST /appointments/{id}/confirm (confirmAppointment): lịch spa gửi { staffIds, confirmOutOfShift? }, lịch lưu trú gửi { cageId }; web chỉ cần biết thành công hay lỗi.
+// POST /appointments/{id}/confirm: lịch spa gửi nhân viên, lịch lưu trú gửi chuồng.
 export async function confirmAppointment(appointmentId: string, request: ConfirmSpaRequest | ConfirmHotelRequest): Promise<void> {
   await apiClient.post(`/appointments/${encodeURIComponent(appointmentId)}/confirm`, request);
 }
 
-// POST /appointments/{id}/reject (rejectAppointment): không có body; lịch Chờ xác nhận chuyển Đã hủy, lý do StoreUnable do backend đặt.
+// POST /appointments/{id}/reject: không có body; lịch Chờ xác nhận chuyển Đã hủy với lý do StoreUnable.
 export async function rejectAppointment(appointmentId: string): Promise<void> {
   await apiClient.post(`/appointments/${encodeURIComponent(appointmentId)}/reject`);
 }
@@ -55,6 +57,28 @@ export async function rejectAppointment(appointmentId: string): Promise<void> {
 export async function getAppointment(appointmentId: string) {
   const { data } = await apiClient.get<AppointmentDetail>(`/appointments/${encodeURIComponent(appointmentId)}`);
   return data;
+}
+
+async function ensurePendingAppointmentIsCurrent(appointment: Appointment) {
+  const latest = await getAppointment(appointment.appointmentId);
+  if (latest.status !== "Pending" || latest.updatedAt !== appointment.updatedAt) {
+    throw new ApiError({
+      kind: "http",
+      status: 409,
+      code: "APPOINTMENT_CHANGED",
+      detail: PENDING_APPOINTMENT_CHANGED_MESSAGE,
+    });
+  }
+}
+
+export async function confirmPendingAppointment(appointment: Appointment, request: ConfirmSpaRequest | ConfirmHotelRequest) {
+  await ensurePendingAppointmentIsCurrent(appointment);
+  await confirmAppointment(appointment.appointmentId, request);
+}
+
+export async function rejectPendingAppointment(appointment: Appointment) {
+  await ensurePendingAppointmentIsCurrent(appointment);
+  await rejectAppointment(appointment.appointmentId);
 }
 
 // PUT /appointments/{id} (updateAppointment): Quản lý đổi lịch Chờ xác nhận hoặc Đã xác nhận khi can thiệp; trạng thái được giữ nguyên.

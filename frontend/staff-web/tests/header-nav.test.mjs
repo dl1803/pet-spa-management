@@ -9,7 +9,7 @@ const render = (role, pathname = null, extra = {}) =>
 
 function menuLabels(html) {
   const nav = html.match(/<nav\b[^>]*aria-label="Menu nhân viên"[\s\S]*?<\/nav>/)?.[0] ?? "";
-  return [...nav.matchAll(/<span class="max-\[640px\]:sr-only">([^<]+)<\/span>/g)].map((match) => match[1]);
+  return [...nav.matchAll(/<span>([^<]+)<\/span>/g)].map((match) => match[1]);
 }
 
 test("chưa có vai trò: không hiện menu, thông báo hay menu tài khoản", () => {

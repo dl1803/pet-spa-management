@@ -12,6 +12,7 @@ export const ERROR_CODES = [
   "STAFF_CONFLICT",
   "CAGE_CONFLICT",
   "INVALID_TRANSITION",
+  "APPOINTMENT_CHANGED",
   "CHANGE_WINDOW_CLOSED",
   "PHOTO_REQUIRED",
   "SERVICES_INCOMPLETE",
@@ -105,6 +106,8 @@ export const ERROR_MESSAGES = {
   forbiddenTitle: "Bạn không có quyền xem trang này",
   forbiddenDetail: "Lỗi 403. Trang nằm ngoài phạm vi vai trò của bạn.",
 } as const;
+
+export const PENDING_APPOINTMENT_CHANGED_MESSAGE = "Lịch hẹn đã thay đổi. Kiểm tra thông tin và đề xuất mới trước khi tiếp tục.";
 
 export function isForbiddenError(error: unknown) {
   const apiError = toApiError(error);

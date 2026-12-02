@@ -43,7 +43,10 @@ function renderView({ page, listError, pets = {}, petErrors = {}, suggestions = 
   if (linkedAppointment) client.setQueryData(appointmentKeys.detail(linkedAppointment.appointmentId), linkedAppointment);
   for (const [petId, pet] of Object.entries(pets)) client.setQueryData(petKeys.detail(petId), pet);
   for (const [petId, error] of Object.entries(petErrors)) setError(client, petKeys.detail(petId), error);
-  for (const [appointmentId, data] of Object.entries(suggestions)) client.setQueryData(appointmentKeys.suggestions(appointmentId), data);
+  for (const [appointmentId, data] of Object.entries(suggestions)) {
+    const appointment = [mochi, may].find((item) => item.appointmentId === appointmentId);
+    client.setQueryData(appointmentKeys.suggestions(appointmentId, appointment.updatedAt), data);
+  }
   return renderToStaticMarkup(
     React.createElement(
       QueryClientProvider,
@@ -113,6 +116,14 @@ test("lịch spa đang chọn: hiện vùng nhân viên từ đề xuất thật
   assert.ok(html.includes("Lê Minh Tâm") && html.includes("Nguyễn Thị Hạnh"));
   assert.ok(html.includes("Từ chối: cửa hàng không thể đáp ứng"));
   assert.ok(html.includes("Xác nhận lịch hẹn"));
+});
+
+test("lịch đổi giờ lấy đề xuất theo phiên bản mới và không tái dùng đề xuất cũ", () => {
+  const moved = { ...mochi, slotStart: "2026-10-06T15:00:00+07:00", updatedAt: "2026-10-05T08:30:00+07:00" };
+  const html = renderView({ page: pageOf([moved]), suggestions: { [MOCHI_ID]: mochiSuggestions } });
+  assert.ok(html.includes("15:00 – 16:00"));
+  assert.ok(html.includes("Đang tải đề xuất nhân viên…"));
+  assert.ok(!html.includes("Lê Minh Tâm"));
 });
 
 test("lịch lưu trú đang chọn: hiện vùng chuồng từ đề xuất thật và hai nút xác nhận, từ chối", () => {

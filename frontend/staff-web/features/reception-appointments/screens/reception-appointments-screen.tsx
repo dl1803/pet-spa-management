@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { ErrorAlert } from "@/components/feedback/error-alert";
 import { ForbiddenState } from "@/components/feedback/forbidden-state";
@@ -18,23 +18,30 @@ import {
   matchesFilter,
   RECEPTION_MAX_DATE,
   RECEPTION_MIN_DATE,
+  resolveAppointmentFilter,
   resolveDateKey,
   sortByTime,
-  type AppointmentFilter,
 } from "@/features/reception-appointments/list";
 import { useReceptionAppointments } from "@/features/reception-appointments/use-reception-appointments";
 import { formatDate, formatLongDate } from "@/lib/format";
-import { ROUTES, withQuery } from "@/lib/routes";
+import { ROUTES } from "@/lib/routes";
 import { buildStoreDateTime, getStoreDateKey } from "@/lib/time";
 
 const dateInputClass =
-  "block min-h-11 rounded-[10px] border border-line bg-white px-3 text-ink tabular-nums focus:border-lagoon focus:outline-none focus:ring-3 focus:ring-lagoon/20";
+  "block min-h-11 rounded-[10px] border border-control bg-white px-3 text-ink tabular-nums focus:border-lagoon focus:outline-none focus:ring-3 focus:ring-lagoon/20";
+
+function updateListFilter(key: "date" | "filter", value: string | null) {
+  const params = new URLSearchParams(window.location.search);
+  if (value) params.set(key, value);
+  else params.delete(key);
+  const query = params.toString();
+  window.history.replaceState(null, "", query ? `${ROUTES.appointments}?${query}` : ROUTES.appointments);
+}
 
 export function ReceptionAppointmentsScreen() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const [todayKey] = useState(() => getStoreDateKey(new Date()));
-  const [filter, setFilter] = useState<AppointmentFilter>("all");
+  const filter = resolveAppointmentFilter(searchParams.get("filter"));
 
   const dateKey = resolveDateKey(searchParams.get("date"), todayKey);
   const dayStart = buildStoreDateTime(dateKey, "12:00");
@@ -62,21 +69,17 @@ export function ReceptionAppointmentsScreen() {
   return (
     <>
       <PageHeader title={title} description={`${formatLongDate(dayStart)}, toàn cửa hàng`}>
-        <input
-          type="date"
-          aria-label="Chọn ngày"
-          min={RECEPTION_MIN_DATE}
-          max={RECEPTION_MAX_DATE}
-          value={dateKey}
-          onChange={(event) => {
-            if (event.target.value !== "") {
-              router.replace(withQuery(ROUTES.appointments, { date: event.target.value }), { scroll: false });
-            } else {
-              router.replace(ROUTES.appointments, { scroll: false });
-            }
-          }}
-          className={dateInputClass}
-        />
+        <label className="grid gap-1 text-xs font-semibold text-muted">
+          Ngày đang xem {formatDate(dayStart)}
+          <input
+            type="date"
+            min={RECEPTION_MIN_DATE}
+            max={RECEPTION_MAX_DATE}
+            value={dateKey}
+            onChange={(event) => updateListFilter("date", event.target.value)}
+            className={dateInputClass}
+          />
+        </label>
         <ButtonLink href={ROUTES.booking}>
           <Icon name="calendar-plus" className="size-[18px]" />
           Đặt lịch thay khách
@@ -89,7 +92,7 @@ export function ReceptionAppointmentsScreen() {
             key={item.value}
             active={filter === item.value}
             count={counts[item.value]}
-            onClick={() => setFilter(item.value)}
+            onClick={() => updateListFilter("filter", item.value === "all" ? null : item.value)}
           >
             {item.label}
           </FilterChip>
@@ -129,7 +132,7 @@ export function ReceptionAppointmentsScreen() {
               description="Chọn nhóm khác để xem các lịch hẹn còn lại."
             />
           ) : (
-            <ReceptionAppointmentsTable rows={visibleRows} dateKey={dateKey} />
+            <ReceptionAppointmentsTable rows={visibleRows} dateKey={dateKey} filter={filter} />
           )}
         </Card>
       ) : null}

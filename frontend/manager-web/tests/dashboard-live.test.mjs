@@ -176,7 +176,7 @@ test("DashboardScreen thành công: vẽ tiến độ spa, số liệu và giữ
   const html = renderScreen((client) => {
     client.setQueryData(
       appointmentKeys.dashboardSpaToday,
-      { dateKey: DAY_KEY, items: [A1, A2, A3, A4] },
+      { dateKey: DAY_KEY, total: 4, items: [A1, A2, A3, A4] },
       { updatedAt: UPDATED_AT },
     );
     client.setQueryData(
@@ -223,6 +223,7 @@ test("DashboardScreen thành công: vẽ tiến độ spa, số liệu và giữ
   assert.ok(html.includes("Chưa phân công"));
   assert.ok(html.includes("Spa 2, lưu trú 1. Cần bạn xử lý"));
   assert.ok(html.includes("1 đang làm, 0 đã tiếp nhận, 1 chờ đến"));
+  assert.ok(html.includes("Lịch spa hôm nay: 4"));
   assert.ok(!html.includes("data-shift"));
   assert.ok(html.includes("Chuồng đang chứa") && html.includes("3 / 11") && html.includes("Xem tất cả"));
 });

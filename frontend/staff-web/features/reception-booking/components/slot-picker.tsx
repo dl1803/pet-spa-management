@@ -19,6 +19,14 @@ const SLOT_CLASS: Record<"selected" | SlotStatus, string> = {
   Available: "cursor-pointer border-line bg-white text-ink hover:border-lagoon",
   Full: "cursor-not-allowed border-dashed border-line bg-mist text-muted",
   NotAccepted: "cursor-not-allowed border-apricot-100 bg-apricot-50 text-apricot-700",
+  Past: "cursor-not-allowed border-line-soft bg-mist text-muted",
+};
+
+const SLOT_LABEL: Record<SlotStatus, string> = {
+  Available: "còn chỗ",
+  Full: "Đã kín",
+  NotAccepted: "Không nhận",
+  Past: "Đã qua",
 };
 
 const GROUP_CLASS =
@@ -51,11 +59,7 @@ export function SlotPicker({ legend, slots, value, onChange, getEndTime, describ
                 const isSelected = isAvailable && slot.time === value;
                 const note = isSelected
                   ? `kết thúc ${getEndTime(slot.time)}`
-                  : slot.status === "Available"
-                    ? "còn chỗ"
-                    : slot.status === "Full"
-                      ? "Đã kín"
-                      : "Không nhận";
+                  : SLOT_LABEL[slot.status];
                 const noteClass = isSelected ? "text-lagoon-50" : isAvailable ? "text-muted" : "";
 
                 return (
@@ -90,6 +94,10 @@ export function SlotPicker({ legend, slots, value, onChange, getEndTime, describ
         <span className="inline-flex items-center gap-1.5">
           <span aria-hidden="true" className="size-3.5 rounded border border-dashed border-line bg-mist" />
           Đã kín
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span aria-hidden="true" className="size-3.5 rounded border border-line-soft bg-mist" />
+          Đã qua
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span aria-hidden="true" className="size-3.5 rounded border border-apricot-100 bg-apricot-50" />

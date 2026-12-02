@@ -16,6 +16,7 @@ import {
   describePaymentRow,
   getPaymentSubtitle,
   getPaymentTitle,
+  getPaymentReturn,
   getTransferContent,
   resolveSelectedRow,
 } from "../features/reception-payments/payment.ts";
@@ -24,6 +25,12 @@ import { formatAppointmentCode } from "../lib/format.ts";
 // 10:00 ngày 11/11/2026 theo giờ cửa hàng.
 const NOW = new Date("2026-11-11T03:00:00Z");
 const [cashStay, secondStay, lateFee, spa] = createMockPaymentRows(NOW);
+
+test("thu tại quầy nối tiếp đúng bước nghiệp vụ của từng loại khoản", () => {
+  assert.equal(getPaymentReturn("Stay", "stay-1").href, "/tiep-nhan?appointmentId=stay-1");
+  assert.equal(getPaymentReturn("LateFee", "stay-1").href, "/tra-thu-cung?appointmentId=stay-1");
+  assert.equal(getPaymentReturn("Spa", "spa-1").href, "/lich-hen");
+});
 
 test("dữ liệu mô phỏng: bốn khoản chưa thu, ID hợp lệ, mã lịch không trùng nhau", () => {
   const rows = createMockPaymentRows(NOW);
