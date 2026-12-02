@@ -17,6 +17,7 @@ public static class DependencyInjection
     {
         services.AddScoped<PetService>();
         services.AddScoped<StaffService>();
+        services.AddScoped<WorkShiftService>();
         services.AddScoped<ServiceCatalogService>();
         services.AddScoped<HotelCatalogService>();
         services.AddScoped<BookingService>();
