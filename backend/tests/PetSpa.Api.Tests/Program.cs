@@ -169,6 +169,30 @@ var tests = new (string Name, Func<Task> Run)[]
         var detail = root.GetProperty("detail").GetString()!;
         Check(!detail.Contains("secret_pwd"), "Detail must not leak internal exception details.");
     }),
+    ("ExceptionHandlingMiddleware maps request size limit (413 BadHttpRequestException and multipart InvalidDataException) to 400 VALIDATION_ERROR", async () =>
+    {
+        var (status1, body1, _) = await RunMiddlewareAsync(_ =>
+            throw new BadHttpRequestException("Request body too large.", StatusCodes.Status413PayloadTooLarge));
+        Check(status1 == 400, $"Expected status 400 for 413 BadHttpRequestException, got {status1}.");
+        using (var doc1 = JsonDocument.Parse(body1))
+        {
+            Check(doc1.RootElement.GetProperty("code").GetString() == ErrorCodes.ValidationError,
+                "413 BadHttpRequestException must map to VALIDATION_ERROR.");
+        }
+
+        var (status2, body2, _) = await RunMiddlewareAsync(_ =>
+            throw new InvalidDataException("Multipart body length limit 53477376 exceeded."));
+        Check(status2 == 400, $"Expected status 400 for multipart InvalidDataException, got {status2}.");
+        using (var doc2 = JsonDocument.Parse(body2))
+        {
+            Check(doc2.RootElement.GetProperty("code").GetString() == ErrorCodes.ValidationError,
+                "Multipart InvalidDataException must map to VALIDATION_ERROR.");
+        }
+
+        var (status3, _, _) = await RunMiddlewareAsync(_ =>
+            throw new InvalidDataException("Unrelated corrupt payload."));
+        Check(status3 == 500, $"Unrelated InvalidDataException must still map to 500, got {status3}.");
+    }),
     ("Serilog logger can be built from configuration with minimum level", () =>
     {
         var config = new ConfigurationBuilder()
@@ -10287,6 +10311,257 @@ var tests = new (string Name, Func<Task> Run)[]
             "Không cấu hình thì Secret phải là chuỗi rỗng.");
         return Task.CompletedTask;
     }),
+    ("WorkShiftValidators kiểm tra create, update và list query hợp lệ/không hợp lệ", () =>
+    {
+        var start = new DateTimeOffset(2026, 12, 10, 8, 0, 0, TimeSpan.FromHours(7));
+        var end = new DateTimeOffset(2026, 12, 10, 17, 0, 0, TimeSpan.FromHours(7));
+
+        var createValidator = new CreateWorkShiftRequestValidator();
+        Check(createValidator.Validate(new CreateWorkShiftRequest(Guid.NewGuid(), start, end)).IsValid,
+            "Request tạo ca hợp lệ phải pass.");
+        Check(!createValidator.Validate(new CreateWorkShiftRequest(Guid.Empty, start, end)).IsValid,
+            "StaffId rỗng phải bị từ chối.");
+        Check(!createValidator.Validate(new CreateWorkShiftRequest(Guid.NewGuid(), end, start)).IsValid,
+            "ShiftEnd trước ShiftStart phải bị từ chối.");
+        Check(!createValidator.Validate(new CreateWorkShiftRequest(Guid.NewGuid(), start, start)).IsValid,
+            "ShiftEnd bằng ShiftStart phải bị từ chối.");
+
+        var updateValidator = new UpdateWorkShiftRequestValidator();
+        Check(updateValidator.Validate(new UpdateWorkShiftRequest(start, end)).IsValid,
+            "Request sửa ca hợp lệ phải pass.");
+        Check(!updateValidator.Validate(new UpdateWorkShiftRequest(end, start)).IsValid,
+            "Request sửa ca có ShiftEnd <= ShiftStart phải bị từ chối.");
+
+        var listValidator = new ListWorkShiftsQueryValidator();
+        Check(listValidator.Validate(new ListWorkShiftsQuery()).IsValid,
+            "Query mặc định phải pass.");
+        Check(listValidator.Validate(new ListWorkShiftsQuery { From = start, To = end, Page = 1, PageSize = 20 }).IsValid,
+            "Query có from/to hợp lệ phải pass.");
+        Check(!listValidator.Validate(new ListWorkShiftsQuery { From = end, To = start }).IsValid,
+            "Query có to <= from phải bị từ chối.");
+        Check(!listValidator.Validate(new ListWorkShiftsQuery { Page = 0 }).IsValid,
+            "page = 0 phải bị từ chối.");
+        Check(!listValidator.Validate(new ListWorkShiftsQuery { PageSize = 101 }).IsValid,
+            "pageSize > 100 phải bị từ chối.");
+        return Task.CompletedTask;
+    }),
+    ("WorkShiftService.CreateAsync tạo ca cho nhân viên spa hoạt động và từ chối nhân viên không hợp lệ hoặc chồng ca", async () =>
+    {
+        var activeSpaId = Guid.NewGuid();
+        var inactiveOrReceptionistId = Guid.NewGuid();
+        var repo = new TestWorkShiftRepo([activeSpaId]);
+        var service = new WorkShiftService(repo, new TestConcurrencyGuard());
+
+        var s1 = new DateTimeOffset(2026, 12, 10, 8, 0, 0, TimeSpan.FromHours(7));
+        var e1 = new DateTimeOffset(2026, 12, 10, 12, 0, 0, TimeSpan.FromHours(7));
+        var shiftId = await service.CreateAsync(activeSpaId, s1, e1);
+        Check(shiftId != Guid.Empty && repo.Shifts.Count == 1, "Phải tạo được ca làm mới.");
+        Check(repo.Shifts[0].ShiftStart == s1.ToUniversalTime(), "ShiftStart phải được lưu dạng UTC.");
+
+        var invalidStaffCode = await FailureCodeAsync(
+            () => service.CreateAsync(inactiveOrReceptionistId, s1, e1));
+        Check(invalidStaffCode == ErrorCodes.ValidationError, "Nhân viên không phải SpaStaff hoạt động phải trả VALIDATION_ERROR.");
+
+        var overlapCode = await FailureCodeAsync(
+            () => service.CreateAsync(activeSpaId, s1.AddHours(2), e1.AddHours(2)));
+        Check(overlapCode == ErrorCodes.ShiftOverlap, "Ca chồng thời gian phải trả SHIFT_OVERLAP.");
+
+        // Ca liền kề [12:00, 17:00) không chồng với [08:00, 12:00)
+        var adjacentId = await service.CreateAsync(activeSpaId, e1, e1.AddHours(5));
+        Check(adjacentId != Guid.Empty && repo.Shifts.Count == 2, "Ca liền kề không chồng phải tạo được.");
+    }),
+    ("WorkShiftService.UpdateAsync kiểm tra NOT_FOUND, SHIFT_OVERLAP và SHIFT_HAS_APPOINTMENTS đúng phần ca bị bỏ", async () =>
+    {
+        var staffId = Guid.NewGuid();
+        var s1 = new DateTimeOffset(2026, 12, 10, 8, 0, 0, TimeSpan.Zero);
+        var e1 = new DateTimeOffset(2026, 12, 10, 17, 0, 0, TimeSpan.Zero);
+        var s2 = new DateTimeOffset(2026, 12, 10, 18, 0, 0, TimeSpan.Zero);
+        var e2 = new DateTimeOffset(2026, 12, 10, 21, 0, 0, TimeSpan.Zero);
+
+        var repo = new TestWorkShiftRepo([staffId]);
+        var service = new WorkShiftService(repo, new TestConcurrencyGuard());
+        var id1 = await service.CreateAsync(staffId, s1, e1);
+        await service.CreateAsync(staffId, s2, e2);
+
+        // Lịch Confirmed từ 10:00 đến 11:30
+        repo.ConfirmedAppointments.Add((staffId, s1.AddHours(2), s1.AddHours(3.5)));
+
+        Check(await FailureCodeAsync(() => service.UpdateAsync(Guid.NewGuid(), s1, e1)) == ErrorCodes.NotFound,
+            "Không tìm thấy ca phải trả NOT_FOUND.");
+        Check(await FailureCodeAsync(() => service.UpdateAsync(id1, s1, s2.AddHours(1))) == ErrorCodes.ShiftOverlap,
+            "Sửa ca chồng ca khác phải trả SHIFT_OVERLAP.");
+
+        // Rút ngắn đầu ca thành 09:00..17:00 -> phần bị bỏ 08:00..09:00 không đụng 10:00..11:30 -> hợp lệ
+        await service.UpdateAsync(id1, s1.AddHours(1), e1);
+        Check(repo.Shifts.Single(x => x.ShiftId == id1).ShiftStart == s1.AddHours(1), "Phải cập nhật được đầu ca.");
+
+        // Rút ngắn đầu ca thành 10:30..17:00 -> phần bị bỏ 09:00..10:30 đụng 10:00..11:30 -> SHIFT_HAS_APPOINTMENTS
+        Check(await FailureCodeAsync(() => service.UpdateAsync(id1, s1.AddHours(2.5), e1)) == ErrorCodes.ShiftHasAppointments,
+            "Rút ngắn ca bỏ phần có lịch Confirmed phải trả SHIFT_HAS_APPOINTMENTS.");
+
+        // Mở rộng ca thành 08:00..17:30 -> không bỏ phần nào -> hợp lệ
+        await service.UpdateAsync(id1, s1, e1.AddMinutes(30));
+        Check(repo.Shifts.Single(x => x.ShiftId == id1).ShiftEnd == e1.AddMinutes(30), "Mở rộng ca phải luôn hợp lệ.");
+    }),
+    ("WorkShiftService.DeleteAsync xóa ca trống và từ chối ca còn lịch Confirmed", async () =>
+    {
+        var staffId = Guid.NewGuid();
+        var s1 = new DateTimeOffset(2026, 12, 11, 8, 0, 0, TimeSpan.Zero);
+        var e1 = new DateTimeOffset(2026, 12, 11, 17, 0, 0, TimeSpan.Zero);
+        var s2 = new DateTimeOffset(2026, 12, 12, 8, 0, 0, TimeSpan.Zero);
+        var e2 = new DateTimeOffset(2026, 12, 12, 17, 0, 0, TimeSpan.Zero);
+
+        var repo = new TestWorkShiftRepo([staffId]);
+        var service = new WorkShiftService(repo, new TestConcurrencyGuard());
+        var id1 = await service.CreateAsync(staffId, s1, e1);
+        var id2 = await service.CreateAsync(staffId, s2, e2);
+
+        repo.ConfirmedAppointments.Add((staffId, s1.AddHours(1), s1.AddHours(2)));
+
+        Check(await FailureCodeAsync(() => service.DeleteAsync(Guid.NewGuid())) == ErrorCodes.NotFound,
+            "Xóa ca không tồn tại phải trả NOT_FOUND.");
+        Check(await FailureCodeAsync(() => service.DeleteAsync(id1)) == ErrorCodes.ShiftHasAppointments,
+            "Xóa ca còn lịch Confirmed phải trả SHIFT_HAS_APPOINTMENTS.");
+
+        await service.DeleteAsync(id2);
+        Check(repo.Shifts.All(x => x.ShiftId != id2), "Ca không có lịch Confirmed phải xóa được.");
+    }),
+    ("WorkShiftsController chỉ cho Quản lý và trả đúng status code cho List, Create, Update, Delete", async () =>
+    {
+        var authAttr = typeof(WorkShiftsController)
+            .GetCustomAttributes(typeof(Microsoft.AspNetCore.Authorization.AuthorizeAttribute), inherit: false)
+            .Cast<Microsoft.AspNetCore.Authorization.AuthorizeAttribute>()
+            .Single();
+        Check(authAttr.Policy == AuthorizationPolicies.Manager, "WorkShiftsController phải yêu cầu policy Manager.");
+
+        var staffId = Guid.NewGuid();
+        var repo = new TestWorkShiftRepo([staffId]);
+        var service = new WorkShiftService(repo, new TestConcurrencyGuard());
+        var controller = new WorkShiftsController(service);
+
+        var start = new DateTimeOffset(2026, 12, 15, 8, 0, 0, TimeSpan.FromHours(7));
+        var end = new DateTimeOffset(2026, 12, 15, 17, 0, 0, TimeSpan.FromHours(7));
+
+        var createdResult = await controller.Create(new CreateWorkShiftRequest(staffId, start, end), CancellationToken.None)
+            as ObjectResult;
+        Check(createdResult?.StatusCode == StatusCodes.Status201Created, "Create phải trả 201.");
+        var createdBody = createdResult!.Value as CreateWorkShiftResponse;
+        Check(createdBody is not null && createdBody.ShiftId != Guid.Empty, "Create phải trả shiftId.");
+
+        var listResult = await controller.List(new ListWorkShiftsQuery { StaffId = staffId }, CancellationToken.None)
+            as OkObjectResult;
+        Check(listResult?.StatusCode == StatusCodes.Status200OK, "List phải trả 200.");
+        var page = listResult!.Value as PagedResult<WorkShiftSummary>;
+        Check(page is not null && page.Total == 1, "List phải trả 1 ca làm.");
+
+        var updateResult = await controller.Update(
+            createdBody!.ShiftId, new UpdateWorkShiftRequest(start, end.AddHours(1)), CancellationToken.None);
+        Check(updateResult is OkResult, "Update phải trả 200 OK.");
+
+        var deleteResult = await controller.Delete(createdBody.ShiftId, CancellationToken.None);
+        Check(deleteResult is NoContentResult, "Delete phải trả 204 NoContent.");
+    }),
+    ("BE-01: BookingService.GetSpaSlotsAsync đánh dấu mốc giờ đã qua là NotAccepted", async () =>
+    {
+        var petId = Guid.NewGuid();
+        var serviceId = Guid.NewGuid();
+        var staffId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
+        var yesterday = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-1));
+        var tomorrow = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(1));
+
+        var service = new Service
+        {
+            ServiceId = serviceId,
+            Name = "Cắt móng",
+            IsActive = true,
+            LatestStartTime = new TimeOnly(19, 0),
+        };
+        var pricing = new ServicePricing
+        {
+            ServiceId = serviceId,
+            Species = Species.Dog,
+            SizeGroup = SizeGroup.Small,
+            Price = 100000m,
+            DurationMinutes = 30,
+            StaffRequired = 1,
+        };
+        var catalog = new TestCatalogRepo(
+            new ServiceWithPricing(service, [pricing]),
+            [new TimeOnly(9, 0), new TimeOnly(17, 0)]);
+
+        var pets = new TestPetRepo(new Pet
+        {
+            PetId = petId,
+            CustomerId = Guid.NewGuid(),
+            Name = "Rin",
+            Species = Species.Dog,
+            SizeGroup = SizeGroup.Small,
+            Temperament = Temperament.Normal,
+            IsActive = true,
+        }, userId);
+
+        var schedule = new TestScheduleRepo(
+            15,
+            isLocked: false,
+            shifts: [
+                new StaffShiftWindow(
+                    staffId,
+                    new DateTimeOffset(yesterday.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero),
+                    new DateTimeOffset(tomorrow.AddDays(1).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero)),
+            ],
+            held: []);
+
+        var bookingService = new BookingService(
+            pets, new TestStaffRoleReader(null), catalog, schedule, new TestConcurrencyGuard(), new ShopTimeZone(TimeZoneInfo.Utc), NoNotifier());
+        var user = new CurrentUser(userId, UserRole.Customer);
+
+        var pastDaySlots = await bookingService.GetSpaSlotsAsync(user, yesterday, petId, [serviceId]);
+        Check(pastDaySlots.Slots.All(s => s.Status == SlotStatus.NotAccepted),
+            "Mọi mốc giờ của ngày đã qua phải trả NotAccepted.");
+
+        var futureDaySlots = await bookingService.GetSpaSlotsAsync(user, tomorrow, petId, [serviceId]);
+        Check(futureDaySlots.Slots.All(s => s.Status == SlotStatus.Available),
+            "Mọi mốc giờ của ngày tương lai còn nhân viên phải trả Available.");
+    }),
+    ("BE-02: AuthController.Refresh dùng policy Refresh riêng biệt và RateLimitPolicies kiểm tra RefreshPermitPerMinute", () =>
+    {
+        var refreshAttr = typeof(AuthController)
+            .GetMethod(nameof(AuthController.Refresh))!
+            .GetCustomAttributes(typeof(EnableRateLimitingAttribute), inherit: false)
+            .Cast<EnableRateLimitingAttribute>()
+            .Single();
+        Check(refreshAttr.PolicyName == RateLimitPolicies.Refresh,
+            "AuthController.Refresh phải dùng RateLimitPolicies.Refresh.");
+
+        var loginAttr = typeof(AuthController)
+            .GetMethod(nameof(AuthController.Login))!
+            .GetCustomAttributes(typeof(EnableRateLimitingAttribute), inherit: false)
+            .Cast<EnableRateLimitingAttribute>()
+            .Single();
+        Check(loginAttr.PolicyName == RateLimitPolicies.Auth,
+            "AuthController.Login phải giữ nguyên RateLimitPolicies.Auth.");
+
+        var invalidConfig = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["RateLimit:RefreshPermitPerMinute"] = "0"
+            })
+            .Build();
+
+        var threw = false;
+        try
+        {
+            new ServiceCollection().AddPetSpaRateLimiting(invalidConfig);
+        }
+        catch (InvalidOperationException)
+        {
+            threw = true;
+        }
+
+        Check(threw, "AddPetSpaRateLimiting phải từ chối RefreshPermitPerMinute <= 0.");
+        return Task.CompletedTask;
+    }),
     ("ConfigController: khai báo route api/v1/config và chỉ cho phép Manager", () =>
     {
         var route = typeof(ConfigController).GetCustomAttributes(typeof(RouteAttribute), false).Single() as RouteAttribute;
@@ -12349,6 +12624,67 @@ sealed class ProgressFixture
                 new ServicePricing { ServiceId = ServiceId, Species = Species.Cat, SizeGroup = SizeGroup.Small, Price = 100000m },
                 new ServicePricing { ServiceId = ServiceId, Species = Species.Cat, SizeGroup = SizeGroup.Medium, Price = 150000m },
             ]);
+    }
+}
+
+sealed class TestWorkShiftRepo(IEnumerable<Guid> activeSpaStaffIds) : IWorkShiftRepository
+{
+    private readonly HashSet<Guid> activeSpaStaff = [.. activeSpaStaffIds];
+    public List<WorkShift> Shifts { get; } = [];
+    public List<(Guid StaffId, DateTimeOffset Start, DateTimeOffset End)> ConfirmedAppointments { get; } = [];
+
+    public Task<PagedResult<WorkShiftSummary>> ListAsync(WorkShiftFilter filter, CancellationToken ct = default)
+    {
+        IEnumerable<WorkShift> query = Shifts;
+        if (filter.StaffId is { } staffId)
+            query = query.Where(w => w.StaffId == staffId);
+        if (filter.From is { } from)
+            query = query.Where(w => w.ShiftEnd > from.ToUniversalTime());
+        if (filter.To is { } to)
+            query = query.Where(w => w.ShiftStart < to.ToUniversalTime());
+
+        var ordered = query.OrderBy(w => w.ShiftStart).ThenBy(w => w.StaffId).ThenBy(w => w.ShiftId).ToList();
+        var items = ordered
+            .Skip((filter.Page - 1) * filter.PageSize)
+            .Take(filter.PageSize)
+            .Select(w => new WorkShiftSummary(w.ShiftId, w.StaffId, w.ShiftStart, w.ShiftEnd))
+            .ToList();
+
+        return Task.FromResult(new PagedResult<WorkShiftSummary>(items, filter.Page, filter.PageSize, ordered.Count));
+    }
+
+    public Task<WorkShift?> FindAsync(Guid shiftId, CancellationToken ct = default) =>
+        Task.FromResult(Shifts.FirstOrDefault(w => w.ShiftId == shiftId));
+
+    public Task<bool> IsActiveSpaStaffAsync(Guid staffId, CancellationToken ct = default) =>
+        Task.FromResult(activeSpaStaff.Contains(staffId));
+
+    public Task<bool> HasOverlapAsync(
+        Guid staffId, DateTimeOffset shiftStart, DateTimeOffset shiftEnd, Guid? excludeShiftId = null, CancellationToken ct = default) =>
+        Task.FromResult(Shifts.Any(w =>
+            w.StaffId == staffId
+            && w.ShiftId != excludeShiftId
+            && w.ShiftStart < shiftEnd
+            && w.ShiftEnd > shiftStart));
+
+    public Task<bool> HasConfirmedSpaAppointmentInRangesAsync(
+        Guid staffId, IReadOnlyList<(DateTimeOffset Start, DateTimeOffset End)> ranges, CancellationToken ct = default) =>
+        Task.FromResult(ConfirmedAppointments.Any(a =>
+            a.StaffId == staffId
+            && ranges.Any(r => a.Start < r.End && a.End > r.Start)));
+
+    public Task AddAsync(WorkShift shift, CancellationToken ct = default)
+    {
+        Shifts.Add(shift);
+        return Task.CompletedTask;
+    }
+
+    public Task UpdateAsync(WorkShift shift, CancellationToken ct = default) => Task.CompletedTask;
+
+    public Task DeleteAsync(WorkShift shift, CancellationToken ct = default)
+    {
+        Shifts.Remove(shift);
+        return Task.CompletedTask;
     }
 }
 

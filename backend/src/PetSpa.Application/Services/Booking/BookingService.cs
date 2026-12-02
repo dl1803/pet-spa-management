@@ -139,7 +139,8 @@ public sealed class BookingService(
                 selection.StaffRequired,
                 data.BufferMinutes,
                 shifts,
-                held)
+                held,
+                DateTimeOffset.UtcNow)
             .Select(x => new SpaSlotItem(x.Time, SlotService.GroupOf(x.Time), x.Status))
             .ToList();
 

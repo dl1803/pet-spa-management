@@ -95,6 +95,7 @@ public static class DependencyInjection
         services.AddScoped<IStaffRoleReader, StaffRoleReader>();
         services.AddScoped<IPetRepository, PetRepository>();
         services.AddScoped<IStaffRepository, StaffRepository>();
+        services.AddScoped<IWorkShiftRepository, WorkShiftRepository>();
         services.AddScoped<IServiceCatalogRepository, ServiceCatalogRepository>();
         services.AddScoped<IHotelCatalogRepository, HotelCatalogRepository>();
         services.AddScoped<ISpaScheduleRepository, SpaScheduleRepository>();
