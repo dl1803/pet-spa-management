@@ -113,6 +113,7 @@ public static class DependencyInjection
         services.AddScoped<IPaymentRepository, PaymentRepository>();
         services.AddScoped<IAppointmentPhotoRepository, AppointmentPhotoRepository>();
         services.AddScoped<IAppointmentProgressRepository, AppointmentProgressRepository>();
+        services.AddScoped<ISystemConfigRepository, SystemConfigRepository>();
         services.AddScoped<IPaymentGateway>(_ => new VnpayPaymentGateway(
             config.GetSection("Payment:Vnpay").Get<VnpayOptions>() ?? new VnpayOptions()));
         services.AddSingleton(config.GetSection("Storage").Get<StorageOptions>() ?? new StorageOptions());

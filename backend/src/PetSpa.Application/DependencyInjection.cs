@@ -4,6 +4,7 @@ using PetSpa.Application.Services;
 using PetSpa.Application.Services.Assignment;
 using PetSpa.Application.Services.Auth;
 using PetSpa.Application.Services.Booking;
+using PetSpa.Application.Services.Config;
 using PetSpa.Application.Services.Notifications;
 using PetSpa.Application.Services.Payments;
 using PetSpa.Application.Services.Pets;
@@ -45,6 +46,7 @@ public static class DependencyInjection
         services.AddScoped<AppointmentInterventionService>();
         services.AddScoped<AutoCancellationService>();
         services.AddScoped<NoShowStatisticsService>();
+        services.AddScoped<SystemConfigService>();
         return services;
     }
 }
