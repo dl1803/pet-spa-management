@@ -31,6 +31,10 @@ public sealed class ExceptionHandlingMiddleware(RequestDelegate next, ILogger<Ex
         {
             BusinessException business => ErrorCatalog.Create(business.Code, business.Detail),
             ValidationException validation => ErrorCatalog.Create(ErrorCodes.ValidationError, JoinMessages(validation)),
+            BadHttpRequestException { StatusCode: StatusCodes.Status413PayloadTooLarge } =>
+                ErrorCatalog.Create(ErrorCodes.ValidationError, "Kích thước yêu cầu hoặc tệp tải lên vượt quá giới hạn cho phép."),
+            InvalidDataException invalidData when IsMultipartLimitExceeded(invalidData) =>
+                ErrorCatalog.Create(ErrorCodes.ValidationError, "Kích thước yêu cầu hoặc tệp tải lên vượt quá giới hạn cho phép."),
             _ => null,
         };
 
@@ -67,4 +71,8 @@ public sealed class ExceptionHandlingMiddleware(RequestDelegate next, ILogger<Ex
     // Gộp thông báo của các rule không đạt thành một câu cho trường detail.
     private static string JoinMessages(ValidationException exception) =>
         string.Join(" ", exception.Errors.Select(failure => failure.ErrorMessage).Distinct());
+
+    private static bool IsMultipartLimitExceeded(InvalidDataException exception) =>
+        exception.Message.Contains("Multipart", StringComparison.OrdinalIgnoreCase)
+        || exception.Message.Contains("length limit", StringComparison.OrdinalIgnoreCase);
 }

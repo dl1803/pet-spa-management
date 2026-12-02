@@ -169,6 +169,30 @@ var tests = new (string Name, Func<Task> Run)[]
         var detail = root.GetProperty("detail").GetString()!;
         Check(!detail.Contains("secret_pwd"), "Detail must not leak internal exception details.");
     }),
+    ("ExceptionHandlingMiddleware maps request size limit (413 BadHttpRequestException and multipart InvalidDataException) to 400 VALIDATION_ERROR", async () =>
+    {
+        var (status1, body1, _) = await RunMiddlewareAsync(_ =>
+            throw new BadHttpRequestException("Request body too large.", StatusCodes.Status413PayloadTooLarge));
+        Check(status1 == 400, $"Expected status 400 for 413 BadHttpRequestException, got {status1}.");
+        using (var doc1 = JsonDocument.Parse(body1))
+        {
+            Check(doc1.RootElement.GetProperty("code").GetString() == ErrorCodes.ValidationError,
+                "413 BadHttpRequestException must map to VALIDATION_ERROR.");
+        }
+
+        var (status2, body2, _) = await RunMiddlewareAsync(_ =>
+            throw new InvalidDataException("Multipart body length limit 53477376 exceeded."));
+        Check(status2 == 400, $"Expected status 400 for multipart InvalidDataException, got {status2}.");
+        using (var doc2 = JsonDocument.Parse(body2))
+        {
+            Check(doc2.RootElement.GetProperty("code").GetString() == ErrorCodes.ValidationError,
+                "Multipart InvalidDataException must map to VALIDATION_ERROR.");
+        }
+
+        var (status3, _, _) = await RunMiddlewareAsync(_ =>
+            throw new InvalidDataException("Unrelated corrupt payload."));
+        Check(status3 == 500, $"Unrelated InvalidDataException must still map to 500, got {status3}.");
+    }),
     ("Serilog logger can be built from configuration with minimum level", () =>
     {
         var config = new ConfigurationBuilder()
