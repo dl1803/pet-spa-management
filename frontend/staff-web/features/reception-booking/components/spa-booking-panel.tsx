@@ -28,7 +28,7 @@ import { formatAppointmentCode } from "@/lib/format";
 import { SIZE_GROUP_LABELS, SPECIES_LABELS } from "@/lib/labels";
 import { useCreateSpaAppointment } from "@/lib/queries/appointments";
 import { useServices } from "@/lib/queries/services";
-import { useSpaSlots } from "@/lib/queries/spa-slots";
+import { isFutureSpaSlot, useSpaSlots } from "@/lib/queries/spa-slots";
 import { ROUTES, withQuery } from "@/lib/routes";
 import type { ServingCustomer } from "@/lib/serving-customer";
 import { getStoreDateKey } from "@/lib/time";
@@ -103,6 +103,12 @@ export function SpaBookingPanel({ customer, pets, pet, onPetSelect }: SpaBooking
     if (isPending) return;
     if (selectedIds.length === 0) {
       setError("serviceIds", { message: SERVICE_REQUIRED_MESSAGE });
+      return;
+    }
+    if (values.slotTime && !isFutureSpaSlot(values.date, values.slotTime)) {
+      setValue("slotTime", "");
+      setError("slotTime", { message: "Giờ đã chọn đã qua. Vui lòng chọn khung giờ khác." });
+      void slotsQuery.refetch();
       return;
     }
     if (!isSlotAvailable) {

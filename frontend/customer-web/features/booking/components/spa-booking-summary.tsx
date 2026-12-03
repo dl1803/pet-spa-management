@@ -23,6 +23,7 @@ type SpaBookingSummaryProps = {
   timeText: string | null;
   totalPrice: number;
   isSubmitting: boolean;
+  isSlotAvailable: boolean;
   submitError: unknown;
   isLocked: boolean;
   onBack: () => void;
@@ -46,6 +47,7 @@ export function SpaBookingSummary({
   timeText,
   totalPrice,
   isSubmitting,
+  isSlotAvailable,
   submitError,
   isLocked,
   onBack,
@@ -78,7 +80,7 @@ export function SpaBookingSummary({
                 size="lg"
                 block
                 loading={isSubmitting}
-                disabled={isLocked}
+                disabled={isLocked || !isSlotAvailable}
                 aria-describedby={isLocked ? LOCK_REASON_ID : undefined}
               >
                 Gửi yêu cầu đặt lịch

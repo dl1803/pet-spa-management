@@ -8,13 +8,14 @@ export const spaSlotKeys = {
   list: (params: GetSpaSlotsParams | null) => ["spa-slots", params] as const,
 };
 
+export function isFutureSpaSlot(date: string, time: string, now = Date.now()) {
+  return Date.parse(buildStoreDateTime(date, time)) > now;
+}
+
 export function markPastSpaSlots(data: SpaSlots, date: string, now: number): SpaSlots {
   return {
     ...data,
-    slots: data.slots.map((slot) => {
-      const start = Date.parse(buildStoreDateTime(date, slot.time));
-      return start <= now ? { ...slot, status: "Past" } : slot;
-    }),
+    slots: data.slots.map((slot) => isFutureSpaSlot(date, slot.time, now) ? slot : { ...slot, status: "Past" }),
   };
 }
 

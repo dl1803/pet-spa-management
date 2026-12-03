@@ -41,12 +41,13 @@ import { SIZE_GROUP_LABELS, SPECIES_LABELS } from "@/lib/labels";
 import { useCreateSpaAppointment } from "@/lib/queries/appointments";
 import { usePets } from "@/lib/queries/pets";
 import { useServices } from "@/lib/queries/services";
-import { useSpaSlots } from "@/lib/queries/spa-slots";
+import { isBookableSpaSlot, useSpaSlots } from "@/lib/queries/spa-slots";
 import { ROUTES, withQuery } from "@/lib/routes";
 import { getStoreDateKey } from "@/lib/time";
 
 const BOOKING_STEPS = ["Thú cưng & dịch vụ", "Chọn khung giờ", "Xác nhận"] as const;
 const SERVICE_ERROR_ID = "spa-booking-service-error";
+const SLOT_UNAVAILABLE_MESSAGE = "Khung giờ đã chọn không còn khả dụng. Vui lòng chọn giờ khác.";
 
 function SpaBookingHeader() {
   return (
@@ -188,6 +189,13 @@ function SpaBookingForm({ pets, services }: SpaBookingFormProps) {
   );
   const slots = slotsQuery.data;
   const isSlotAvailable = slots?.slots.some((slot) => slot.time === slotTime && slot.status === "Available") ?? false;
+  const needsNewSlot = currentStep === 3 && slots !== undefined && !isSlotAvailable && !isPending && !isSuccess && !isSlotFull;
+
+  useEffect(() => {
+    if (!needsNewSlot) return;
+    setError("slotTime", { message: SLOT_UNAVAILABLE_MESSAGE });
+    router.replace(withQuery(ROUTES.spaBooking, { petId, step: 2 }));
+  }, [needsNewSlot, petId, router, setError]);
 
   function goToStep(next: BookingStep, mode: "push" | "replace" = "push") {
     const target = withQuery(ROUTES.spaBooking, {
@@ -211,15 +219,16 @@ function SpaBookingForm({ pets, services }: SpaBookingFormProps) {
       goToStep(2);
       return;
     }
+    if (isPending || isSuccess || isBookingLocked) return;
+    if (!isBookableSpaSlot(slots, values.date, values.slotTime)) {
+      setError("slotTime", { message: values.slotTime ? SLOT_UNAVAILABLE_MESSAGE : SLOT_REQUIRED_MESSAGE });
+      if (currentStep === 3) goToStep(2, "replace");
+      return;
+    }
     if (currentStep === 2) {
-      if (!isSlotAvailable) {
-        setError("slotTime", { message: SLOT_REQUIRED_MESSAGE });
-        return;
-      }
       goToStep(3);
       return;
     }
-    if (isPending || isSuccess) return;
     mutate(toSpaBookingRequest(values), {
       onSuccess: (created) => {
         showSuccess(`Đã gửi yêu cầu đặt lịch ${formatAppointmentCode(created.appointmentId)}`);
@@ -425,6 +434,7 @@ function SpaBookingForm({ pets, services }: SpaBookingFormProps) {
             timeText={timeText}
             totalPrice={summary.totalPrice}
             isSubmitting={isPending || isSuccess}
+            isSlotAvailable={isSlotAvailable}
             submitError={generalError}
             isLocked={isBookingLocked}
             onBack={handleBack}
