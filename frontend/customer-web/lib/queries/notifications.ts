@@ -1,6 +1,6 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData } from "@tanstack/react-query";
+import { skipToken, useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData } from "@tanstack/react-query";
 import { listNotifications, markNotificationRead } from "@/lib/api/endpoints/notifications";
-import type { NotificationPage } from "@/lib/api/types";
+import type { Appointment, Notification, NotificationPage } from "@/lib/api/types";
 
 // Làm mới số chưa đọc trên chuông 60 giây một lần khi tab đang hiển thị (Frontend-Architecture mục 5.1).
 const UNREAD_COUNT_REFETCH_MS = 60_000;
@@ -10,7 +10,26 @@ export const notificationKeys = {
   lists: () => ["notifications", "list"] as const,
   list: (pageSize: number) => ["notifications", "list", pageSize] as const,
   unread: () => ["notifications", "unread"] as const,
+  progress: (id: string) => ["notifications", "progress", id] as const,
 };
+
+// Các thông báo riêng của khách được trả mới nhất trước. Dừng khi đã đọc qua ngày tạo lịch.
+export function useCancelledAppointmentEvents(appointment: Appointment) {
+  return useQuery({
+    queryKey: notificationKeys.progress(appointment.appointmentId),
+    queryFn: appointment.status !== "Cancelled" ? skipToken : async ({ signal }) => {
+      const events: Notification[] = [];
+      const start = Date.parse(appointment.createdAt);
+      for (let page = 1; ; page += 1) {
+        const result = await listNotifications({ page, pageSize: 100 }, signal);
+        events.push(...result.items.filter((item) => item.appointmentId === appointment.appointmentId &&
+          (item.type === "ConfirmedAssigned" || item.type === "StatusChanged")));
+        if (!result.items.length || page * result.pageSize >= result.total ||
+          Date.parse(result.items[result.items.length - 1].createdAt) < start) return events;
+      }
+    },
+  });
+}
 
 type NotificationListData = InfiniteData<NotificationPage, number>;
 

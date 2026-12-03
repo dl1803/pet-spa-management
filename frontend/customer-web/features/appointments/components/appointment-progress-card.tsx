@@ -1,17 +1,36 @@
 import { Icon } from "@/components/icons";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
-import type { AppointmentDetail, AppointmentStatus } from "@/lib/api/types";
+import type { AppointmentDetail, AppointmentStatus, Notification } from "@/lib/api/types";
 import { formatDate, formatTime } from "@/lib/format";
 import { APPOINTMENT_STATUS_LABELS } from "@/lib/labels";
+import { useCancelledAppointmentEvents } from "@/lib/queries/notifications";
 
 const SPA_STEPS = ["Pending", "Confirmed", "Received", "InProgress", "Completed"] as const;
 const HOTEL_STEPS = ["Pending", "Confirmed", "InStay", "Completed"] as const;
-const CANCELLED_STEPS = ["Pending", "Cancelled"] as const;
+// Một phân công nhân viên có thể tồn tại ngay ở Pending. Chỉ thông báo xác nhận
+// gửi cho khách hoặc dấu vết nghiệp vụ ở bước sau mới chứng minh lịch đã được duyệt.
+function reachedBeforeCancellation(appointment: AppointmentDetail, events: Notification[]): AppointmentStatus {
+  const confirmed = events.some((event) => event.type === "ConfirmedAssigned");
+  const changes = events.filter((event) => event.type === "StatusChanged");
+  if (appointment.type === "Hotel") {
+    if (appointment.actualCheckOut || changes.some((event) => event.message.endsWith("đang lưu trú."))) return "InStay";
+    if (appointment.cageId || appointment.actualWeightKg != null || appointment.cancelReason === "CostNotConfirmed") return "Confirmed";
+  } else {
+    if (appointment.services?.some((service) => service.isDone) ||
+      changes.some((event) => event.message.endsWith("đang được thực hiện."))) return "InProgress";
+    if (appointment.actualWeightKg != null || appointment.cancelReason === "CostNotConfirmed" ||
+      changes.some((event) => event.message.endsWith("đã được tiếp nhận."))) return "Received";
+  }
+  return confirmed || appointment.cancelReason === "NoShow" ? "Confirmed" : "Pending";
+}
 
 export function AppointmentProgressCard({ appointment }: { appointment: AppointmentDetail }) {
   const { status, type, createdAt, cancelledAt } = appointment;
-  const steps: readonly AppointmentStatus[] = status === "Cancelled" ? CANCELLED_STEPS
-    : type === "Hotel" ? HOTEL_STEPS : SPA_STEPS;
+  const events = useCancelledAppointmentEvents(appointment);
+  const lifecycle: readonly AppointmentStatus[] = type === "Hotel" ? HOTEL_STEPS : SPA_STEPS;
+  const lastReached = reachedBeforeCancellation(appointment, events.data ?? []);
+  const steps: readonly AppointmentStatus[] = status === "Cancelled"
+    ? [...lifecycle.slice(0, lifecycle.indexOf(lastReached) + 1), "Cancelled"] : lifecycle;
   const currentIndex = steps.indexOf(status);
 
   return (
@@ -45,6 +64,15 @@ export function AppointmentProgressCard({ appointment }: { appointment: Appointm
             );
           })}
         </ol>
+        {status === "Cancelled" && events.isLoading && <p className="mt-3 text-sm text-muted" role="status">Đang tải các mốc trước khi hủy…</p>}
+        {status === "Cancelled" && events.isSuccess && lastReached === "Pending" && (
+          <p className="mt-3 text-sm text-muted">Chưa có dữ liệu xác nhận mốc nào khác giữa lúc tạo và hủy lịch.</p>
+        )}
+        {status === "Cancelled" && events.isError && (
+          <p className="mt-3 text-sm text-muted">Chưa tải được thông báo để đối chiếu các mốc trước khi hủy.{" "}
+            <button type="button" className="font-semibold underline" onClick={() => void events.refetch()}>Thử lại</button>
+          </p>
+        )}
       </CardBody>
     </Card>
   );
