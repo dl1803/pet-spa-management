@@ -28,6 +28,7 @@ export type DashboardSnapshot = {
   cages: Cage[];
   // GET /payments?status=Unpaid.
   unpaidPayments: Payment[];
+  unpaidSampleSize?: number;
 };
 
 // Khung giờ của biểu đồ tiến độ: 08:00 – 21:00 (UI-Screens MW-02 vùng 3).

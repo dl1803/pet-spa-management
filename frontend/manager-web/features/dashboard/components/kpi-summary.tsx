@@ -34,7 +34,8 @@ export function KpiSummary({ snapshot }: { snapshot: DashboardSnapshot }) {
         <KpiTile icon="grid" label="Chuồng đang chứa" value={`${kpis.cages.occupied} / ${kpis.cages.active}`} caption={kpis.cages.caption} />
       </TileLink>
       <TileLink href={ROUTES.payments} label={`Khoản chưa thanh toán: ${kpis.unpaid.count}, ${formatMoney(kpis.unpaid.total)}. Mở trang thanh toán`}>
-        <KpiTile icon="wallet" label="Khoản chưa thanh toán" value={String(kpis.unpaid.count)} caption={kpis.unpaid.caption} />
+        <KpiTile icon="wallet" label="Khoản chưa thanh toán" value={String(kpis.unpaid.count)}
+          caption={snapshot.unpaidSampleSize ? `${kpis.unpaid.caption} · Trên ${snapshot.unpaidSampleSize} khoản mới nhất` : kpis.unpaid.caption} />
       </TileLink>
     </section>
   );

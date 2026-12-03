@@ -1,6 +1,7 @@
 import type { Payment, PaymentKind, PaymentMethod, PaymentPage, PaymentStatus } from "@/lib/api/types";
 import { formatAppointmentCode, formatShortDate, formatTime, lowerFirst } from "@/lib/format";
 import { PAYMENT_KIND_LABELS, PAYMENT_METHOD_LABELS } from "@/lib/labels";
+import { isOutstanding } from "./collection";
 export { getPageRange, parsePage, resolvePage } from "@/lib/pagination";
 
 // Số khoản mỗi trang của bảng (Frontend-Conventions 8).
@@ -41,12 +42,10 @@ export function summarizeUnpaid(payments: Payment[]) {
   return { count: unpaid.length, total: unpaid.reduce((sum, payment) => sum + payment.amount, 0) };
 }
 
-// Thẻ và chip “Chưa thanh toán” từ một trang GET /payments?status=Unpaid: số khoản là `total` của server;
-// tổng tiền chỉ cộng được trên các khoản đã tải nên `isPartial` báo khi còn khoản chưa nằm trong trang.
-export function summarizeUnpaidPage(page: PaymentPage) {
+// API phân trang theo trạng thái khoản tiền. Chỉ đếm khoản của các lịch đủ điều kiện trên trang đã tải.
+export function summarizeUnpaidPage(page: PaymentPage, confirmedStays: ReadonlySet<string> | undefined) {
   return {
-    count: page.total,
-    total: summarizeUnpaid(page.items).total,
+    ...summarizeUnpaid(page.items.filter((item) => isOutstanding(item, confirmedStays))),
     loaded: page.items.length,
     isPartial: page.total > page.items.length,
   };

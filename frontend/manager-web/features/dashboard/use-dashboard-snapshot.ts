@@ -13,12 +13,13 @@ import {
   needsDetail,
 } from "@/features/dashboard/live-snapshot";
 import type { DashboardSnapshot } from "@/features/dashboard/overview";
+import { isOutstanding, isUnpaidStay } from "@/features/payments/collection";
 import { getAppointment, listAppointments } from "@/lib/api/endpoints/appointments";
 import { listPayments } from "@/lib/api/endpoints/payments";
 import type { AppointmentDetail } from "@/lib/api/types";
 import { appointmentKeys } from "@/lib/queries/appointments";
 import { useCages } from "@/lib/queries/cages";
-import { paymentKeys } from "@/lib/queries/payments";
+import { paymentKeys, useConfirmedStayIds } from "@/lib/queries/payments";
 import { useStaffList } from "@/lib/queries/staff";
 import { getStoreDateKey } from "@/lib/time";
 
@@ -82,6 +83,8 @@ export function useDashboardSnapshot(): DashboardSnapshotResult {
   });
 
   const detailItems = (spaToday.data?.items ?? []).filter(needsDetail);
+  const hasUnpaidStays = unpaidPayments.data?.items.some(isUnpaidStay) === true;
+  const confirmedStays = useConfirmedStayIds(hasUnpaidStays);
   const details = useQueries({
     queries: detailItems.map((item) => ({
       queryKey: appointmentKeys.detail(item.appointmentId),
@@ -91,6 +94,7 @@ export function useDashboardSnapshot(): DashboardSnapshotResult {
   });
 
   const required: QueryState[] = [spaToday, hotelToday, pendingSpa, pendingHotel, staff, cages, unpaidPayments, ...details];
+  if (hasUnpaidStays) required.push(confirmedStays);
 
   const failed = required.find((query) => query.error !== null && query.data === undefined);
   if (failed) {
@@ -112,7 +116,7 @@ export function useDashboardSnapshot(): DashboardSnapshotResult {
     pendingHotel.data === undefined ||
     staff.data === undefined ||
     cages.data === undefined ||
-    unpaidPayments.data === undefined
+    unpaidPayments.data === undefined || (hasUnpaidStays && confirmedStays.data === undefined)
   ) {
     return { status: "pending" };
   }
@@ -139,7 +143,8 @@ export function useDashboardSnapshot(): DashboardSnapshotResult {
       details: loadedDetails,
       hotelAppointments: hotelToday.data.items,
       cages: cages.data.items,
-      unpaidPayments: unpaidPayments.data.items,
+      unpaidPayments: unpaidPayments.data.items.filter((item) => isOutstanding(item, confirmedStays.data)),
+      unpaidSampleSize: unpaidPayments.data.total > unpaidPayments.data.items.length ? unpaidPayments.data.items.length : undefined,
     }),
   };
 }

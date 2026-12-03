@@ -16,7 +16,7 @@ import { DashboardScreen } from "../features/dashboard/screens/dashboard-screen.
 import { ApiError } from "../lib/api/errors.ts";
 import { appointmentKeys } from "../lib/queries/appointments.ts";
 import { cageKeys } from "../lib/queries/cages.ts";
-import { paymentKeys } from "../lib/queries/payments.ts";
+import { confirmedStayKey, paymentKeys } from "../lib/queries/payments.ts";
 import { STAFF_PAGE_SIZE, staffKeys } from "../lib/queries/staff.ts";
 
 const DAY_KEY = "2026-11-27";
@@ -214,6 +214,7 @@ test("DashboardScreen thành công: vẽ tiến độ spa, số liệu và giữ
       },
       { updatedAt: UPDATED_AT },
     );
+    client.setQueryData(confirmedStayKey, new Set(MOCK_DASHBOARD.hotelAppointments.filter(a => a.status === "Confirmed").map(a => a.appointmentId)), { updatedAt: UPDATED_AT });
     client.setQueryData(appointmentKeys.detail(A1.appointmentId), detailA1, { updatedAt: UPDATED_AT });
     client.setQueryData(appointmentKeys.detail(A2.appointmentId), detailA2, { updatedAt: UPDATED_AT });
   });

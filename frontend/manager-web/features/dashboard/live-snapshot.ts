@@ -41,6 +41,7 @@ export type LiveSnapshotInput = {
   hotelAppointments: Appointment[];
   cages: Cage[];
   unpaidPayments: Payment[];
+  unpaidSampleSize?: number;
 };
 
 export function buildLiveSnapshot(input: LiveSnapshotInput): DashboardSnapshot {
@@ -58,5 +59,6 @@ export function buildLiveSnapshot(input: LiveSnapshotInput): DashboardSnapshot {
     hotelAppointments: input.hotelAppointments,
     cages: input.cages,
     unpaidPayments: input.unpaidPayments,
+    unpaidSampleSize: input.unpaidSampleSize,
   };
 }
