@@ -1,6 +1,6 @@
 import { isAxiosError } from "axios";
 
-export const ERROR_CODES = [
+export const BACKEND_ERROR_CODES = [
   "VALIDATION_ERROR",
   "UNAUTHENTICATED",
   "FORBIDDEN",

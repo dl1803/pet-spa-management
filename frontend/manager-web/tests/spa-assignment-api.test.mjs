@@ -102,8 +102,8 @@ test("rejectAppointment: POST /appointments/{id}/reject không có body; mã l�
 test("quyết định trên lịch chờ đã đổi không gửi POST", async () => {
   const displayed = { ...current, updatedAt: "2026-12-02T03:00:00.123455+00:00" };
   requests.length = 0;
-  await assert.rejects(() => confirmPendingAppointment(displayed, { staffIds: [STAFF] }), { status: 409, code: "APPOINTMENT_CHANGED" });
-  await assert.rejects(() => rejectPendingAppointment(displayed), { status: 409, code: "APPOINTMENT_CHANGED" });
+  await assert.rejects(() => confirmPendingAppointment(displayed, { staffIds: [STAFF] }), { kind: "local", status: null, code: null });
+  await assert.rejects(() => rejectPendingAppointment(displayed), { kind: "local", status: null, code: null });
   assert.deepEqual(requests.map((request) => request.method), ["GET", "GET"]);
 });
 

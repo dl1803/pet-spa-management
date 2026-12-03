@@ -1,5 +1,5 @@
 import { apiClient } from "@/lib/api/client";
-import { ApiError, PENDING_APPOINTMENT_CHANGED_MESSAGE } from "@/lib/api/errors";
+import { PendingAppointmentChanged } from "@/lib/api/errors";
 import type {
   Appointment,
   AppointmentDetail,
@@ -62,12 +62,7 @@ export async function getAppointment(appointmentId: string) {
 async function ensurePendingAppointmentIsCurrent(appointment: Appointment) {
   const latest = await getAppointment(appointment.appointmentId);
   if (latest.status !== "Pending" || latest.updatedAt !== appointment.updatedAt) {
-    throw new ApiError({
-      kind: "http",
-      status: 409,
-      code: "APPOINTMENT_CHANGED",
-      detail: PENDING_APPOINTMENT_CHANGED_MESSAGE,
-    });
+    throw new PendingAppointmentChanged();
   }
 }
 

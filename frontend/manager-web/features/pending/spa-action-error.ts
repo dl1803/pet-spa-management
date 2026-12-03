@@ -1,4 +1,4 @@
-import { PENDING_APPOINTMENT_CHANGED_MESSAGE, toApiError, type ApiError } from "@/lib/api/errors";
+import { PendingAppointmentChanged, PENDING_APPOINTMENT_CHANGED_MESSAGE, toApiError, type ApiError } from "@/lib/api/errors";
 
 // Cách màn MW-04 xử lý lỗi của xác nhận, từ chối lịch spa (UI-Screens MW-04, Frontend-Conventions 5.2).
 export type SpaActionFailure =
@@ -14,7 +14,7 @@ export function classifySpaActionError(error: unknown, staffRequired: 1 | 2): Sp
   const apiError = toApiError(error);
   const { status, code } = apiError;
 
-  if (status === 409 && code === "APPOINTMENT_CHANGED") {
+  if (apiError instanceof PendingAppointmentChanged) {
     return { kind: "message", message: PENDING_APPOINTMENT_CHANGED_MESSAGE, resetSelection: true };
   }
 
