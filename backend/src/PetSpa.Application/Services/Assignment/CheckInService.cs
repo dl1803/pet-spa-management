@@ -131,6 +131,14 @@ public sealed class CheckInService(
 
             await EnsureHotelCheckInCostAndPaymentAsync(stay, ct);
 
+            var cage = stay.CageId is { } cageId
+                ? await hotelAssignments.FindCageAsync(cageId, ct)
+                : null;
+            if (!stay.IsCageSuitable(cage, found.Species))
+                throw new BusinessException(
+                    ErrorCodes.CageConflict,
+                    "Chuồng đã phân không còn phù hợp với loài hoặc nhóm kích cỡ hiện tại của thú cưng, cần phân bổ lại chuồng trước khi tiếp nhận.");
+
             stay.CheckIn();
             await hotelAssignments.UpdateHotelAppointmentAsync(stay, ct);
 
