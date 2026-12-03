@@ -8628,7 +8628,16 @@ var tests = new (string Name, Func<Task> Run)[]
         var noPayment = CreateHotelCheckInScenario(stayPaid: null);
         Check(await CodeAsync(noPayment, receptionist) == ErrorCodes.PaymentNotDue, "A stay without a Stay payment must be PAYMENT_NOT_DUE.");
 
-        foreach (var rejected in new[] { tooEarly, expired, notWeighed, pending, unpaid, noPayment })
+        var mismatchCage = CreateHotelCheckInScenario(cageSizeGroup: SizeGroup.Medium);
+        mismatchCage.Stay.SizeGroup = SizeGroup.Large;
+        Check(await CodeAsync(mismatchCage, receptionist) == ErrorCodes.CageConflict,
+            "BE-R01: A stay whose cage no longer matches its current size group must be CAGE_CONFLICT.");
+
+        var inactiveCage = CreateHotelCheckInScenario(cageActive: false);
+        Check(await CodeAsync(inactiveCage, receptionist) == ErrorCodes.CageConflict,
+            "BE-R01: A stay whose assigned cage is inactive must be CAGE_CONFLICT.");
+
+        foreach (var rejected in new[] { tooEarly, expired, notWeighed, pending, unpaid, noPayment, mismatchCage, inactiveCage })
         {
             Check(rejected.Stay.Status == AppointmentStatus.Confirmed && rejected.Hotels.SaveCalls == 0,
                 "A rejected check-in must keep the stay Confirmed and save nothing.");
@@ -10764,11 +10773,22 @@ static (CheckInService Service, HotelAppointment Stay, TestHotelAssignmentRepo H
         bool pendingConfirmation = false,
         bool? stayPaid = true,
         StaffRole? staffRole = StaffRole.Receptionist,
-        Func<HotelAppointment, TestConcurrencyGuard, AppointmentNotifier>? createNotifier = null)
+        Func<HotelAppointment, TestConcurrencyGuard, AppointmentNotifier>? createNotifier = null,
+        SizeGroup cageSizeGroup = SizeGroup.Small,
+        bool cageActive = true)
 {
     var stay = WeightTestHotel(Guid.NewGuid(), SizeGroup.Small, status);
     stay.PlannedCheckIn = DateTimeOffset.UtcNow.AddMinutes(-minutesAfterPlannedCheckIn);
     stay.ActualWeightKg = weightKg;
+    var cage = new Cage
+    {
+        CageId = Guid.NewGuid(),
+        Code = "B1",
+        Species = Species.Dog,
+        SizeGroup = cageSizeGroup,
+        IsActive = cageActive,
+    };
+    stay.CageId = cage.CageId;
 
     var confirmations = new TestCostConfirmationRepo();
     if (pendingConfirmation)
@@ -10797,7 +10817,7 @@ static (CheckInService Service, HotelAppointment Stay, TestHotelAssignmentRepo H
         payments.Items.Add(payment);
     }
 
-    var hotels = new TestHotelAssignmentRepo(null, [], []) { Appointment = stay };
+    var hotels = new TestHotelAssignmentRepo(null, [cage], []) { Appointment = stay };
     var guard = new TestConcurrencyGuard();
     var service = new CheckInService(
         new TestAssignmentRepo(null, [], [], new Dictionary<Guid, int>()),
