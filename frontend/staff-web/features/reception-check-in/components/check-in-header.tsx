@@ -4,7 +4,7 @@ import type { CheckInData } from "@/features/reception-check-in/check-in";
 import { formatAppointmentCode, formatShortDate, formatTime, formatTimeRange } from "@/lib/format";
 import { SPECIES_LABELS } from "@/lib/labels";
 
-function describeAppointment({ appointment, cageCode }: CheckInData) {
+function describeAppointment({ appointment, cage }: CheckInData) {
   const code = `${formatAppointmentCode(appointment.appointmentId)}.`;
   if (appointment.type === "Spa") {
     const staffNames = (appointment.staff ?? []).map((member) => member.fullName).filter((name) => name !== undefined);
@@ -20,7 +20,7 @@ function describeAppointment({ appointment, cageCode }: CheckInData) {
     appointment.plannedCheckIn && appointment.plannedCheckOut
       ? `Lưu trú ${dayAndTime(appointment.plannedCheckIn)} → ${dayAndTime(appointment.plannedCheckOut)}.`
       : null,
-    cageCode !== null ? `Chuồng ${cageCode}` : null,
+    cage ? `Chuồng ${cage.code}` : null,
   ];
 }
 

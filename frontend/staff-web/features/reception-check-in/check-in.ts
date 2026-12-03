@@ -12,7 +12,7 @@ import type {
   WeightCheck,
 } from "@/lib/api/types";
 import { formatMoney, formatShortDate } from "@/lib/format";
-import { PAYMENT_METHOD_LABELS, SIZE_GROUP_LABELS } from "@/lib/labels";
+import { PAYMENT_METHOD_LABELS, SIZE_GROUP_LABELS, SPECIES_LABELS } from "@/lib/labels";
 import { countNights } from "@/lib/time";
 import { formatKg, formatWeightDifference } from "@/features/reception-check-in/weight";
 
@@ -25,7 +25,7 @@ export type StayCharge = { payment: Payment; rate: StayRate | null };
 export type CheckInData = {
   appointment: AppointmentDetail;
   pet: Pet;
-  cageCode: string | null;
+  cage: Cage | null;
   stay: StayCharge | null;
 };
 
@@ -74,12 +74,6 @@ export function findStayRate(pricing: HotelPricing | undefined, species: Species
 export function buildStayCharge(payments: Payment[], rate: StayRate | null): StayCharge | null {
   const payment = payments.find((item) => item.kind === "Stay");
   return payment ? { payment, rate } : null;
-}
-
-// Mã chuồng theo cageId của lịch; null khi lịch chưa gán chuồng hoặc danh sách chuồng chưa tải.
-export function findCageCode(cages: Cage[] | undefined, cageId: string | null | undefined): string | null {
-  if (!cageId) return null;
-  return cages?.find((cage) => cage.cageId === cageId)?.code ?? null;
 }
 
 // Giây còn lại tới expiresAt (làm tròn lên và không âm).
@@ -144,12 +138,28 @@ export const STAY_MISSING_LOCK_REASON = "Lịch này chưa có khoản tiền l�
 
 export type HotelCheckInGate = { ready: true } | { ready: false; reason: string };
 
+export function getHotelCageIssue({ appointment, pet, cage }: CheckInData): string | null {
+  if (!appointment.cageId) return "Lịch chưa được gán chuồng.";
+  if (!cage || cage.cageId !== appointment.cageId) return "Chưa xác minh được chuồng đã gán cho lịch này.";
+  if (!cage.isActive) return `Chuồng ${cage.code} đã ngừng sử dụng.`;
+  if (cage.occupant) return `Chuồng ${cage.code} đang chứa ${cage.occupant.petName}.`;
+  if (cage.species !== pet.species || cage.sizeGroup !== appointment.sizeGroup) {
+    const configured = `${SPECIES_LABELS[cage.species].toLocaleLowerCase("vi-VN")} nhóm ${SIZE_GROUP_LABELS[cage.sizeGroup]}`;
+    const required = `${SPECIES_LABELS[pet.species].toLocaleLowerCase("vi-VN")} nhóm ${SIZE_GROUP_LABELS[appointment.sizeGroup]}`;
+    return `Chuồng ${cage.code} dành cho ${configured}. Lịch của ${pet.name} cần chuồng cho ${required}.`;
+  }
+  return null;
+}
+
 // Điều kiện bật nút "Xác nhận tiếp nhận" của lịch lưu trú; lý do hiển thị là điều kiện đầu tiên chưa đạt.
 export function getHotelCheckInGate(data: CheckInData): HotelCheckInGate {
+  if (data.appointment.type !== "Hotel") return { ready: false, reason: NOT_CHECK_IN_STEP_MESSAGE };
   const panel = getCheckInPanel(data.appointment);
   if (panel.kind === "unavailable") return { ready: false, reason: NOT_CHECK_IN_STEP_MESSAGE };
   if (panel.kind === "pending") return { ready: false, reason: COST_PENDING_LOCK_REASON };
   if (panel.kind === "form") return { ready: false, reason: WEIGHT_STEP_LOCK_REASON };
+  const cageIssue = getHotelCageIssue(data);
+  if (cageIssue) return { ready: false, reason: cageIssue };
   if (data.stay === null) return { ready: false, reason: STAY_MISSING_LOCK_REASON };
   if (data.stay.payment.status !== "Paid") return { ready: false, reason: STAY_UNPAID_LOCK_REASON };
   return { ready: true };

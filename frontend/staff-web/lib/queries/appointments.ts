@@ -1,7 +1,6 @@
 import { skipToken, useMutation, useQuery, useQueryClient, type QueryClient, type UseQueryOptions } from "@tanstack/react-query";
 import {
   checkInAppointment,
-  checkInHotelAppointment,
   checkOutAppointment,
   completeAppointment,
   createHotelAppointment,
@@ -20,8 +19,9 @@ import { toApiError } from "@/lib/api/errors";
 import type { AppointmentDetail } from "@/lib/api/types";
 import { cageKeys } from "@/lib/queries/cages";
 import { hotelKeys } from "@/lib/queries/hotel";
-import { invalidatePets } from "@/lib/queries/pets";
+import { invalidatePets, petKeys } from "@/lib/queries/pets";
 import { spaSlotKeys } from "@/lib/queries/spa-slots";
+import { confirmHotelHandoff } from "@/features/reception-check-in/hotel-handoff";
 
 function isConflictWith(error: unknown, code: string) {
   const apiError = toApiError(error);
@@ -120,8 +120,11 @@ function refreshAppointmentsAndCages(queryClient: QueryClient) {
 export function useCheckInHotelAppointment() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: checkInHotelAppointment,
-    onSettled: () => refreshAppointmentsAndCages(queryClient),
+    mutationFn: confirmHotelHandoff,
+    onSettled: (_result, _error, displayed) => Promise.all([
+      refreshAppointmentsAndCages(queryClient),
+      queryClient.invalidateQueries({ queryKey: petKeys.detail(displayed.pet.petId) }),
+    ]),
   });
 }
 

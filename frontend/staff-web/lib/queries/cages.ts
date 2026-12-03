@@ -1,8 +1,7 @@
-import { useQueries, useQuery } from "@tanstack/react-query";
-import { listCages, type ListCagesParams } from "@/lib/api/endpoints/cages";
+import { skipToken, useQueries, useQuery } from "@tanstack/react-query";
+import { CAGE_PAGE_SIZE, getAssignedCage, listCages, type ListCagesParams } from "@/lib/api/endpoints/cages";
 
-// Backend nhận pageSize tối đa 100; cửa hàng có ít chuồng nên lấy một trang, không phân trang trên giao diện.
-export const CAGE_PAGE_SIZE = 100;
+export { CAGE_PAGE_SIZE };
 
 const CAGE_LIST_PARAMS: ListCagesParams = { page: 1, pageSize: CAGE_PAGE_SIZE };
 
@@ -10,7 +9,15 @@ const CAGE_LIST_PARAMS: ListCagesParams = { page: 1, pageSize: CAGE_PAGE_SIZE };
 export const cageKeys = {
   all: ["cages"] as const,
   list: (params: ListCagesParams = CAGE_LIST_PARAMS) => ["cages", "list", params] as const,
+  assigned: (id: string | null) => ["cages", "assigned", id] as const,
 };
+
+export function useAssignedCage(id: string | null) {
+  return useQuery({
+    queryKey: cageKeys.assigned(id),
+    queryFn: id ? () => getAssignedCage(id) : skipToken,
+  });
+}
 
 // enabled = false thì không tải (màn chỉ cần chuồng khi lịch có cageId).
 export function useCages(options?: { enabled?: boolean }) {

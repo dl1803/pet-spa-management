@@ -24,9 +24,9 @@ import { WeightOutcomeNotice } from "@/features/reception-check-in/components/we
 import {
   buildStayCharge,
   describeWeightOutcome,
-  findCageCode,
   findStayRate,
   getCheckInPanel,
+  getHotelCageIssue,
   getHotelCheckInGate,
   getRemainingSeconds,
   isConflictError,
@@ -37,6 +37,7 @@ import {
   type CheckInData,
   type WeightOutcome,
 } from "@/features/reception-check-in/check-in";
+import { HotelHandoffBlocked } from "@/features/reception-check-in/hotel-handoff";
 import {
   EMPTY_WEIGHT_VALUES,
   formatWeightInput,
@@ -54,7 +55,7 @@ import {
   useRespondCostConfirmation,
   useWeightCheckAppointment,
 } from "@/lib/queries/appointments";
-import { useCages } from "@/lib/queries/cages";
+import { useAssignedCage } from "@/lib/queries/cages";
 import { useHotelPricing } from "@/lib/queries/hotel";
 import { useAppointmentPayments } from "@/lib/queries/payments";
 import { usePet } from "@/lib/queries/pets";
@@ -130,9 +131,8 @@ function CheckInLoader({ appointmentId }: { appointmentId: string }) {
   const petQuery = usePet(appointment?.petId ?? null);
   const pet = petQuery.data;
   const isHotel = appointment?.type === "Hotel";
-  // Khoản tiền lưu trú quyết định nút tiếp nhận nên là dữ liệu bắt buộc của lịch lưu trú; mã chuồng và đơn giá chỉ để hiển thị nên không chặn màn.
   const paymentsQuery = useAppointmentPayments(isHotel ? appointmentId : null);
-  const cagesQuery = useCages({ enabled: isHotel && !!appointment?.cageId });
+  const cageQuery = useAssignedCage(isHotel ? appointment?.cageId ?? null : null);
   const pricingQuery = useHotelPricing({ enabled: isHotel });
   const payments = paymentsQuery.data;
   const hasPendingCost = appointment?.pendingCostConfirmation != null;
@@ -181,16 +181,27 @@ function CheckInLoader({ appointmentId }: { appointmentId: string }) {
   }
 
   const stay = isHotel ? buildStayCharge(payments ?? [], findStayRate(pricingQuery.data, pet.species, appointment.sizeGroup)) : null;
-  const cageCode = isHotel ? findCageCode(cagesQuery.data?.items, appointment.cageId) : null;
-  return <CheckInCard data={{ appointment, pet, cageCode, stay }} reload={() => void appointmentQuery.refetch()} />;
+  return (
+    <CheckInCard
+      data={{ appointment, pet, cage: cageQuery.isError ? null : cageQuery.data ?? null, stay }}
+      loadingCage={cageQuery.isFetching && !cageQuery.data}
+      reload={() => {
+        void appointmentQuery.refetch();
+        void petQuery.refetch();
+        if (isHotel) void paymentsQuery.refetch();
+        if (isHotel && appointment.cageId) void cageQuery.refetch();
+      }}
+    />
+  );
 }
 
 type CheckInCardProps = {
   data: CheckInData;
+  loadingCage: boolean;
   reload: () => void;
 };
 
-function CheckInCard({ data, reload }: CheckInCardProps) {
+function CheckInCard({ data, loadingCage, reload }: CheckInCardProps) {
   const { pet, appointment } = data;
   const appointmentId = appointment.appointmentId;
   const isSpa = appointment.type === "Spa";
@@ -258,11 +269,11 @@ function CheckInCard({ data, reload }: CheckInCardProps) {
   const checkInMutation = useCheckInHotelAppointment();
 
   function handleHotelCheckIn() {
-    if (checkInMutation.isPending) return;
-    checkInMutation.mutate(appointmentId, {
+    if (checkInMutation.isPending || !getHotelCheckInGate(data).ready) return;
+    checkInMutation.mutate(data, {
       onSuccess: () => {
         showSuccess(
-          data.cageCode !== null ? `Đã tiếp nhận ${pet.name}. Chuồng ${data.cageCode} đang chứa ${pet.name}` : `Đã tiếp nhận ${pet.name}`,
+          `Đã tiếp nhận ${pet.name}. Chuồng ${data.cage?.code} đang chứa ${pet.name}.`,
         );
       },
     });
@@ -355,15 +366,18 @@ function CheckInCard({ data, reload }: CheckInCardProps) {
                 <HotelWeightStep mode="recorded" actualWeightKg={panel.actualWeightKg} outcome={outcome} />
               )}
 
-              {!isSpa && panel.kind !== "unavailable" && data.stay !== null && (
+              {!isSpa && panel.kind !== "unavailable" && (
                 <>
-                  <HotelStayPaymentStep
-                    stay={data.stay}
-                    appointment={appointment}
-                    canCollect={panel.kind === "recorded"}
-                    isHighlighted={isPaymentNotDueError(checkInMutation.error)}
-                  />
-                  <HotelCageStep petName={pet.name} cageCode={data.cageCode} />
+                  {data.stay && (
+                    <HotelStayPaymentStep
+                      stay={data.stay}
+                      appointment={appointment}
+                      canCollect={panel.kind === "recorded"}
+                      isHighlighted={isPaymentNotDueError(checkInMutation.error)}
+                    />
+                  )}
+                  <HotelCageStep petName={pet.name} cageCode={data.cage?.code ?? null} issue={getHotelCageIssue(data)}
+                    loading={loadingCage} onRefresh={reload} />
                 </>
               )}
 
@@ -375,7 +389,9 @@ function CheckInCard({ data, reload }: CheckInCardProps) {
 
               <ErrorAlert error={weightError} />
               <ErrorAlert error={respondError} />
-              <ErrorAlert error={checkInMutation.error} />
+              {checkInMutation.error instanceof HotelHandoffBlocked
+                ? <Alert tone="warn">{checkInMutation.error.message}</Alert>
+                : <ErrorAlert error={checkInMutation.error} />}
             </div>
           </CardBody>
           <CardFooter>

@@ -6,7 +6,6 @@ import {
   describeStayFormula,
   describeStayPaid,
   describeWeightOutcome,
-  findCageCode,
   findStayRate,
   getCheckInPanel,
   getHotelCheckInGate,
@@ -183,7 +182,7 @@ test("mock đối chiếu lưu trú: ghi cân nặng không đổi trạng thái
   assert.equal(data.appointment.status, "Confirmed");
   assert.equal(data.appointment.actualWeightKg, 1.45);
   assert.deepEqual(getCheckInPanel(data.appointment), { kind: "recorded", actualWeightKg: 1.45 });
-  assert.equal(data.cageCode, "C1");
+  assert.equal(data.cage.code, "C1");
   assert.ok(isConflictError(await rejection(mockCheckWeight(ids.spaBong, { actualWeightKg: 9 }))));
 
   resetMockCheckInStore(new Date());
@@ -218,7 +217,7 @@ test("mock lịch lưu trú: tiền lưu trú = số đêm × (giá + thức ăn
   const [com, gau] = hotels.map((entry) => entry.data);
   assert.deepEqual([com.stay.payment.status, com.stay.payment.amount, com.stay.payment.paidAt], ["Unpaid", 250000, null]);
   assert.deepEqual([gau.stay.payment.status, gau.stay.payment.amount, gau.stay.payment.method], ["Paid", 240000, "Cash"]);
-  assert.equal(gau.cageCode, "A1");
+  assert.equal(gau.cage.code, "A1");
   assert.equal(createMockCheckInEntries(NOW).filter((entry) => entry.data.appointment.type === "Spa").every((entry) => entry.data.stay === null), true);
 });
 
@@ -346,18 +345,22 @@ test("buildStayCharge: chọn đúng khoản kind = 'Stay'; null khi chỉ có k
   assert.equal(buildStayCharge([], rate), null);
 });
 
-test("findCageCode: trả mã đúng; null khi cageId rỗng, cages undefined hoặc không có chuồng khớp", () => {
-  const cages = [
-    { cageId: "c-1", code: "A1", species: "Dog", sizeGroup: "Small", isActive: true },
-    { cageId: "c-2", code: "B1", species: "Dog", sizeGroup: "Medium", isActive: true },
-  ];
-  assert.equal(findCageCode(cages, "c-1"), "A1");
-  assert.equal(findCageCode(cages, "c-2"), "B1");
-  assert.equal(findCageCode(cages, null), null);
-  assert.equal(findCageCode(cages, undefined), null);
-  assert.equal(findCageCode(cages, ""), null);
-  assert.equal(findCageCode(undefined, "c-1"), null);
-  assert.equal(findCageCode(cages, "c-999"), null);
+test("Lịch đã cân, đã thu tiền chỉ được bàn giao vào đúng chuồng trống, đang dùng, cùng loài và nhóm của lịch", () => {
+  const data = createMockCheckInEntries(NOW).find(({ data }) => data.appointment.appointmentId === ids.hotelGau).data;
+  assert.equal(getHotelCheckInGate(data).ready, true);
+  for (const cage of [
+    null, { ...data.cage, cageId: "other" }, { ...data.cage, isActive: false },
+    { ...data.cage, occupant: { petName: "Bông" } }, { ...data.cage, species: "Cat" },
+    { ...data.cage, sizeGroup: "Large" },
+  ]) {
+    assert.equal(getHotelCheckInGate({ ...data, cage }).ready, false);
+  }
+  assert.equal(getHotelCheckInGate({ ...data, appointment: { ...data.appointment, cageId: null } }).ready, false);
+  const grown = { ...data, appointment: { ...data.appointment, actualWeightKg: 26, sizeGroup: "Large" } };
+  const issue = getHotelCheckInGate(grown);
+  assert.equal(issue.ready, false);
+  assert.match(issue.reason, /nhóm Nhỏ.*nhóm Lớn/);
+  assert.equal(getHotelCheckInGate({ ...grown, cage: { ...data.cage, sizeGroup: "Large" } }).ready, true);
 });
 
 test("getHotelCheckInGate: stay = null trả ready = false kèm STAY_MISSING_LOCK_REASON", () => {

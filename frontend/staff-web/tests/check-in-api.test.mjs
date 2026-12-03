@@ -3,6 +3,7 @@ import { createServer } from "node:http";
 import test, { after, before } from "node:test";
 import { apiClient } from "../lib/api/client.ts";
 import { ApiError } from "../lib/api/errors.ts";
+import { confirmHotelHandoff, HotelHandoffBlocked } from "../features/reception-check-in/hotel-handoff.ts";
 import {
   checkInAppointment,
   checkInHotelAppointment,
@@ -21,6 +22,7 @@ const NEEDS_CONFIRMATION = {
 
 const requests = [];
 let nextResponse = { status: 200, body: null };
+let routeResponse;
 let originalBaseURL;
 const originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
 
@@ -35,13 +37,14 @@ const server = createServer((request, response) => {
       contentType: request.headers["content-type"] ?? null,
       body: Buffer.concat(chunks),
     });
-    response.statusCode = nextResponse.status;
-    if (nextResponse.body === null) {
+    const result = routeResponse ? routeResponse(url, request.method) : nextResponse;
+    response.statusCode = result.status;
+    if (result.body === null) {
       response.end();
       return;
     }
-    response.setHeader("Content-Type", nextResponse.status >= 400 ? "application/problem+json" : "application/json");
-    response.end(JSON.stringify(nextResponse.body));
+    response.setHeader("Content-Type", result.status >= 400 ? "application/problem+json" : "application/json");
+    response.end(JSON.stringify(result.body));
   });
 });
 
@@ -65,6 +68,50 @@ function reply(status, body = null) {
 }
 
 const jsonBody = (request) => JSON.parse(request.body.toString("utf8"));
+
+test("Bàn giao đọc lại lịch, hồ sơ, thanh toán và mọi trang chuồng trước khi POST", async (t) => {
+  const appointment = { appointmentId: APPOINTMENT_ID, type: "Hotel", status: "Confirmed", petId: "pet", cageId: "assigned", sizeGroup: "Large", actualWeightKg: 26 };
+  const pet = { petId: "pet", name: "Rin", species: "Dog" };
+  const cage = { cageId: "assigned", code: "L2", species: "Dog", sizeGroup: "Large", isActive: true };
+  const payment = { kind: "Stay", status: "Paid" };
+  const shown = { appointment, pet, cage, stay: { payment, rate: null } };
+  let latestAppointment = appointment;
+  let latestCage = cage;
+  let latestPayment = payment;
+  let cageLookupStatus = 200;
+  const pages = [];
+  routeResponse = (url, method) => {
+    if (url.pathname.endsWith("/check-in") && method === "POST") return { status: 200, body: { status: "InStay" } };
+    if (url.pathname.endsWith("/payments")) return { status: 200, body: [latestPayment] };
+    if (url.pathname.endsWith("/pets/pet")) return { status: 200, body: pet };
+    if (url.pathname.endsWith("/cages")) {
+      const page = Number(url.searchParams.get("page"));
+      pages.push(page);
+      return { status: cageLookupStatus, body: { page, pageSize: 100, total: 101, items: page === 1 ? [{ ...cage, cageId: "other" }] : [latestCage] } };
+    }
+    return { status: 200, body: latestAppointment };
+  };
+  t.after(() => { routeResponse = undefined; });
+  const posts = () => requests.filter((request) => request.method === "POST").length;
+  requests.length = 0;
+  latestCage = { ...cage, sizeGroup: "Medium" };
+  await assert.rejects(() => confirmHotelHandoff(shown), (err) => err instanceof HotelHandoffBlocked && /nhóm Vừa.*nhóm Lớn/.test(err.message));
+  latestCage = cage;
+  latestAppointment = { ...appointment, cageId: "replacement" };
+  await assert.rejects(() => confirmHotelHandoff(shown), HotelHandoffBlocked);
+  latestAppointment = appointment;
+  latestPayment = { ...payment, status: "Unpaid" };
+  await assert.rejects(() => confirmHotelHandoff(shown), HotelHandoffBlocked);
+  latestPayment = payment;
+  cageLookupStatus = 503;
+  await assert.rejects(() => confirmHotelHandoff(shown), ApiError);
+  assert.equal(posts(), 0);
+  cageLookupStatus = 200;
+  pages.length = 0;
+  assert.deepEqual(await confirmHotelHandoff(shown), { status: "InStay" });
+  assert.deepEqual(pages, [1, 2]);
+  assert.equal(posts(), 1);
+});
 
 test("checkInAppointment gửi POST /check-in với { actualWeightKg } và trả kết quả đối chiếu", async () => {
   const body = { status: "Received", weightCheck: NEEDS_CONFIRMATION };

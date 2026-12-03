@@ -62,15 +62,38 @@ export function HotelStayPaymentStep({ stay, appointment, canCollect, isHighligh
   );
 }
 
-export function HotelCageStep({ petName, cageCode }: { petName: string; cageCode: string | null }) {
+type HotelCageStepProps = {
+  petName: string;
+  cageCode: string | null;
+  issue: string | null;
+  loading: boolean;
+  onRefresh: () => void;
+};
+
+export function HotelCageStep({ petName, cageCode, issue, loading, onRefresh }: HotelCageStepProps) {
+  if (loading) return <p role="status" className="text-sm text-muted">Đang kiểm tra chuồng đã gán…</p>;
+  if (issue || !cageCode) {
+    return (
+      <div className={`${STEP_BOX_CLASS} border-warning-line bg-apricot-50`}>
+        <Icon name="alert" className="size-[18px] shrink-0 text-apricot-700" />
+        <div className="min-w-0 grow basis-56">
+          <div className="font-semibold">Chưa thể bàn giao thú cưng</div>
+          <p className="mt-1 text-sm">{issue}</p>
+          <p className="mt-1 text-xs text-muted">
+            Báo quản lý mã lịch để kiểm tra và phân bổ lại chuồng trong mục Đổi lịch.
+            {" Nếu đã qua giờ nhận dự kiến, quản lý cần thống nhất giờ nhận mới với khách khi đổi lịch."}
+          </p>
+        </div>
+        <Button variant="secondary" size="sm" onClick={onRefresh}>Kiểm tra lại</Button>
+      </div>
+    );
+  }
   return (
     <div className={`${STEP_BOX_CLASS} border-line`}>
       <TodoMark />
       <div className="min-w-0 grow">
-        <div className="font-semibold">{cageCode !== null ? `Đưa bé vào chuồng ${cageCode}` : "Đưa bé vào chuồng"}</div>
-        <div className="text-xs text-muted">
-          {cageCode !== null ? `Lịch chuyển sang Đang lưu trú, chuồng ${cageCode} hiển thị đang chứa ${petName}.` : "Lịch chuyển sang Đang lưu trú."}
-        </div>
+        <div className="font-semibold">{`Đưa bé vào chuồng ${cageCode}`}</div>
+        <div className="text-xs text-muted">{`Lịch chuyển sang Đang lưu trú, chuồng ${cageCode} hiển thị đang chứa ${petName}.`}</div>
       </div>
     </div>
   );
