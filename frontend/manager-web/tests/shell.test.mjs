@@ -35,7 +35,7 @@ test("màn đăng nhập không dùng khung quản lý và không lộ menu", as
   assert.equal(response.status, 200);
   const html = await response.text();
   assert.match(html, /<html[^>]*lang="vi"/);
-  assert.match(html, /<title>Web Quản lý \| Spa thú cưng<\/title>/);
+  assert.match(html, /<title>Đăng nhập \| Web Quản lý \| Spa thú cưng<\/title>/);
   assert.doesNotMatch(html, /href="#main-content"/);
   assert.doesNotMatch(html, /aria-label="Menu quản lý"/);
 });

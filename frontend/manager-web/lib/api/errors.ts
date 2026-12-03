@@ -12,7 +12,6 @@ export const BACKEND_ERROR_CODES = [
   "STAFF_CONFLICT",
   "CAGE_CONFLICT",
   "INVALID_TRANSITION",
-  "APPOINTMENT_CHANGED",
   "CHANGE_WINDOW_CLOSED",
   "PHOTO_REQUIRED",
   "SERVICES_INCOMPLETE",
@@ -29,7 +28,8 @@ export const BACKEND_ERROR_CODES = [
   "RATE_LIMITED",
 ] as const;
 
-export type ErrorCode = (typeof ERROR_CODES)[number];
+export { BACKEND_ERROR_CODES as ERROR_CODES };
+export type ErrorCode = (typeof BACKEND_ERROR_CODES)[number];
 
 export type ErrorEnvelope = {
   status: number;
@@ -49,7 +49,7 @@ export function isErrorEnvelope(data: unknown): data is ErrorEnvelope {
   );
 }
 
-export type ApiErrorKind = "http" | "network" | "configuration" | "unknown";
+export type ApiErrorKind = "http" | "network" | "configuration" | "local" | "unknown";
 
 export class ApiError extends Error {
   readonly kind: ApiErrorKind;
@@ -109,6 +109,13 @@ export const ERROR_MESSAGES = {
 
 export const PENDING_APPOINTMENT_CHANGED_MESSAGE = "Lịch hẹn đã thay đổi. Kiểm tra thông tin và đề xuất mới trước khi tiếp tục.";
 
+// The preflight GET succeeded, but the item changed since the manager reviewed it.
+export class PendingAppointmentChanged extends ApiError {
+  constructor() {
+    super({ kind: "local", detail: PENDING_APPOINTMENT_CHANGED_MESSAGE });
+  }
+}
+
 export function isForbiddenError(error: unknown) {
   const apiError = toApiError(error);
   return apiError.status === 403 && (apiError.code === null || apiError.code === "FORBIDDEN");
@@ -124,6 +131,7 @@ export function getErrorMessage(error: unknown): string {
   if (apiError.kind === "configuration") {
     return process.env.NODE_ENV === "development" ? apiError.message : ERROR_MESSAGES.server;
   }
+  if (apiError instanceof PendingAppointmentChanged) return PENDING_APPOINTMENT_CHANGED_MESSAGE;
   if (apiError.kind === "network") return ERROR_MESSAGES.network;
   if (apiError.kind === "unknown" || apiError.status === null || apiError.status >= 500) {
     return ERROR_MESSAGES.server;

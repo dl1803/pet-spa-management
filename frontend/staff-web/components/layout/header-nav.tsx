@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useRef } from "react";
 import { Icon, type IconName } from "@/components/icons";
 import type { StaffRole } from "@/lib/api/types";
 import { STAFF_ROLE_LABELS } from "@/lib/labels";
@@ -89,11 +90,31 @@ export function HeaderNav({ pathname, role, accountName, pending = false, unread
   const showNotifications = canSee(NOTIFICATION_ITEM, role);
   const notificationsActive = isUnder(pathname, NOTIFICATION_ITEM.href);
   const unread = unreadNotifications ?? 0;
+  const navRef = useRef<HTMLElement>(null);
+  const activeRef = useRef<HTMLAnchorElement>(null);
+
+  useEffect(() => {
+    const nav = navRef.current;
+    const active = activeRef.current;
+    if (!nav || !active) return;
+    function revealActive() {
+      if (!nav || !active) return;
+      const bounds = nav.getBoundingClientRect();
+      const item = active.getBoundingClientRect();
+      if (item.left < bounds.left) nav.scrollLeft += item.left - bounds.left;
+      else if (item.right > bounds.right) nav.scrollLeft += item.right - bounds.right;
+    }
+    revealActive();
+    const observer = new ResizeObserver(revealActive);
+    observer.observe(nav);
+    return () => observer.disconnect();
+  }, [pathname, role]);
 
   return (
     <>
       {navItems.length > 0 && (
         <nav
+          ref={navRef}
           aria-label="Menu nhân viên"
           className="flex min-w-0 items-center gap-0.5 overflow-x-auto [scrollbar-color:var(--color-on-dark-muted)_transparent] [scrollbar-width:thin] max-[980px]:flex-1"
         >
@@ -103,11 +124,12 @@ export function HeaderNav({ pathname, role, accountName, pending = false, unread
               <Link
                 key={item.href}
                 href={item.href}
+                ref={active ? activeRef : undefined}
                 aria-current={active ? "page" : undefined}
                 className={`${navItemClass} ${active ? navItemActiveClass : navItemIdleClass}`}
               >
-                <Icon name={item.icon} className="max-[640px]:size-4" />
-                <span>{item.label}</span>
+                <Icon name={item.icon} className="size-[18px] shrink-0 max-[640px]:size-4" />
+                <span className="max-[360px]:max-w-[8ch] max-[360px]:whitespace-normal max-[360px]:leading-tight">{item.label}</span>
               </Link>
             );
           })}

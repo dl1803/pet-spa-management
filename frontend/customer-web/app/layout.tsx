@@ -19,7 +19,7 @@ const lora = Lora({
 });
 
 export const metadata: Metadata = {
-  title: "Spa thú cưng",
+  title: { default: "Spa thú cưng", template: "%s | Spa thú cưng" },
   description: "Chăm sóc và lưu trú cho chó, mèo, thỏ, chuột lang",
 };
 

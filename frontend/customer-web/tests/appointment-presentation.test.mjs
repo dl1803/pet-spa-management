@@ -14,7 +14,8 @@ const { AppointmentDetailScreen } = await import("../features/appointments/scree
 const { AppointmentsScreen } = await import("../features/appointments/screens/appointments-screen.tsx");
 const { HistoryCard } = await import("../features/history/components/history-card.tsx");
 const { appointmentKeys } = await import("../lib/queries/appointments.ts");
-const { markPastSpaSlots } = await import("../lib/queries/spa-slots.ts");
+const { notificationKeys } = await import("../lib/queries/notifications.ts");
+const { isBookableSpaSlot, markPastSpaSlots } = await import("../lib/queries/spa-slots.ts");
 
 test("giờ spa theo giờ cửa hàng khóa mốc đã tới dù API còn báo Available", () => {
   const date = "2026-12-02";
@@ -34,6 +35,10 @@ test("giờ spa theo giờ cửa hàng khóa mốc đã tới dù API còn báo 
     ["Past", "Past", "Full", "Available"]);
   assert.equal(markPastSpaSlots(slots, "2026-12-03", now).slots[0].status, "Available");
   assert.equal(slots.slots[0].status, "Available");
+  assert.equal(isBookableSpaSlot(slots, date, "10:00", now - 1), true);
+  assert.equal(isBookableSpaSlot(slots, date, "10:00", now), false);
+  assert.equal(isBookableSpaSlot(slots, date, "11:00", now), false);
+  assert.equal(isBookableSpaSlot(undefined, date, "12:00", now), false);
 });
 
 const hotel = {
@@ -49,11 +54,12 @@ const hotel = {
   createdAt: "2026-12-01T16:00:00+07:00",
 };
 
-function render(element, appointment = hotel, payments = []) {
+function render(element, appointment = hotel, payments = [], data = []) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
   queryClient.setQueryData(appointmentKeys.list({}), [appointment]);
   queryClient.setQueryData(appointmentKeys.detail(appointment.appointmentId), appointment);
   queryClient.setQueryData(appointmentKeys.payments(appointment.appointmentId), payments);
+  for (const [key, value] of data) queryClient.setQueryData(key, value);
   return renderToStaticMarkup(
     h(QueryClientProvider, { client: queryClient }, h(ToastProvider, null,
       h(AppRouterContext.Provider, { value: {} },
@@ -115,6 +121,19 @@ test("an unpaid completed spa appointment still offers online payment", () => {
   ]);
   assert.match(html, /28\.000đ/);
   assert.match(html, /Thanh toán trực tuyến/);
+});
+
+test("a cancelled spa only shows confirmation when evidenced, independently of staff assignment", () => {
+  const appointment = { ...hotel, type: "Spa", status: "Cancelled", actualCheckOut: null,
+    staff: [{ staffId: "assigned", isHolding: false, assignedAt: hotel.createdAt }] };
+  const key = notificationKeys.progress(appointment.appointmentId);
+  const confirmed = render(h(AppointmentDetailScreen), appointment, [], [[key, [{ type: "ConfirmedAssigned" }]]]);
+  assert.match(confirmed, /Đã xác nhận/);
+  const pending = render(h(AppointmentDetailScreen), appointment, [], [[key, []]]);
+  assert.doesNotMatch(pending, /Đã xác nhận|Đã tiếp nhận/);
+  const received = render(h(AppointmentDetailScreen), { ...appointment, cancelReason: "CostNotConfirmed" }, [], [[key, []]]);
+  assert.match(received, /Đã tiếp nhận/);
+  assert.doesNotMatch(received, /Đang thực hiện/);
 });
 
 test("customer shell puts a skip link before the header with a keyboard-focusable target", () => {

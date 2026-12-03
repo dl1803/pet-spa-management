@@ -19,7 +19,7 @@ const lora = Lora({
 });
 
 export const metadata: Metadata = {
-  title: "Web Nhân viên | Spa thú cưng",
+  title: { default: "Web Nhân viên | Spa thú cưng", template: "%s | Web Nhân viên | Spa thú cưng" },
   description: "Ứng dụng dành cho lễ tân và nhân viên spa.",
 };
 

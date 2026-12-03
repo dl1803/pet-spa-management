@@ -35,7 +35,7 @@ test("màn đăng nhập không dùng khung nhân viên và không lộ menu", a
   assert.equal(response.status, 200);
   const html = await response.text();
   assert.match(html, /<html[^>]*lang="vi"/);
-  assert.match(html, /<title>Web Nhân viên \| Spa thú cưng<\/title>/);
+  assert.match(html, /<title>Đăng nhập \| Web Nhân viên \| Spa thú cưng<\/title>/);
   assert.doesNotMatch(html, /href="#main-content"/);
   assert.doesNotMatch(html, /aria-label="Menu nhân viên"/);
   assert.doesNotMatch(html, /Chưa đăng nhập/);

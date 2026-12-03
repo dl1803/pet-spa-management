@@ -9,8 +9,20 @@ const render = (role, pathname = null, extra = {}) =>
 
 function menuLabels(html) {
   const nav = html.match(/<nav\b[^>]*aria-label="Menu nhân viên"[\s\S]*?<\/nav>/)?.[0] ?? "";
-  return [...nav.matchAll(/<span>([^<]+)<\/span>/g)].map((match) => match[1]);
+  return [...nav.matchAll(/<span\b[^>]*>([^<]+)<\/span>/g)].map((match) => match[1]);
 }
+
+test("mọi biểu tượng menu đều có kích thước ở cả hai phía mốc 640px", () => {
+  for (const role of ["Receptionist", "SpaStaff"]) {
+    const nav = render(role).match(/<nav\b[^>]*>[\s\S]*?<\/nav>/)[0];
+    const icons = [...nav.matchAll(/<svg\b[^>]*class="([^"]*)"/g)];
+    assert.equal(icons.length, role === "Receptionist" ? 7 : 3);
+    for (const [, classes] of icons) {
+      assert.match(classes, /(?:^|\s)size-\[18px\](?:\s|$)/);
+      assert.match(classes, /max-\[640px\]:size-4/);
+    }
+  }
+});
 
 test("chưa có vai trò: không hiện menu, thông báo hay menu tài khoản", () => {
   const html = render(null);
