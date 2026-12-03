@@ -8609,6 +8609,10 @@ var tests = new (string Name, Func<Task> Run)[]
             Check(wrongStatus.Stay.Status == invalidStatus && wrongStatus.Hotels.SaveCalls == 0, $"A rejected check-in must keep {invalidStatus} and save nothing.");
         }
 
+        var tooEarly = CreateHotelCheckInScenario(minutesAfterPlannedCheckIn: -61);
+        Check(await CodeAsync(tooEarly, receptionist) == ErrorCodes.InvalidTransition,
+            "A stay arriving earlier than the early check-in window must be INVALID_TRANSITION.");
+
         var expired = CreateHotelCheckInScenario(minutesAfterPlannedCheckIn: 30);
         Check(await CodeAsync(expired, receptionist) == ErrorCodes.InvalidTransition, "A stay past the hold time must be INVALID_TRANSITION.");
 
@@ -8624,7 +8628,7 @@ var tests = new (string Name, Func<Task> Run)[]
         var noPayment = CreateHotelCheckInScenario(stayPaid: null);
         Check(await CodeAsync(noPayment, receptionist) == ErrorCodes.PaymentNotDue, "A stay without a Stay payment must be PAYMENT_NOT_DUE.");
 
-        foreach (var rejected in new[] { expired, notWeighed, pending, unpaid, noPayment })
+        foreach (var rejected in new[] { tooEarly, expired, notWeighed, pending, unpaid, noPayment })
         {
             Check(rejected.Stay.Status == AppointmentStatus.Confirmed && rejected.Hotels.SaveCalls == 0,
                 "A rejected check-in must keep the stay Confirmed and save nothing.");
@@ -10683,6 +10687,25 @@ var tests = new (string Name, Func<Task> Run)[]
         using var scope = provider.CreateScope();
         Check(scope.ServiceProvider.GetRequiredService<SystemConfigService>() is not null,
             "SystemConfigService phải resolve được từ DI.");
+        return Task.CompletedTask;
+    }),
+    ("PaymentRepository.BuildListQuery: loại khoản Unpaid của lịch Cancelled khỏi danh sách công nợ", () =>
+    {
+        var dbOptions = new DbContextOptionsBuilder<AppDbContext>()
+            .UseNpgsql("Host=localhost;Database=petspa;Username=test;Password=test")
+            .Options;
+        using var db = new AppDbContext(dbOptions);
+        var repo = new PetSpa.Infrastructure.Persistence.Repositories.PaymentRepository(db);
+
+        var unpaidSql = repo.BuildListQuery(PaymentStatus.Unpaid).ToQueryString();
+        Check(unpaidSql.Contains("\"Status\"", StringComparison.Ordinal)
+                && unpaidSql.Contains("Cancelled", StringComparison.Ordinal),
+            "Unpaid payment query must exclude Cancelled appointments.");
+
+        var allSql = repo.BuildListQuery(null).ToQueryString();
+        Check(allSql.Contains("Paid", StringComparison.Ordinal)
+                && allSql.Contains("Cancelled", StringComparison.Ordinal),
+            "Unfiltered payment query must keep Paid payments and exclude Unpaid payments of Cancelled appointments.");
         return Task.CompletedTask;
     }),
 };
