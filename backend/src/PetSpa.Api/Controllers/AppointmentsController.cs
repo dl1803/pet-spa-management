@@ -80,7 +80,9 @@ public sealed class AppointmentsController(
         var result = await appointmentQueryService.ListAsync(
             User.ToCurrentUser(), query.Type, query.Status, query.PetId, query.Page, query.PageSize, query.Date, ct, query.Overdue);
 
-        var items = result.Items.Select(i => AppointmentResponse.From(i.Appointment, i.PetName, i.CustomerName)).ToList();
+        var items = result.Items
+            .Select(i => AppointmentResponse.From(i.Appointment, i.PetName, i.CustomerName, i.CageCode))
+            .ToList();
         return Ok(new PagedResult<AppointmentResponse>(items, result.Page, result.PageSize, result.Total));
     }
 

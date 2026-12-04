@@ -1890,6 +1890,7 @@ components:
         plannedCheckOut: { type: string, format: date-time, nullable: true, description: Chỉ lịch Hotel. }
         actualCheckOut: { type: string, format: date-time, nullable: true, description: Chỉ lịch Hotel. }
         cageId: { type: string, format: uuid, nullable: true, description: Chỉ lịch Hotel. }
+        cageCode: { type: string, nullable: true, description: Mã chuồng hiển thị (chỉ lịch Hotel khi đã xếp chuồng). }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
     AppointmentPage:
