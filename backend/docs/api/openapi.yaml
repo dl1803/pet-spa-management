@@ -741,7 +741,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
-          description: "INVALID_TRANSITION; PAYMENT_NOT_DUE (lưu trú: chưa thanh toán tiền lưu trú); COST_CONFIRMATION_PENDING."
+          description: "INVALID_TRANSITION; PAYMENT_NOT_DUE (lưu trú: chưa thanh toán tiền lưu trú); COST_CONFIRMATION_PENDING; CAGE_CONFLICT (lưu trú: chuồng đã phân không còn phù hợp sau khi đổi nhóm kích cỡ)."
           content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
   /appointments/{id}/weight-check:
     post:
@@ -1638,7 +1638,7 @@ components:
     SlotStatus:
       type: string
       enum: [Available, Full, NotAccepted]
-      description: "NotAccepted: muộn hơn mốc bắt đầu muộn nhất của dịch vụ."
+      description: "NotAccepted: muộn hơn mốc bắt đầu muộn nhất của dịch vụ hoặc mốc giờ đã qua."
     CostConfirmationStatus: { type: string, enum: [Pending, Accepted, Rejected, Expired] }
     # ── Xác thực & tài khoản ──
     RegisterRequest:
@@ -1945,6 +1945,10 @@ components:
               allOf: [{ $ref: '#/components/schemas/CostConfirmation' }]
               nullable: true
               description: Yêu cầu xác nhận chi phí đang Pending (tối đa một mỗi lịch).
+            hasValidBeforePhoto:
+              type: boolean
+              nullable: true
+              description: Chỉ lịch Spa; true nếu thú cưng có ảnh Before gần nhất trong Photo.ValidityDays ngày tính đến hiện tại, null với lịch lưu trú.
     UpdateAppointmentRequest:
       type: object
       description: "Spa: slotStart, petId, serviceIds. Lưu trú: plannedCheckIn, plannedCheckOut, petId. Không có status, amount. `staffIds`, `cageId`, `confirmOutOfShift` chỉ QL gửi, KH gửi thì bị bỏ qua (đề xuất)."

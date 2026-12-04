@@ -30,6 +30,10 @@ public sealed class AppointmentPhotoRepository(AppDbContext db) : IAppointmentPh
             .ToListAsync(ct);
 
     public Task<DateTimeOffset?> FindLatestBeforePhotoUploadedAtByPetAsync(Guid petId, CancellationToken ct = default) =>
+        FindLatestBeforePhotoUploadedAtByPetAsync(db, petId, ct);
+
+    internal static Task<DateTimeOffset?> FindLatestBeforePhotoUploadedAtByPetAsync(
+        AppDbContext db, Guid petId, CancellationToken ct = default) =>
         (from photo in db.Set<AppointmentPhoto>().AsNoTracking()
          join appointment in db.Set<Appointment>().AsNoTracking() on photo.AppointmentId equals appointment.AppointmentId
          where appointment.PetId == petId && photo.Kind == PhotoKind.Before
@@ -42,7 +46,10 @@ public sealed class AppointmentPhotoRepository(AppDbContext db) : IAppointmentPh
             .AsNoTracking()
             .AnyAsync(p => p.AppointmentId == appointmentId && p.Kind == kind, ct);
 
-    public async Task<int> GetValidityDaysAsync(CancellationToken ct = default)
+    public Task<int> GetValidityDaysAsync(CancellationToken ct = default) =>
+        GetValidityDaysAsync(db, ct);
+
+    internal static async Task<int> GetValidityDaysAsync(AppDbContext db, CancellationToken ct = default)
     {
         const int defaultValidityDays = 7;
 

@@ -124,11 +124,20 @@ public sealed class CheckInService(
                 ?? throw new BusinessException(ErrorCodes.NotFound);
             var stay = found.Appointment;
 
+            var now = DateTimeOffset.UtcNow;
             var holdMinutes = await assignments.GetHoldMinutesAsync(ct);
-            if (DateTimeOffset.UtcNow > stay.PlannedCheckIn.AddMinutes(holdMinutes))
+            if (now > stay.PlannedCheckIn.AddMinutes(holdMinutes) || now < stay.PlannedCheckIn.AddMinutes(-EarlyCheckInWindowMinutes))
                 throw new BusinessException(ErrorCodes.InvalidTransition);
 
             await EnsureHotelCheckInCostAndPaymentAsync(stay, ct);
+
+            var cage = stay.CageId is { } cageId
+                ? await hotelAssignments.FindCageAsync(cageId, ct)
+                : null;
+            if (!stay.IsCageSuitable(cage, found.Species))
+                throw new BusinessException(
+                    ErrorCodes.CageConflict,
+                    "Chuồng đã phân không còn phù hợp với loài hoặc nhóm kích cỡ hiện tại của thú cưng, cần phân bổ lại chuồng trước khi tiếp nhận.");
 
             stay.CheckIn();
             await hotelAssignments.UpdateHotelAppointmentAsync(stay, ct);
