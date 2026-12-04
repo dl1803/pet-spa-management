@@ -41,7 +41,7 @@ public sealed class AppointmentQueryRepository(AppDbContext db, ShopTimeZone sho
             .Take(pageSize)
             .ToListAsync(ct);
 
-        var items = rows.Select(r => new AppointmentListItem(r.Appointment, r.PetName, r.CustomerName)).ToList();
+        var items = await MapListItemsAsync(rows.Select(r => (r.Appointment, r.PetName, r.CustomerName)), ct);
         return new PagedResult<AppointmentListItem>(items, page, pageSize, total);
     }
 
@@ -75,7 +75,7 @@ public sealed class AppointmentQueryRepository(AppDbContext db, ShopTimeZone sho
             .Take(pageSize)
             .ToListAsync(ct);
 
-        var items = rows.Select(r => new AppointmentListItem(r.Appointment, r.PetName, r.CustomerName)).ToList();
+        var items = await MapListItemsAsync(rows.Select(r => (r.Appointment, r.PetName, r.CustomerName)), ct);
         return new PagedResult<AppointmentListItem>(items, page, pageSize, total);
     }
 
@@ -114,7 +114,7 @@ public sealed class AppointmentQueryRepository(AppDbContext db, ShopTimeZone sho
             .Take(pageSize)
             .ToListAsync(ct);
 
-        var items = rows.Select(r => new AppointmentListItem(r.Appointment, r.PetName, r.CustomerName)).ToList();
+        var items = await MapListItemsAsync(rows.Select(r => (r.Appointment, r.PetName, r.CustomerName)), ct);
         return new PagedResult<AppointmentListItem>(items, page, pageSize, total);
     }
 
@@ -150,8 +150,20 @@ public sealed class AppointmentQueryRepository(AppDbContext db, ShopTimeZone sho
 
         // Dịch vụ và nhân viên chỉ có ở lịch spa.
         if (row.Appointment is not SpaAppointment)
+        {
+            string? cageCode = null;
+            if (row.Appointment is HotelAppointment { CageId: { } cageId })
+            {
+                cageCode = await db.Set<Cage>().AsNoTracking()
+                    .Where(c => c.CageId == cageId)
+                    .Select(c => c.Code)
+                    .FirstOrDefaultAsync(ct);
+            }
+
             return new AppointmentDetailData(
-                row.Appointment, row.OwnerUserId, row.PetName, [], [], row.CustomerName, pendingConfirmation);
+                row.Appointment, row.OwnerUserId, row.PetName, [], [], row.CustomerName, pendingConfirmation,
+                CageCode: cageCode);
+        }
 
         var serviceRows = await (
             from s in db.Set<AppointmentService>().AsNoTracking()
@@ -234,6 +246,34 @@ public sealed class AppointmentQueryRepository(AppDbContext db, ShopTimeZone sho
             .Select(h => h.AppointmentId);
 
         return appointments.Where(a => overdueStayIds.Contains(a.AppointmentId));
+    }
+
+    private async Task<List<AppointmentListItem>> MapListItemsAsync(
+        IEnumerable<(Appointment Appointment, string PetName, string CustomerName)> rows,
+        CancellationToken ct)
+    {
+        var rowList = rows.ToList();
+        var cageIds = rowList
+            .Select(r => r.Appointment)
+            .OfType<HotelAppointment>()
+            .Where(h => h.CageId is not null)
+            .Select(h => h.CageId!.Value)
+            .Distinct()
+            .ToList();
+
+        var cageCodes = cageIds.Count == 0
+            ? new Dictionary<Guid, string>()
+            : await db.Set<Cage>().AsNoTracking()
+                .Where(c => cageIds.Contains(c.CageId))
+                .ToDictionaryAsync(c => c.CageId, c => c.Code, ct);
+
+        return rowList.Select(r => new AppointmentListItem(
+            r.Appointment,
+            r.PetName,
+            r.CustomerName,
+            r.Appointment is HotelAppointment { CageId: { } cageId } && cageCodes.TryGetValue(cageId, out var code)
+                ? code
+                : null)).ToList();
     }
 }
 

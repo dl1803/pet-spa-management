@@ -10717,6 +10717,26 @@ var tests = new (string Name, Func<Task> Run)[]
             "Unfiltered payment query must keep Paid payments and exclude Unpaid payments of Cancelled appointments.");
         return Task.CompletedTask;
     }),
+    ("AppointmentResponse.From và AppointmentDetailResponse.From: trả cageCode cho lịch lưu trú khi có chuồng", () =>
+    {
+        var stay = WeightTestHotel(Guid.NewGuid(), SizeGroup.Small, AppointmentStatus.Confirmed);
+        stay.CageId = Guid.NewGuid();
+
+        var withCage = AppointmentResponse.From(stay, "Milo", "Nguyễn Văn An", "B1");
+        Check(withCage.CageId == stay.CageId && withCage.CageCode == "B1",
+            "AppointmentResponse.From must map CageCode when provided.");
+
+        var withoutCage = AppointmentResponse.From(stay, "Milo", "Nguyễn Văn An");
+        Check(withoutCage.CageCode is null,
+            "AppointmentResponse.From must default CageCode to null when omitted.");
+
+        var detail = AppointmentDetailResponse.From(
+            new AppointmentDetailData(stay, Guid.NewGuid(), "Milo", [], [], "Nguyễn Văn An", CageCode: "B1"));
+        Check(detail.CageId == stay.CageId && detail.CageCode == "B1",
+            "AppointmentDetailResponse.From must map CageCode for hotel appointments.");
+
+        return Task.CompletedTask;
+    }),
 };
 
 var failures = 0;
