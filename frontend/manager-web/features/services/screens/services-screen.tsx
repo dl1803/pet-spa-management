@@ -12,9 +12,10 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { isForbiddenError } from "@/lib/api/errors";
 import type { Service, ServiceRequest } from "@/lib/api/types";
 import { useCreateService, useServices, useSetServiceStatus, useUpdateService } from "@/lib/queries/services";
+import { useSystemConfig } from "@/lib/queries/system-config";
 import { ServiceForm } from "../components/service-form";
 import { ServiceTable } from "../components/service-table";
-import { SLOT_TIMES, countServices } from "../forms";
+import { countServices } from "../forms";
 
 type DrawerState = { mode: "create" } | { mode: "edit"; service: Service } | null;
 
@@ -32,6 +33,8 @@ export function ServicesScreen({ initialDrawer = null, initialStopping = null }:
   const setStatus = useSetServiceStatus();
   const [drawer, setDrawer] = useState<DrawerState>(initialDrawer);
   const [stopping, setStopping] = useState<Service | null>(initialStopping);
+  const config = useSystemConfig(drawer !== null);
+  const slotTimes = config.data?.settings["Booking.SlotTimes"];
 
   const saving = drawer?.mode === "edit" ? updateService : createService;
 
@@ -157,14 +160,19 @@ export function ServicesScreen({ initialDrawer = null, initialStopping = null }:
           title={drawer.mode === "edit" ? `Sửa dịch vụ: ${drawer.service.name}` : "Thêm dịch vụ"}
           onClose={closeDrawer}
         >
-          <ServiceForm
+          {slotTimes ? <ServiceForm
             service={drawer.mode === "edit" ? drawer.service : undefined}
-            slotTimes={SLOT_TIMES}
+            slotTimes={slotTimes}
             onSubmit={handleSave}
             onCancel={closeDrawer}
             isSubmitting={saving.isPending}
             submitError={saving.error}
-          />
+          /> : config.error ? (
+            <div className="space-y-3 px-6 py-5">
+              <ErrorAlert error={config.error} />
+              <Button variant="secondary" onClick={() => void config.refetch()}>Thử tải lại mốc giờ</Button>
+            </div>
+          ) : <p className="px-6 py-5" role="status">Đang tải mốc giờ đặt lịch…</p>}
         </Drawer>
       )}
 

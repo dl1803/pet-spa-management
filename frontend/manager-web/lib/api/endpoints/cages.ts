@@ -13,8 +13,8 @@ export type ListCagesParams = {
 };
 
 // GET /cages (listCages): Lễ tân và Quản lý xem danh sách chuồng kèm tình trạng trống / đang chứa (BR-21).
-export async function listCages(params: ListCagesParams = {}) {
-  const { data } = await apiClient.get<CagePage>("/cages", { params });
+export async function listCages(params: ListCagesParams = {}, signal?: AbortSignal) {
+  const { data } = await apiClient.get<CagePage>("/cages", { params, signal });
   return data;
 }
 

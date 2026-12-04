@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useId } from "react";
 import type { UseFormRegister } from "react-hook-form";
 import { Alert } from "@/components/feedback/alert";
@@ -8,6 +9,7 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Field, describedBy } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { SIZE_GROUP_LABELS, SPECIES_LABELS } from "@/lib/labels";
+import { ROUTES, withQuery } from "@/lib/routes";
 import {
   PRICING_SLOTS,
   SPECIES_SIZE_GROUPS,
@@ -113,7 +115,8 @@ export function HotelPricingPanel({ register, problems, lateFeeError, submitErro
                 />
               </Field>
               <p className="mt-3 text-xs text-muted">
-                Miễn phí 30 phút đầu sau giờ trả dự kiến. Từ phút thứ 31, mỗi 60 phút tính 1 lần.
+                Xem thời gian miễn phí và độ dài mỗi kỳ tính phí trong{" "}
+                <Link href={withQuery(ROUTES.config, { group: "hotel" })} className="font-semibold underline">Cấu hình lưu trú</Link>.
               </p>
             </CardBody>
           </Card>

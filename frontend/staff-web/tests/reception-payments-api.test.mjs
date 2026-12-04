@@ -186,8 +186,12 @@ test("loadCounterPayments: chỉ giữ khoản đến hạn, gắn loài, giá g
   const listCalls = requests.filter((item) => item.pathname === "/api/v1/appointments");
   assert.equal(listCalls.length, 3);
   assert.ok(listCalls.every((item) => item.query.pageSize === "100"));
-  assert.match(listCalls[0].query.date, /^\d{4}-\d{2}-\d{2}$/);
-  assert.equal(listCalls[2].query.date, undefined);
+  const dueQueries = new Map(listCalls.map(({ query }) => [`${query.type}|${query.status}`, query]));
+  assert.deepEqual([...dueQueries.keys()].sort(), ["Hotel|Confirmed", "Hotel|InStay", "Spa|Completed"]);
+  const spaDate = dueQueries.get("Spa|Completed").date;
+  assert.match(spaDate, /^\d{4}-\d{2}-\d{2}$/);
+  assert.equal(dueQueries.get("Hotel|Confirmed").date, spaDate);
+  assert.equal(dueQueries.get("Hotel|InStay").date, undefined);
   assert.equal(requests.filter((item) => item.method !== "GET").length, 0);
 });
 

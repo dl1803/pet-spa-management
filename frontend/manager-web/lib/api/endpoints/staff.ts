@@ -8,8 +8,8 @@ export type ListStaffParams = {
 };
 
 // GET /staff (listStaff): chỉ Quản lý; gồm cả tài khoản đã vô hiệu hóa, sắp theo họ tên.
-export async function listStaff(params: ListStaffParams) {
-  const { data } = await apiClient.get<StaffPage>("/staff", { params });
+export async function listStaff(params: ListStaffParams, signal?: AbortSignal) {
+  const { data } = await apiClient.get<StaffPage>("/staff", { params, signal });
   return data;
 }
 

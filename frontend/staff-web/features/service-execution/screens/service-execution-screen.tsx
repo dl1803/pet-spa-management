@@ -89,6 +89,7 @@ function LiveExecution({ appointmentId }: { appointmentId: string }) {
       key={appointmentId}
       data={{ appointment: detail.data, pet: pet.data, photos: photos.data }}
       todayKey={getStoreDateKey(now)}
+      reloadPhotos={async () => (await photos.refetch({ cancelRefetch: false })).isSuccess}
       onCompleted={() => router.push(ROUTES.workHistory)}
     />
   );

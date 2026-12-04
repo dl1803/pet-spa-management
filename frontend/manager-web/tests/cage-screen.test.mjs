@@ -20,14 +20,13 @@ test("khung chờ của Suspense: có tiêu đề Chuồng và giá lưu trú v�
 
 test("menu: Lịch hẹn, Chuồng & giá và Khách bị khóa là liên kết", () => {
   const html = renderToStaticMarkup(React.createElement(SidebarNav, { pathname: "/", pendingCount: null }));
-  assert.equal(count(html, /<a\b/g), 8);
-  assert.equal(count(html, /aria-disabled="true"/g), 2);
+  assert.equal(count(html, /<a\b/g), 10);
+  assert.equal(count(html, /aria-disabled="true"/g), 0);
   assert.match(html, /<a\b[^>]*href="\/lich-hen"[^>]*>[\s\S]*?Lịch hẹn<\/a>/);
   assert.match(html, /<a\b[^>]*href="\/chuong-va-gia"[^>]*>[\s\S]*?Chuồng &amp; giá<\/a>/);
   assert.match(html, /<a\b[^>]*href="\/go-khoa-dat-lich"[^>]*>[\s\S]*?Khách bị khóa<\/a>/);
-  for (const label of ["Lịch làm việc", "Cấu hình"]) {
-    assert.match(html, new RegExp(`aria-disabled="true"[^>]*>[\\s\\S]*?${label}`), label);
-  }
+  assert.match(html, /<a\b[^>]*href="\/lich-lam-viec"[^>]*>[\s\S]*?Lịch làm việc<\/a>/);
+  assert.match(html, /<a\b[^>]*href="\/cau-hinh"[^>]*>[\s\S]*?Cấu hình<\/a>/);
 });
 
 test("menu: đang ở /chuong-va-gia thì chỉ mục Chuồng & giá được đánh dấu trang hiện tại", () => {

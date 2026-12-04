@@ -10,6 +10,7 @@ import {
   getCheckInPanel,
   getHotelCheckInGate,
   getRemainingSeconds,
+  getSpaCheckInOpensAt,
   isConflictError,
   isCostConfirmationPendingError,
   isNotFoundError,
@@ -43,6 +44,12 @@ import {
 const NOW = new Date("2026-11-08T02:00:00Z"); // 09:00 ngày 08/11/2026 ở cửa hàng
 const ids = MOCK_CHECK_IN_IDS;
 const rejection = async (promise) => promise.then(() => null, (error) => error);
+
+test("mốc lễ tân được tiếp nhận spa sớm hơn giờ hẹn đúng 60 phút", () => {
+  assert.equal(getSpaCheckInOpensAt("2026-12-04T15:00:00+07:00"), Date.parse("2026-12-04T14:00:00+07:00"));
+  assert.equal(getSpaCheckInOpensAt(null), null);
+  assert.equal(getSpaCheckInOpensAt("sai"), null);
+});
 
 test("parseWeightInput: nhận dấu phẩy hoặc chấm, loại chuỗi không phải số thập phân", () => {
   assert.equal(parseWeightInput("11,2"), 11.2);

@@ -83,7 +83,7 @@ export function HotelStayForm({
           </Field>
         </div>
         <p className="mt-3 text-xs text-muted">
-          Số đêm tính theo ngày nhận và ngày trả. Cửa hàng giữ chỗ tối đa 15 phút sau giờ nhận.
+          Số đêm tính theo ngày nhận và ngày trả. Cửa hàng giữ chỗ trong thời hạn quy định sau giờ nhận.
         </p>
         {children}
       </CardBody>

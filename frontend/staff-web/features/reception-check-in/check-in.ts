@@ -33,6 +33,14 @@ export const CHECK_IN_QUERY_KEY = ["check-in"] as const;
 
 export const NOT_CHECK_IN_STEP_MESSAGE = "Lịch này không còn ở bước tiếp nhận.";
 
+// Cùng mốc mở tiếp nhận với CheckInService. Giờ hết giữ chỗ do backend quyết định.
+const SPA_EARLY_CHECK_IN_MS = 60 * 60_000;
+
+export function getSpaCheckInOpensAt(slotStart: AppointmentDetail["slotStart"]) {
+  const start = slotStart ? Date.parse(slotStart) : NaN;
+  return Number.isFinite(start) ? start - SPA_EARLY_CHECK_IN_MS : null;
+}
+
 export type CheckInPanel =
   | { kind: "form" }
   | { kind: "pending"; confirmation: CostConfirmation }

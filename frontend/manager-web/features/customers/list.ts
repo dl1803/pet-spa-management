@@ -1,7 +1,7 @@
 // MW-09 – Khách hàng bị khóa tự đặt lịch (UI-Screens.md; FR-BOOK-07, BR-15).
 export const LOCKED_CUSTOMER_MESSAGES = {
   title: "Khách bị khóa tự đặt lịch",
-  subtitle: "Hệ thống tự khóa khi khách vắng mặt quá 3 lần trong 30 ngày. Gỡ khóa sau khi khách liên hệ hotline.",
+  subtitle: "Hệ thống tự khóa khi số lần vắng mặt vượt ngưỡng cấu hình. Gỡ khóa sau khi khách liên hệ hotline.",
   note: "Khi bị khóa, khách vẫn đặt lịch được qua lễ tân tại quầy hoặc hotline.",
   emptyTitle: "Không có khách nào bị khóa.",
   emptyDescription: "Khách vắng mặt quá 3 lần trong 30 ngày sẽ xuất hiện ở đây.",

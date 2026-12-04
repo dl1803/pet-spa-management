@@ -6,6 +6,6 @@ export const serviceKeys = {
   list: () => ["services", "list"] as const,
 };
 
-export function useServices() {
-  return useQuery({ queryKey: serviceKeys.list(), queryFn: () => listServices() });
+export function useServices(enabled = true) {
+  return useQuery({ queryKey: serviceKeys.list(), queryFn: () => listServices(), enabled });
 }

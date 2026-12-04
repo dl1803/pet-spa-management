@@ -32,14 +32,14 @@ test("HotelPricingPanel: bảng 11 dòng theo UI demo, mỗi dòng 2 ô nhập c
   assert.ok(!html.includes('role="alert"') && !html.includes("aria-invalid"));
 });
 
-test("HotelPricingPanel: khối Phí trả muộn có ô bắt buộc, mô tả mốc thời gian dạng chữ (không liên kết) và ghi chú áp dụng", () => {
+test("HotelPricingPanel: khối Phí trả muộn có ô bắt buộc, liên kết cấu hình lưu trú và ghi chú áp dụng", () => {
   const html = render(PricingHarness, {});
   assert.ok(html.includes("<h2>Phí trả muộn</h2>") && html.includes("Mức phí mỗi lần"));
   assert.match(html, /<input[^>]*id="[^"]*-late-fee"[^>]*aria-required="true"|<input[^>]*aria-required="true"[^>]*id="[^"]*-late-fee"/);
-  assert.ok(html.includes("Miễn phí 30 phút đầu sau giờ trả dự kiến. Từ phút thứ 31, mỗi 60 phút tính 1 lần."));
-  assert.ok(!html.includes("đổi tại Cấu hình"));
+  assert.match(html, /<a\b[^>]*href="\/cau-hinh\?group=hotel"[^>]*>Cấu hình lưu trú<\/a>/);
+  assert.doesNotMatch(html, /Miễn phí 30 phút đầu/);
   assert.ok(html.includes("Giá mới áp dụng cho lịch lưu trú tạo sau khi lưu. Tiền lưu trú = số đêm × (chỗ ở + thức ăn)."));
-  assert.ok(!html.includes("<a ") && !html.includes("<button"));
+  assert.ok(!html.includes("<button"));
 });
 
 test("HotelPricingPanel: dòng giá lỗi hiện thông báo đầu khối và đánh dấu đúng 2 ô của dòng đó; lỗi phí hiện dưới ô phí", () => {

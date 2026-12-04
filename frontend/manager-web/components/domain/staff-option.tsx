@@ -53,7 +53,7 @@ export function StaffOption({ staff, isSuggested, type, name, isSelected, onSele
       {staff.recentAssignmentCount !== undefined && (
         <span className="col-start-3 tabular-nums sm:col-start-auto sm:text-right">
           <b className="block text-[17px] leading-6">{staff.recentAssignmentCount}</b>
-          <small className="text-xs text-muted">lịch / 30 ngày</small>
+          <small className="text-xs text-muted">lịch trong kỳ</small>
         </span>
       )}
     </label>

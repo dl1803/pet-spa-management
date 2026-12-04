@@ -28,6 +28,7 @@ type ExecutionWorkspaceProps = {
   // Dữ liệu mới nhất của lịch (từ truy vấn); mỗi thao tác ghi xong thì truy vấn được làm mới và `data` đổi theo.
   data: ExecutionData;
   todayKey: string;
+  reloadPhotos: () => Promise<boolean>;
   // Gọi sau khi hoàn tất lịch thành công; màn cha chuyển sang Lịch sử công việc.
   onCompleted: () => void;
 };
@@ -41,7 +42,7 @@ type UploadState = { kind: PhotoKind; percent: number };
 type UploadFailure = { kind: PhotoKind; message: string };
 
 // SW-11 Thực hiện dịch vụ – UI-Screens.md. Mỗi thao tác gọi API thật; lý do khóa nút tính ở web, backend vẫn kiểm tra lại (409).
-export function ExecutionWorkspace({ data, todayKey, onCompleted }: ExecutionWorkspaceProps) {
+export function ExecutionWorkspace({ data, todayKey, reloadPhotos, onCompleted }: ExecutionWorkspaceProps) {
   const { showSuccess } = useToast();
   const startMutation = useStartAppointment();
   const markMutation = useMarkServiceDone();
@@ -150,6 +151,7 @@ export function ExecutionWorkspace({ data, todayKey, onCompleted }: ExecutionWor
             todayKey={todayKey}
             canUpload={flags.canUploadBefore}
             onUpload={(file) => void handleUpload("Before", file)}
+            reloadPhotos={reloadPhotos}
             disabled={busy}
             uploading={uploadingOf("Before")}
             uploadError={uploadErrorOf("Before")}
@@ -162,6 +164,7 @@ export function ExecutionWorkspace({ data, todayKey, onCompleted }: ExecutionWor
             canUpload={canUploadAfter}
             unavailableHint={flags.canUploadAfter ? "Hoàn thành mọi dịch vụ để tải ảnh sau chăm sóc." : undefined}
             onUpload={(file) => void handleUpload("After", file)}
+            reloadPhotos={reloadPhotos}
             disabled={busy}
             uploading={uploadingOf("After")}
             uploadError={uploadErrorOf("After")}

@@ -116,7 +116,7 @@ export function HotelBookingSummary({
       <p className="mt-3 text-xs leading-[18px] text-muted">
         Thanh toán tại quầy khi gửi bé. Cửa hàng cân lại bé khi tiếp nhận nên số tiền có thể thay đổi.
         {lateFeePerBlock > 0 &&
-          ` Đón trễ quá 30 phút tính phí ${formatMoney(lateFeePerBlock)} cho mỗi 60 phút.`}
+          ` Đón quá thời gian miễn phí có thể phát sinh ${formatMoney(lateFeePerBlock)} cho mỗi kỳ tính phí.`}
       </p>
     </SummaryCard>
   );

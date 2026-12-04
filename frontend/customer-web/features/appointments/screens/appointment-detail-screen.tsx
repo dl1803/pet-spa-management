@@ -255,7 +255,7 @@ export function AppointmentDetailScreen() {
           />
         )}
         <AppointmentProgressCard appointment={appointment} />
-        <AppointmentDetailsCard appointment={appointment} />
+        <AppointmentDetailsCard appointment={appointment} species={pet?.species} />
         {photoMode !== "hidden" && (
           <AppointmentPhotosCard
             isAwaiting={photoMode === "awaiting"}

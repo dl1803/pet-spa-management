@@ -29,6 +29,7 @@ import {
   getHotelCageIssue,
   getHotelCheckInGate,
   getRemainingSeconds,
+  getSpaCheckInOpensAt,
   isConflictError,
   isCostConfirmationPendingError,
   isNotFoundError,
@@ -45,9 +46,9 @@ import {
   validateActualWeight,
   type WeightFormValues,
 } from "@/features/reception-check-in/weight";
-import { isForbiddenError } from "@/lib/api/errors";
+import { isForbiddenError, toApiError } from "@/lib/api/errors";
 import type { ActualWeightRequest, WeightCheck } from "@/lib/api/types";
-import { formatAppointmentCode, formatLongDate } from "@/lib/format";
+import { formatAppointmentCode, formatDayAndTime, formatLongDate } from "@/lib/format";
 import {
   useAppointment,
   useCheckInAppointment,
@@ -64,6 +65,7 @@ import { buildStoreDateTime, getStoreDateKey } from "@/lib/time";
 
 const TITLE = "Tiếp nhận thú cưng";
 const HOTEL_LOCK_REASON_ID = "hotel-check-in-lock-reason";
+const SPA_LOCK_REASON_ID = "spa-check-in-lock-reason";
 const CHECK_IN_REFRESH_MS = 10_000;
 
 export function CheckInScreen() {
@@ -206,6 +208,19 @@ function CheckInCard({ data, loadingCage, reload }: CheckInCardProps) {
   const appointmentId = appointment.appointmentId;
   const isSpa = appointment.type === "Spa";
   const panel = getCheckInPanel(appointment);
+  const opensAt = isSpa && panel.kind === "form" ? getSpaCheckInOpensAt(appointment.slotStart) : null;
+  const [now, setNow] = useState(() => Date.now());
+  const isTooEarly = opensAt !== null && now < opensAt;
+  useEffect(() => {
+    if (opensAt === null || !isTooEarly) return;
+    const updateClock = () => setNow(Date.now());
+    const timer = window.setTimeout(updateClock, Math.min(2_147_483_647, Math.max(0, opensAt - Date.now())));
+    window.addEventListener("focus", updateClock);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("focus", updateClock);
+    };
+  }, [opensAt, isTooEarly, now]);
   const { showSuccess } = useToast();
   const [outcome, setOutcome] = useState<WeightOutcome | null>(null);
   const [dialogDeadline, setDialogDeadline] = useState<string | null>(null);
@@ -281,8 +296,9 @@ function CheckInCard({ data, loadingCage, reload }: CheckInCardProps) {
 
   function onSubmit(values: WeightFormValues) {
     const request = toActualWeightRequest(values);
-    if (request === null || weightMutation.isPending) return;
+    if (panel.kind !== "form" || request === null || weightMutation.isPending) return;
     if (isSpa) {
+      if (opensAt !== null && Date.now() < opensAt) return;
       spaCheckInMutation.mutate({ appointmentId, request }, { onSuccess: (result) => handleWeightChecked(request, result.weightCheck) });
     } else {
       hotelWeightMutation.mutate({ appointmentId, request }, { onSuccess: (result) => handleWeightChecked(request, result.weightCheck) });
@@ -300,6 +316,8 @@ function CheckInCard({ data, loadingCage, reload }: CheckInCardProps) {
     weightMutation.error !== null && !(isCostConfirmationPendingError(weightMutation.error) && panel.kind === "pending")
       ? weightMutation.error
       : null;
+  const spaWindowRejected = isSpa && panel.kind === "form" && weightError !== null &&
+    toApiError(weightError).code === "INVALID_TRANSITION";
   const respondError = !isDialogOpen ? respondMutation.error : null;
   const backLabel = isSpa ? "Quay lại lịch hẹn" : "Quay lại";
   const outcomeNotice = outcome !== null ? describeWeightOutcome(outcome, isSpa) : null;
@@ -309,7 +327,7 @@ function CheckInCard({ data, loadingCage, reload }: CheckInCardProps) {
     <>
       <Card>
         <CheckInHeader data={data} />
-        <form onSubmit={handleSubmit(onSubmit)} noValidate>
+        <form onSubmit={(event) => void handleSubmit(onSubmit)(event)} noValidate>
           <CardBody>
             <div className="flex flex-col gap-4">
               <CheckInSummary data={data} weightLabel={panel.kind === "recorded" ? "Cân nặng trong hồ sơ" : "Cân nặng khai báo"} />
@@ -387,7 +405,9 @@ function CheckInCard({ data, loadingCage, reload }: CheckInCardProps) {
                 </Alert>
               )}
 
-              <ErrorAlert error={weightError} />
+              {spaWindowRejected ? (
+                <Alert tone="warn">Chưa thể tiếp nhận lịch spa lúc này. Kiểm tra giờ hẹn và thời gian giữ chỗ của lịch.</Alert>
+              ) : <ErrorAlert error={weightError} />}
               <ErrorAlert error={respondError} />
               {checkInMutation.error instanceof HotelHandoffBlocked
                 ? <Alert tone="warn">{checkInMutation.error.message}</Alert>
@@ -400,9 +420,15 @@ function CheckInCard({ data, loadingCage, reload }: CheckInCardProps) {
             </ButtonLink>
             {panel.kind === "form" && isSpa && (
               <div className="ml-auto">
-                <Button type="submit" loading={weightMutation.isPending}>
+                <Button type="submit" loading={weightMutation.isPending} disabled={isTooEarly}
+                  aria-describedby={isTooEarly ? SPA_LOCK_REASON_ID : undefined}>
                   Xác nhận tiếp nhận
                 </Button>
+                {isTooEarly && (
+                  <p id={SPA_LOCK_REASON_ID} role="status" className="mt-1.5 text-xs text-muted">
+                    Có thể tiếp nhận từ {formatDayAndTime(new Date(opensAt).toISOString())} (60 phút trước giờ hẹn).
+                  </p>
+                )}
               </div>
             )}
             {canRespond && isSpa && (
