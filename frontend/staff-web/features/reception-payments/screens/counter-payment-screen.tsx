@@ -2,7 +2,6 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
 import { ErrorAlert } from "@/components/feedback/error-alert";
 import { ForbiddenState } from "@/components/feedback/forbidden-state";
 import { PageHeader } from "@/components/layout/page-header";
@@ -15,7 +14,7 @@ import { counterPaymentsKey, getPaymentReturn } from "@/features/reception-payme
 import { isForbiddenError } from "@/lib/api/errors";
 import { useSession } from "@/lib/auth/session-context";
 import { ROUTES } from "@/lib/routes";
-import { getStoreDateKey } from "@/lib/time";
+import { useStoreDateKey } from "@/lib/use-store-date-key";
 
 function PaymentsSkeleton() {
   return (
@@ -51,13 +50,13 @@ export function CounterPaymentScreen() {
   const from = searchParams.get("from");
   const returnKind = from === "check-in" ? "Stay" : from === "check-out" ? "LateFee" : null;
   const returnTo = appointmentId && returnKind ? getPaymentReturn(returnKind, appointmentId) : null;
-  const [todayKey] = useState(() => getStoreDateKey(new Date()));
+  const todayKey = useStoreDateKey();
   const { me } = useSession();
   // Người xác nhận ở chân thẻ là Lễ tân đang đăng nhập (GET /me đã tải khi khôi phục phiên).
   const confirmerName = me?.fullName?.trim() || me?.userName || "";
   const query = useQuery({
-    queryKey: counterPaymentsKey(appointmentId),
-    queryFn: () => loadCounterPayments(confirmerName, appointmentId),
+    queryKey: counterPaymentsKey(appointmentId, todayKey),
+    queryFn: () => loadCounterPayments(confirmerName, appointmentId, todayKey),
   });
 
   return (
@@ -73,7 +72,7 @@ export function CounterPaymentScreen() {
       </PageHeader>
       {query.data !== undefined ? (
         <PaymentsWorkspace
-          key={appointmentId}
+          key={appointmentId ?? todayKey}
           data={{ ...query.data, confirmerName }}
           appointmentId={appointmentId}
           todayKey={todayKey}

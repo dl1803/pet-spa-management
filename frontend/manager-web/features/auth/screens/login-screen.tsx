@@ -62,9 +62,8 @@ export function LoginScreen() {
 
   return (
     <AuthLayout
-      heading="Điều hành cửa hàng, từ lịch hẹn đến chuồng và nhân viên."
-      description="Xác nhận lịch, phân công nhân viên spa, gán chuồng, theo dõi tiến độ và thanh toán của cả cửa hàng."
-      species={["GuineaPig", "Cat", "Dog"]}
+      heading="Điều hành cửa hàng"
+      description="Quản lý lịch hẹn, ca làm, chuồng lưu trú và thanh toán."
     >
       <h1>Đăng nhập quản lý</h1>
       <p className="mt-1 text-muted">Dùng số điện thoại và mật khẩu của tài khoản quản lý.</p>

@@ -1,17 +1,14 @@
 import type { ReactNode } from "react";
-import { PetAvatar } from "@/components/domain/pet-avatar";
 import { PawLogo } from "@/components/icons";
-import type { Species } from "@/lib/api/types";
 
 type AuthLayoutProps = {
   heading: string;
   description: string;
-  species: Species[];
   children: ReactNode;
 };
 
 
-export function AuthLayout({ heading, description, species, children }: AuthLayoutProps) {
+export function AuthLayout({ heading, description, children }: AuthLayoutProps) {
   return (
     <main className="grid min-h-screen flex-1 grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] max-[980px]:grid-cols-1">
       <div className="relative flex flex-col overflow-hidden bg-oat px-[clamp(32px,4vw,64px)] py-12 text-ink max-[980px]:hidden">
@@ -31,13 +28,6 @@ export function AuthLayout({ heading, description, species, children }: AuthLayo
           {heading}
         </h2>
         <p className="relative mt-4 max-w-[44ch] text-[15px] leading-relaxed text-muted">{description}</p>
-        <div className="relative mt-8 flex gap-3">
-          {species.map((item) => (
-            <span key={item} className="rounded-panel border border-ink/10">
-              <PetAvatar species={item} size="lg" />
-            </span>
-          ))}
-        </div>
       </div>
       <div className="flex items-center justify-center bg-white px-8 py-12 max-[640px]:px-5">
         <div className="w-full max-w-[400px]">{children}</div>

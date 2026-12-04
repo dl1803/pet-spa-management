@@ -112,14 +112,18 @@ test("CheckOutConfirmCard: 409 PAYMENT_NOT_DUE hiện tiêu đề Phát sinh ph�
 });
 
 test("ReturnList: mỗi lịch có tên, chuồng, chủ, giờ trả và nút Chọn dẫn tới đúng lịch; danh sách rỗng có thông báo", () => {
-  const html = render(h(ReturnList, { items: entries }));
-  assert.match(html, /Lịch trả hôm nay/);
+  const todayKey = "2026-11-08";
+  const html = render(h(ReturnList, { items: entries, todayKey }));
+  assert.match(html, /Lịch đến hạn trả/);
   assert.match(html, /Tuyết/);
   assert.match(html, /Chuồng B1\. Chủ: Nguyễn Hải Yến/);
-  assert.match(html, /Trả dự kiến 18:00/);
+  assert.match(html, /Trả dự kiến 18:00, 08\/11\/2026/);
+  assert.doesNotMatch(html, /Quá ngày trả/);
   assert.match(html, /<a (?=[^>]*href="\/tra-thu-cung\?appointmentId=a1000000-0000-4000-8000-000000000008")(?=[^>]*aria-label="Trả thú cưng Tuyết")[^>]*>Chọn<\/a>/);
   assert.equal((html.match(/>Chọn<\/a>/g) ?? []).length, 3);
-  const empty = render(h(ReturnList, { items: [] }));
-  assert.match(empty, /Hôm nay chưa có lịch trả/);
+  const overdue = render(h(ReturnList, { items: entries, todayKey: "2026-11-09" }));
+  assert.equal((overdue.match(/Quá ngày trả/g) ?? []).length, 3);
+  const empty = render(h(ReturnList, { items: [], todayKey }));
+  assert.match(empty, /Không có lịch đến hạn trả/);
   assert.doesNotMatch(empty, /<a /);
 });

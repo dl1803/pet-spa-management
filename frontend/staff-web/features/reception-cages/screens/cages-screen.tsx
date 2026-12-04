@@ -16,7 +16,7 @@ import {
   describeCageCounts,
   filterCages,
   findReturnAppointmentId,
-  isReturnToday,
+  getCageReturnTiming,
   type CageFilters,
   type InStayRef,
 } from "@/features/reception-cages/cages";
@@ -24,13 +24,13 @@ import { isForbiddenError } from "@/lib/api/errors";
 import { useInStayAppointments } from "@/lib/queries/appointments";
 import { useCages } from "@/lib/queries/cages";
 import { ROUTES, withQuery } from "@/lib/routes";
-import { getStoreDateKey } from "@/lib/time";
+import { useStoreDateKey } from "@/lib/use-store-date-key";
 
 const TITLE = "Tình trạng chuồng";
 const LOADING_TEXT = "Đang tải tình trạng chuồng…";
 
 export function CagesScreen() {
-  const [todayKey] = useState(() => getStoreDateKey(new Date()));
+  const todayKey = useStoreDateKey();
   const [filters, setFilters] = useState<CageFilters>(DEFAULT_CAGE_FILTERS);
   const cagesQuery = useCages();
   const cages = cagesQuery.data?.items;
@@ -86,17 +86,21 @@ export function CagesScreen() {
         </Card>
       ) : (
         <ul className="grid grid-cols-[repeat(auto-fill,minmax(230px,1fr))] gap-3.5">
-          {visibleCages.map((cage) => (
-            <CageCard
-              key={cage.cageId}
-              cage={cage}
-              returnHref={
-                isReturnToday(cage, todayKey)
-                  ? withQuery(ROUTES.checkOut, { appointmentId: findReturnAppointmentId(cage, inStayRefs) })
-                  : null
-              }
-            />
-          ))}
+          {visibleCages.map((cage) => {
+            const returnTiming = getCageReturnTiming(cage, todayKey);
+            return (
+              <CageCard
+                key={cage.cageId}
+                cage={cage}
+                returnTiming={returnTiming}
+                returnHref={
+                  returnTiming
+                    ? withQuery(ROUTES.checkOut, { appointmentId: findReturnAppointmentId(cage, inStayRefs) })
+                    : null
+                }
+              />
+            );
+          })}
         </ul>
       )}
     </>

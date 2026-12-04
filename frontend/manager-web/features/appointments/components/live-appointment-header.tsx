@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { describeSpaAppointment } from "@/features/appointments/evidence";
 import type { AppointmentDetail } from "@/lib/api/types";
 import { formatAppointmentCode, formatDate, formatTime } from "@/lib/format";
+import { useAllCages } from "@/lib/queries/cages";
 import { usePet } from "@/lib/queries/pets";
 import { canCancelAppointment } from "../cancel";
 import { canRescheduleAppointment } from "../forms";
@@ -33,6 +34,9 @@ export function LiveAppointmentHeader({ appointment }: { appointment: Appointmen
   const [activeModal, setActiveModal] = useState<"reschedule" | "cancel" | null>(null);
 
   const { data: pet } = usePet(appointment.petId);
+  const cageId = appointment.type === "Hotel" ? appointment.cageId : null;
+  const { data: cages } = useAllCages(Boolean(cageId));
+  const cageCode = cages?.find((cage) => cage.cageId === cageId)?.code;
   const code = formatAppointmentCode(appointment.appointmentId);
   const petName = appointment.petName ?? pet?.name ?? "thú cưng";
   const title = appointment.type === "Spa" ? `Lịch spa của ${petName}` : `Lịch lưu trú của ${petName}`;
@@ -46,19 +50,24 @@ export function LiveAppointmentHeader({ appointment }: { appointment: Appointmen
 
   return (
     <>
-      <header className="flex items-center gap-4">
+      <header className="flex flex-wrap items-start gap-4 sm:flex-nowrap sm:items-center">
         {pet && <PetAvatar species={pet.species} />}
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 ref={headingRef} tabIndex={-1}>
+            <h1 ref={headingRef} tabIndex={-1} className="wrap-anywhere">
               {title}
             </h1>
             <StatusBadge status={appointment.status} />
           </div>
-          <p className="mt-1 text-muted">{description}</p>
+          <p className="mt-1 wrap-anywhere text-muted">
+            {description}
+            {appointment.type === "Hotel" && (cageCode ? (
+              <> Chuồng <span className="font-semibold">{cageCode}</span>.</>
+            ) : cageId ? " Đã gán chuồng." : " Chưa gán chuồng.")}
+          </p>
         </div>
         {(canReschedule || canCancel) && (
-          <div className="ml-auto flex shrink-0 gap-2.5">
+          <div className="flex basis-full flex-wrap gap-2.5 sm:ml-auto sm:shrink-0 sm:basis-auto">
             {canReschedule && (
               <Button variant="secondary" onClick={() => setActiveModal("reschedule")}>
                 Đổi lịch

@@ -58,8 +58,7 @@ export function LoginScreen() {
   return (
     <AuthLayout
       heading="Bắt đầu ca làm việc."
-      description="Lễ tân tiếp nhận, thu tiền, trả bé. Nhân viên spa xem lịch được phân công, chụp ảnh và cập nhật tiến độ. Mỗi người chỉ thấy đúng phần việc của mình."
-      species={["Dog", "Rabbit"]}
+      description="Dùng tài khoản lễ tân hoặc nhân viên spa do cửa hàng cấp."
     >
       <h1>Đăng nhập</h1>
       <p className="mt-1 text-muted">Tài khoản do quản lý cửa hàng cấp.</p>

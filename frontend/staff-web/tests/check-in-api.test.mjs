@@ -70,7 +70,7 @@ function reply(status, body = null) {
 const jsonBody = (request) => JSON.parse(request.body.toString("utf8"));
 
 test("Bàn giao đọc lại lịch, hồ sơ, thanh toán và mọi trang chuồng trước khi POST", async (t) => {
-  const appointment = { appointmentId: APPOINTMENT_ID, type: "Hotel", status: "Confirmed", petId: "pet", cageId: "assigned", sizeGroup: "Large", actualWeightKg: 26 };
+  const appointment = { appointmentId: APPOINTMENT_ID, type: "Hotel", status: "Confirmed", petId: "pet", cageId: "assigned", sizeGroup: "Large", actualWeightKg: 26, plannedCheckIn: new Date().toISOString() };
   const pet = { petId: "pet", name: "Rin", species: "Dog" };
   const cage = { cageId: "assigned", code: "L2", species: "Dog", sizeGroup: "Large", isActive: true };
   const payment = { kind: "Stay", status: "Paid" };
@@ -99,6 +99,8 @@ test("Bàn giao đọc lại lịch, hồ sơ, thanh toán và mọi trang chu�
   latestCage = cage;
   latestAppointment = { ...appointment, cageId: "replacement" };
   await assert.rejects(() => confirmHotelHandoff(shown), HotelHandoffBlocked);
+  latestAppointment = { ...appointment, plannedCheckIn: new Date(Date.now() + 90 * 60_000).toISOString() };
+  await assert.rejects(() => confirmHotelHandoff(shown), (err) => err instanceof HotelHandoffBlocked && /Có thể tiếp nhận từ/.test(err.message));
   latestAppointment = appointment;
   latestPayment = { ...payment, status: "Unpaid" };
   await assert.rejects(() => confirmHotelHandoff(shown), HotelHandoffBlocked);

@@ -77,10 +77,11 @@ export function filterCages(cages: Cage[], filters: CageFilters): Cage[] {
   });
 }
 
-// Chuồng đang chứa thú cưng có giờ trả dự kiến rơi vào ngày todayKey (YYYY-MM-DD, theo múi giờ cửa hàng).
-export function isReturnToday(cage: Cage, todayKey: string) {
-  if (getCageState(cage) !== "occupied" || cage.occupant == null) return false;
-  return getStoreDateKey(cage.occupant.plannedCheckOut) === todayKey;
+export function getCageReturnTiming(cage: Cage, todayKey: string) {
+  if (getCageState(cage) !== "occupied" || cage.occupant == null) return null;
+  const dueDate = getStoreDateKey(cage.occupant.plannedCheckOut);
+  if (dueDate < todayKey) return "overdue";
+  return dueDate === todayKey ? "today" : null;
 }
 
 // Tìm lịch lưu trú của thú cưng trong chuồng theo petId; null khi không tìm thấy.

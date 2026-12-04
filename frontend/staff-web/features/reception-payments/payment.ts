@@ -5,7 +5,10 @@ import { ROUTES, withQuery } from "@/lib/routes";
 import { countNights, getStoreDateKey } from "@/lib/time";
 
 export const COUNTER_PAYMENTS_QUERY_KEY = ["counter-payments"] as const;
-export const counterPaymentsKey = (appointmentId: string | null) => [...COUNTER_PAYMENTS_QUERY_KEY, appointmentId] as const;
+export const counterPaymentsKey = (appointmentId: string | null, todayKey: string) =>
+  appointmentId
+    ? [...COUNTER_PAYMENTS_QUERY_KEY, appointmentId] as const
+    : [...COUNTER_PAYMENTS_QUERY_KEY, null, todayKey] as const;
 
 export const NO_PAYMENTS_MESSAGE = "Không có khoản cần thu.";
 

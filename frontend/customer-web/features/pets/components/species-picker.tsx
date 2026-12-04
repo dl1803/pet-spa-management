@@ -1,4 +1,4 @@
-import { PetAvatar } from "@/components/domain/pet-avatar";
+import { PetGlyph } from "@/components/domain/pet-avatar";
 import { SPECIES_ORDER } from "@/features/pets/forms";
 import type { Species } from "@/lib/api/types";
 import { SPECIES_LABELS } from "@/lib/labels";
@@ -38,7 +38,7 @@ export function SpeciesPicker({ value, onChange }: SpeciesPickerProps) {
                 onChange={() => onChange(species)}
                 className="sr-only"
               />
-              <PetAvatar species={species} size="sm" />
+              <PetGlyph species={species} className="size-6 shrink-0 saturate-50" />
               {SPECIES_LABELS[species]}
             </label>
           );

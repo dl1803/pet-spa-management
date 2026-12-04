@@ -1,7 +1,6 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
 import { Alert } from "@/components/feedback/alert";
 import { ErrorAlert } from "@/components/feedback/error-alert";
 import { ForbiddenState } from "@/components/feedback/forbidden-state";
@@ -33,7 +32,7 @@ import { useCages } from "@/lib/queries/cages";
 import { useAppointmentPayments } from "@/lib/queries/payments";
 import { usePet } from "@/lib/queries/pets";
 import { ROUTES } from "@/lib/routes";
-import { getStoreDateKey } from "@/lib/time";
+import { useStoreDateKey } from "@/lib/use-store-date-key";
 
 const TITLE = "Trả thú cưng lưu trú";
 const DESCRIPTION = "Ghi nhận giờ đón thực tế, thu phí trả muộn nếu có, rồi bàn giao bé.";
@@ -61,7 +60,7 @@ function CheckOutSkeleton() {
 }
 
 function ReturnPicker() {
-  const [todayKey] = useState(() => getStoreDateKey(new Date()));
+  const todayKey = useStoreDateKey();
   const { items, error, retry } = useInStayReturns(todayKey);
 
   if (items === null) {
@@ -78,7 +77,7 @@ function ReturnPicker() {
   }
   return (
     <div className="max-w-[860px]">
-      <ReturnList items={items} />
+      <ReturnList items={items} todayKey={todayKey} />
     </div>
   );
 }

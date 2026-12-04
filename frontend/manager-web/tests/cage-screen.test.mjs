@@ -22,11 +22,11 @@ test("menu: Lịch hẹn, Chuồng & giá và Khách bị khóa là liên kết"
   const html = renderToStaticMarkup(React.createElement(SidebarNav, { pathname: "/", pendingCount: null }));
   assert.equal(count(html, /<a\b/g), 10);
   assert.equal(count(html, /aria-disabled="true"/g), 0);
-  assert.match(html, /<a\b[^>]*href="\/lich-hen"[^>]*>[\s\S]*?Lịch hẹn<\/a>/);
-  assert.match(html, /<a\b[^>]*href="\/chuong-va-gia"[^>]*>[\s\S]*?Chuồng &amp; giá<\/a>/);
-  assert.match(html, /<a\b[^>]*href="\/go-khoa-dat-lich"[^>]*>[\s\S]*?Khách bị khóa<\/a>/);
-  assert.match(html, /<a\b[^>]*href="\/lich-lam-viec"[^>]*>[\s\S]*?Lịch làm việc<\/a>/);
-  assert.match(html, /<a\b[^>]*href="\/cau-hinh"[^>]*>[\s\S]*?Cấu hình<\/a>/);
+  assert.match(html, /<a\b[^>]*href="\/lich-hen"[^>]*>[\s\S]*?<span>Lịch hẹn<\/span><\/a>/);
+  assert.match(html, /<a\b[^>]*href="\/chuong-va-gia"[^>]*>[\s\S]*?<span>Chuồng &amp; giá<\/span><\/a>/);
+  assert.match(html, /<a\b[^>]*href="\/go-khoa-dat-lich"[^>]*>[\s\S]*?<span>Khách bị khóa<\/span><\/a>/);
+  assert.match(html, /<a\b[^>]*href="\/lich-lam-viec"[^>]*>[\s\S]*?<span>Lịch làm việc<\/span><\/a>/);
+  assert.match(html, /<a\b[^>]*href="\/cau-hinh"[^>]*>[\s\S]*?<span>Cấu hình<\/span><\/a>/);
 });
 
 test("menu: đang ở /chuong-va-gia thì chỉ mục Chuồng & giá được đánh dấu trang hiện tại", () => {

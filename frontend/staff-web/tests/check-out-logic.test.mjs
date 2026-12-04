@@ -12,9 +12,9 @@ import {
   isConflictError,
   isNotFoundError,
   isPaymentNotDueError,
-  isReturningOn,
+  isReturnDue,
   LATE_FEE_LOCK_REASON,
-  selectTodayReturns,
+  selectDueReturns,
   STAY_UNPAID_LOCK_REASON,
 } from "../features/reception-check-out/check-out.ts";
 import { ApiError } from "../lib/api/errors.ts";
@@ -116,12 +116,12 @@ test("dữ liệu mô phỏng: 3 lịch Đang lưu trú đã thu tiền lưu tr�
   assert.equal(entries[2].payments[1].amount, 100000);
 });
 
-test("selectTodayReturns: lịch Đang lưu trú trả trong ngày, xếp theo giờ trả tăng dần", async () => {
+test("selectDueReturns: lịch Đang lưu trú vẫn hiện sau hạn đến khi trả thú cưng", async () => {
   resetMockCheckOutStore(NOW);
   const items = await mockListInStayAppointments();
-  assert.deepEqual(selectTodayReturns(items, TODAY).map((item) => item.pet.name), ["Nấm", "Mun", "Tuyết"]);
-  assert.deepEqual(selectTodayReturns(items, "2026-11-09"), []);
-  assert.deepEqual(selectTodayReturns([], TODAY), []);
+  assert.deepEqual(selectDueReturns(items, TODAY).map((item) => item.pet.name), ["Nấm", "Mun", "Tuyết"]);
+  assert.deepEqual(selectDueReturns(items, "2026-11-09").map((item) => item.pet.name), ["Nấm", "Mun", "Tuyết"]);
+  assert.deepEqual(selectDueReturns([], TODAY), []);
 });
 
 test("mock trả thú cưng: trả sớm hoàn tất ngay, không có phí; trả lần hai bị 409", async () => {
@@ -188,14 +188,17 @@ test("isPaymentNotDueError: đúng với ApiError 409 PAYMENT_NOT_DUE, sai với
   assert.equal(isPaymentNotDueError(new ApiError({ kind: "http", status: 404, code: "PAYMENT_NOT_DUE" })), false);
 });
 
-test("selectTodayReturns và isReturningOn: nhận mục không có payments, lọc đúng ngày và xếp theo giờ trả tăng dần", () => {
+test("selectDueReturns: gồm lịch quá ngày, loại lịch chưa đến hạn, chưa nhận và đã trả", () => {
   const [first, second] = createMockCheckOutEntries(NOW).map(({ appointment, pet, cage }) => ({ appointment, pet, cage }));
   const earlier = { ...first, appointment: { ...first.appointment, plannedCheckOut: "2026-11-08T16:00:00+07:00" } };
   const later = { ...second, appointment: { ...second.appointment, plannedCheckOut: "2026-11-08T19:00:00+07:00" } };
   const otherDay = { ...first, appointment: { ...first.appointment, plannedCheckOut: "2026-11-09T10:00:00+07:00" } };
+  const overdue = { ...first, appointment: { ...first.appointment, plannedCheckOut: "2026-11-07T16:00:00Z" } };
   const confirmed = { ...first, appointment: { ...first.appointment, status: "Confirmed" } };
 
-  assert.equal(isReturningOn(earlier.appointment, TODAY), true);
-  assert.equal(isReturningOn(confirmed.appointment, TODAY), false);
-  assert.deepEqual(selectTodayReturns([later, otherDay, confirmed, earlier], TODAY), [earlier, later]);
+  const completed = { ...overdue, appointment: { ...overdue.appointment, status: "Completed" } };
+
+  assert.equal(isReturnDue(earlier.appointment, TODAY), true);
+  assert.equal(isReturnDue(confirmed.appointment, TODAY), false);
+  assert.deepEqual(selectDueReturns([later, otherDay, confirmed, completed, earlier, overdue], TODAY), [overdue, earlier, later]);
 });

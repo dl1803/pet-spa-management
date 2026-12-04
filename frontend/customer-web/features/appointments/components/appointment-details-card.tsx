@@ -25,16 +25,17 @@ export function AppointmentDetailsCard({ appointment, species }: { appointment: 
   const pricing = useHotelPricing(appointment.type === "Hotel");
   if (appointment.type === "Hotel") {
     const { plannedCheckIn, plannedCheckOut, actualCheckOut, cageId } = appointment;
+    const cageCode = appointment.cageCode?.trim();
     const rate = pricing.data?.pricing.find((row) => row.species === species && row.sizeGroup === sizeGroup);
     return (
       <Card>
         <CardHeader title="Chi tiết lưu trú" />
         <CardBody>
           <dl className="grid gap-3 sm:grid-cols-2">
-            {cageId && (
+            {(cageCode || cageId) && (
               <div>
                 <dt className="text-muted">Chuồng</dt>
-                <dd className="font-semibold">Đã xếp chuồng</dd>
+                <dd className="font-semibold">{cageCode || "Đã xếp chuồng"}</dd>
               </div>
             )}
             <TimeRow label="Nhận dự kiến" value={plannedCheckIn} />

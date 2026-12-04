@@ -15,7 +15,7 @@ function TodoMark() {
 type HotelStayPaymentStepProps = {
   stay: StayCharge;
   appointment: AppointmentDetail;
-  // Đã đối chiếu cân nặng và không còn chờ khách xác nhận chi phí: được phép mở màn Thanh toán.
+  // Chỉ mở màn Thanh toán khi đã đối chiếu cân nặng, xử lý chi phí mới và xác minh chuồng.
   canCollect: boolean;
   // Bước bị tô đậm khi tiếp nhận bị từ chối vì chưa thu tiền.
   isHighlighted: boolean;

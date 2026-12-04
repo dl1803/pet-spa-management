@@ -25,11 +25,12 @@ import {
   buildStayCharge,
   describeWeightOutcome,
   findStayRate,
+  getCheckInOpensAt,
   getCheckInPanel,
   getHotelCageIssue,
   getHotelCheckInGate,
+  getHotelStayPaymentBlockReason,
   getRemainingSeconds,
-  getSpaCheckInOpensAt,
   isConflictError,
   isCostConfirmationPendingError,
   isNotFoundError,
@@ -61,7 +62,8 @@ import { useHotelPricing } from "@/lib/queries/hotel";
 import { useAppointmentPayments } from "@/lib/queries/payments";
 import { usePet } from "@/lib/queries/pets";
 import { ROUTES } from "@/lib/routes";
-import { buildStoreDateTime, getStoreDateKey } from "@/lib/time";
+import { buildStoreDateTime } from "@/lib/time";
+import { useStoreDateKey } from "@/lib/use-store-date-key";
 
 const TITLE = "Tiếp nhận thú cưng";
 const HOTEL_LOCK_REASON_ID = "hotel-check-in-lock-reason";
@@ -71,7 +73,7 @@ const CHECK_IN_REFRESH_MS = 10_000;
 export function CheckInScreen() {
   const searchParams = useSearchParams();
   const appointmentId = searchParams.get("appointmentId");
-  const [todayKey] = useState(() => getStoreDateKey(new Date()));
+  const todayKey = useStoreDateKey();
 
   return (
     <>
@@ -208,7 +210,8 @@ function CheckInCard({ data, loadingCage, reload }: CheckInCardProps) {
   const appointmentId = appointment.appointmentId;
   const isSpa = appointment.type === "Spa";
   const panel = getCheckInPanel(appointment);
-  const opensAt = isSpa && panel.kind === "form" ? getSpaCheckInOpensAt(appointment.slotStart) : null;
+  const opensAt = isSpa && panel.kind === "form" ? getCheckInOpensAt(appointment.slotStart)
+    : !isSpa && panel.kind !== "unavailable" ? getCheckInOpensAt(appointment.plannedCheckIn) : null;
   const [now, setNow] = useState(() => Date.now());
   const isTooEarly = opensAt !== null && now < opensAt;
   useEffect(() => {
@@ -318,10 +321,12 @@ function CheckInCard({ data, loadingCage, reload }: CheckInCardProps) {
       : null;
   const spaWindowRejected = isSpa && panel.kind === "form" && weightError !== null &&
     toApiError(weightError).code === "INVALID_TRANSITION";
+  const hotelTransitionRejected = !isSpa && toApiError(checkInMutation.error).code === "INVALID_TRANSITION";
+  const isPastPlannedArrival = Date.parse(appointment.plannedCheckIn ?? "") <= checkInMutation.submittedAt;
   const respondError = !isDialogOpen ? respondMutation.error : null;
   const backLabel = isSpa ? "Quay lại lịch hẹn" : "Quay lại";
   const outcomeNotice = outcome !== null ? describeWeightOutcome(outcome, isSpa) : null;
-  const gate = isSpa || panel.kind === "unavailable" ? null : getHotelCheckInGate(data);
+  const gate = isSpa || panel.kind === "unavailable" ? null : getHotelCheckInGate(data, now);
 
   return (
     <>
@@ -390,7 +395,7 @@ function CheckInCard({ data, loadingCage, reload }: CheckInCardProps) {
                     <HotelStayPaymentStep
                       stay={data.stay}
                       appointment={appointment}
-                      canCollect={panel.kind === "recorded"}
+                      canCollect={getHotelStayPaymentBlockReason(data) === null}
                       isHighlighted={isPaymentNotDueError(checkInMutation.error)}
                     />
                   )}
@@ -409,9 +414,15 @@ function CheckInCard({ data, loadingCage, reload }: CheckInCardProps) {
                 <Alert tone="warn">Chưa thể tiếp nhận lịch spa lúc này. Kiểm tra giờ hẹn và thời gian giữ chỗ của lịch.</Alert>
               ) : <ErrorAlert error={weightError} />}
               <ErrorAlert error={respondError} />
-              {checkInMutation.error instanceof HotelHandoffBlocked
+              {hotelTransitionRejected && (
+                <Alert tone="warn">
+                  {isPastPlannedArrival ? "Đã qua giờ nhận dự kiến." : "Cửa hàng chưa thể tiếp nhận lịch lưu trú."}{" "}
+                  Kiểm tra thời gian giữ chỗ và trạng thái lịch mới nhất.
+                </Alert>
+              )}
+              {!hotelTransitionRejected && (checkInMutation.error instanceof HotelHandoffBlocked
                 ? <Alert tone="warn">{checkInMutation.error.message}</Alert>
-                : <ErrorAlert error={checkInMutation.error} />}
+                : <ErrorAlert error={checkInMutation.error} />)}
             </div>
           </CardBody>
           <CardFooter>

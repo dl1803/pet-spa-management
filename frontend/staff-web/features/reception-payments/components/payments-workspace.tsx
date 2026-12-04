@@ -1,12 +1,13 @@
 "use client";
 
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { skipToken, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useToast } from "@/components/feedback/toast";
 import { Card, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { CounterPaymentForm } from "@/features/reception-payments/components/counter-payment-form";
 import { PaymentTicket } from "@/features/reception-payments/components/payment-ticket";
+import { getCounterStayBlockReason, recordCounterPayment } from "@/features/reception-payments/load-payments";
 import {
   COUNTER_PAYMENTS_QUERY_KEY,
   counterPaymentsKey,
@@ -16,7 +17,6 @@ import {
   type CounterPaymentsData,
 } from "@/features/reception-payments/payment";
 import { toApiError } from "@/lib/api/errors";
-import { payAtCounter } from "@/lib/api/endpoints/payments";
 import type { CounterPaymentRequest, Payment, PaymentKind } from "@/lib/api/types";
 import { formatMoney } from "@/lib/format";
 import { appointmentKeys } from "@/lib/queries/appointments";
@@ -29,12 +29,7 @@ type PaymentsWorkspaceProps = {
   onPaymentRecorded: (kind: PaymentKind, appointmentId: string) => void;
 };
 
-type PayVariables = {
-  paymentId: string;
-  appointmentId: string;
-  amount: number;
-  request: CounterPaymentRequest;
-};
+type PayVariables = Pick<Payment, "paymentId" | "appointmentId" | "kind" | "amount"> & { request: CounterPaymentRequest };
 
 export function PaymentsWorkspace({ data, appointmentId, todayKey, onPaymentRecorded }: PaymentsWorkspaceProps) {
   const { rows, confirmerName } = data;
@@ -42,9 +37,19 @@ export function PaymentsWorkspace({ data, appointmentId, todayKey, onPaymentReco
   const queryClient = useQueryClient();
   const { showSuccess, showError } = useToast();
   const selected = resolveSelectedRow(rows, selectedPaymentId, appointmentId);
+  const stayId = selected?.payment.kind === "Stay" ? selected.appointment.appointmentId : null;
+  const stayCheck = useQuery({
+    queryKey: [...COUNTER_PAYMENTS_QUERY_KEY, "stay-check", stayId],
+    queryFn: stayId ? () => getCounterStayBlockReason(stayId) : skipToken,
+  });
+  const blockReason = stayId ? (
+    stayCheck.isError ? "Chưa kiểm tra được điều kiện thu tiền lưu trú. Vui lòng tải lại trang."
+      : stayCheck.isFetching || stayCheck.isPending ? "Đang kiểm tra điều kiện thu tiền lưu trú…"
+        : stayCheck.data
+  ) : null;
 
   const payMutation = useMutation({
-    mutationFn: ({ paymentId, request }: PayVariables) => payAtCounter(paymentId, request),
+    mutationFn: ({ request, ...payment }: PayVariables) => recordCounterPayment(payment, request),
     onSuccess: async ({ status }, variables) => {
       const paymentKey = appointmentKeys.payments(variables.appointmentId);
       // Bước tiếp nhận/trả dùng lại cache của khoản thanh toán đã mở trước khi thu.
@@ -66,7 +71,7 @@ export function PaymentsWorkspace({ data, appointmentId, todayKey, onPaymentReco
       if (isNotFound || (failure.status === 409 && failure.code !== "AMOUNT_MISMATCH")) {
         await queryClient.invalidateQueries({ queryKey: COUNTER_PAYMENTS_QUERY_KEY });
       }
-      const latest = queryClient.getQueryData<CounterPaymentsData>(counterPaymentsKey(appointmentId));
+      const latest = queryClient.getQueryData<CounterPaymentsData>(counterPaymentsKey(appointmentId, todayKey));
       if (isNotFound || selected?.payment.paymentId !== paymentId || latest?.rows.every((row) => row.payment.paymentId !== paymentId)) {
         showError(failure);
       }
@@ -119,14 +124,16 @@ export function PaymentsWorkspace({ data, appointmentId, todayKey, onPaymentReco
           row={selected}
           confirmerName={confirmerName}
           isSubmitting={payMutation.isPending}
+          blockReason={blockReason}
           submissionFailure={submissionFailure}
           onClearAmountError={payMutation.reset}
           onSubmit={(request) => {
-            if (payMutation.isPending) return;
+            if (payMutation.isPending || blockReason) return;
             payMutation.mutate(
               {
                 paymentId: selectedPayment.paymentId,
                 appointmentId: selected.appointment.appointmentId,
+                kind: selectedPayment.kind,
                 amount: selectedPayment.amount,
                 request,
               },

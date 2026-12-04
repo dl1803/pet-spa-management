@@ -25,7 +25,7 @@ type SiteHeaderProps = {
 export function SiteHeader({ role, accountName, pending, unreadNotifications, onLogout }: SiteHeaderProps) {
   return (
     <header className="sticky top-0 z-40 bg-chrome text-white">
-      <div className="mx-auto flex h-16 max-w-[1320px] items-center gap-5 px-6 max-[980px]:gap-3 max-[980px]:px-3">
+      <div className="mx-auto flex min-h-16 max-w-[1320px] items-center gap-5 px-6 max-[1180px]:flex-wrap max-[1180px]:gap-x-3 max-[1180px]:gap-y-1 max-[1180px]:px-3 max-[1180px]:py-2">
         <Link
           href={ROUTES.home}
           className={`flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-lg text-base font-bold text-white hover:text-white max-[640px]:gap-0 ${onDarkFocusClass}`}

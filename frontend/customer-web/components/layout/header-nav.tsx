@@ -14,12 +14,8 @@ function isUnder(pathname: string | null, base: string) {
 }
 
 const navItemClass =
-  "inline-flex h-[38px] items-center gap-2 whitespace-nowrap rounded-control px-3.5 text-sm font-medium text-ink hover:bg-oat max-[860px]:gap-0 max-[860px]:px-[11px]";
+  "inline-flex h-[38px] items-center gap-2 whitespace-nowrap rounded-control px-3.5 text-sm font-medium text-ink hover:bg-oat max-[980px]:h-11 max-[980px]:flex-col max-[980px]:justify-center max-[980px]:gap-0.5 max-[980px]:px-2 max-[980px]:text-xs";
 const navItemActiveClass = "bg-lagoon-50 font-semibold text-lagoon-700 shadow-[inset_0_-2px_var(--color-lagoon)] hover:bg-lagoon-50";
-
-function NavLabel({ children }: { children: string }) {
-  return <span className="max-[860px]:sr-only">{children}</span>;
-}
 
 export function HeaderNav({ pathname }: { pathname: string | null }) {
   const { mutate: logout, isPending: isLoggingOut } = useLogout();
@@ -28,14 +24,14 @@ export function HeaderNav({ pathname }: { pathname: string | null }) {
 
   return (
     <>
-      <nav aria-label="Menu chính" className="order-3 flex w-full items-center justify-around border-t border-line/60 pt-1.5 max-[860px]:gap-0 sm:order-2 sm:w-auto sm:justify-start sm:border-0 sm:pt-0 sm:gap-1">
+      <nav aria-label="Menu chính" className="order-3 flex w-full items-center justify-around border-t border-line/60 pt-1.5 min-[981px]:order-2 min-[981px]:w-auto min-[981px]:justify-start min-[981px]:gap-1 min-[981px]:border-0 min-[981px]:pt-0">
         <Link
           href={ROUTES.home}
           aria-current={pathname === ROUTES.home ? "page" : undefined}
           className={`${navItemClass} ${pathname === ROUTES.home ? navItemActiveClass : ""}`}
         >
-          <Icon name="droplet" />
-          <NavLabel>Dịch vụ</NavLabel>
+          <Icon name="clipboard" />
+          <span>Dịch vụ</span>
         </Link>
         <Link
           href={ROUTES.pets}
@@ -43,16 +39,16 @@ export function HeaderNav({ pathname }: { pathname: string | null }) {
           className={`${navItemClass} ${isUnder(pathname, ROUTES.pets) ? navItemActiveClass : ""}`}
         >
           <Icon name="paw" />
-          <NavLabel>Thú cưng</NavLabel>
+          <span>Thú cưng</span>
         </Link>
         <Dropdown
-          buttonClassName={`${navItemClass} cursor-pointer ${bookingActive ? navItemActiveClass : ""}`}
+          buttonClassName={`${navItemClass} relative cursor-pointer ${bookingActive ? navItemActiveClass : ""}`}
           menuClassName="max-[640px]:left-1/2 max-[640px]:-translate-x-1/2 sm:left-0 sm:translate-x-0"
           label={
             <>
               <Icon name="calendar-plus" />
-              <NavLabel>Đặt lịch</NavLabel>
-              <Icon name="chev-d" className="size-4" />
+              <span>Đặt lịch</span>
+              <Icon name="chev-d" className="size-4 max-[980px]:absolute max-[980px]:right-0.5 max-[980px]:top-1 max-[980px]:size-3" />
             </>
           }
         >
@@ -77,11 +73,11 @@ export function HeaderNav({ pathname }: { pathname: string | null }) {
           className={`${navItemClass} ${isUnder(pathname, ROUTES.appointments) ? navItemActiveClass : ""}`}
         >
           <Icon name="calendar" />
-          <NavLabel>Lịch hẹn</NavLabel>
+          <span>Lịch hẹn</span>
         </Link>
       </nav>
 
-      <div className="order-2 ml-auto flex items-center gap-2 sm:order-3">
+      <div className="order-2 ml-auto flex items-center gap-2 min-[981px]:order-3">
         <NotificationBell active={notificationsActive} />
         <Dropdown
           align="right"

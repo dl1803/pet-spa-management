@@ -20,17 +20,17 @@ const PILL_CLASS: Record<CageState, string> = {
 
 type CageCardProps = {
   cage: Cage;
-  // Có giá trị khi chuồng đang chứa thú cưng trả trong hôm nay: thẻ viền cam và có nút Trả thú cưng.
+  returnTiming: "today" | "overdue" | null;
   returnHref: string | null;
 };
 
-function getBoxClass(state: CageState, isReturnToday: boolean) {
+function getBoxClass(state: CageState, isReturnDue: boolean) {
   if (state === "empty") return "border-line bg-[repeating-linear-gradient(135deg,#fff_0_10px,#F8FBFB_10px_20px)]";
   if (state === "inactive") return "border-line bg-[#F1F4F5] text-muted";
-  return isReturnToday ? "border-apricot bg-white" : "border-[#A6D3D7] bg-white";
+  return isReturnDue ? "border-apricot bg-white" : "border-[#A6D3D7] bg-white";
 }
 
-export function CageCard({ cage, returnHref }: CageCardProps) {
+export function CageCard({ cage, returnTiming, returnHref }: CageCardProps) {
   const state = getCageState(cage);
   const occupant = state === "occupied" ? (cage.occupant ?? null) : null;
   return (
@@ -56,7 +56,13 @@ export function CageCard({ cage, returnHref }: CageCardProps) {
             <Icon name="timer" className="size-3.5 shrink-0" />
             {returnHref !== null ? (
               <>
-                <span className="font-semibold text-apricot-700">{`Trả hôm nay ${formatTime(occupant.plannedCheckOut)}`}</span>
+                {returnTiming === "overdue" ? (
+                  <span className="font-semibold text-danger">
+                    Quá ngày trả · {formatTime(occupant.plannedCheckOut)}, {formatShortDate(occupant.plannedCheckOut)}
+                  </span>
+                ) : (
+                  <span className="font-semibold text-apricot-700">{`Trả hôm nay ${formatTime(occupant.plannedCheckOut)}`}</span>
+                )}
                 <div className="ml-auto">
                   <ButtonLink href={returnHref} variant="secondary" size="sm" aria-label={`Trả thú cưng ${occupant.petName}`}>
                     Trả thú cưng

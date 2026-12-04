@@ -1,7 +1,6 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useState } from "react";
 import { ErrorAlert } from "@/components/feedback/error-alert";
 import { ForbiddenState } from "@/components/feedback/forbidden-state";
 import { Icon } from "@/components/icons";
@@ -25,7 +24,8 @@ import {
 import { useReceptionAppointments } from "@/features/reception-appointments/use-reception-appointments";
 import { formatDate, formatLongDate } from "@/lib/format";
 import { ROUTES } from "@/lib/routes";
-import { buildStoreDateTime, getStoreDateKey } from "@/lib/time";
+import { buildStoreDateTime } from "@/lib/time";
+import { useStoreDateKey } from "@/lib/use-store-date-key";
 
 const dateInputClass =
   "block min-h-11 rounded-[10px] border border-control bg-white px-3 text-ink tabular-nums focus:border-lagoon focus:outline-none focus:ring-3 focus:ring-lagoon/20";
@@ -40,7 +40,7 @@ function updateListFilter(key: "date" | "filter", value: string | null) {
 
 export function ReceptionAppointmentsScreen() {
   const searchParams = useSearchParams();
-  const [todayKey] = useState(() => getStoreDateKey(new Date()));
+  const todayKey = useStoreDateKey();
   const filter = resolveAppointmentFilter(searchParams.get("filter"));
 
   const dateKey = resolveDateKey(searchParams.get("date"), todayKey);
