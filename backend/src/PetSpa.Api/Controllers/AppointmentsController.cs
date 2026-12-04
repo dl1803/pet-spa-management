@@ -252,7 +252,7 @@ public sealed class AppointmentsController(
     [HttpGet("{id}")]
     [Authorize]
     [EndpointSummary("Xem chi tiết lịch hẹn theo phạm vi vai trò")]
-    [EndpointDescription("Khách hàng: chỉ lịch của mình, lịch của khách khác trả 403 FORBIDDEN và không trả thông tin. Nhân viên spa: chỉ lịch spa được phân công cho mình, lịch khác trả 403 FORBIDDEN và không trả thông tin. Lễ tân, quản lý: toàn cửa hàng. Không tìm thấy trả 404. Lịch spa kèm danh sách dịch vụ và nhân viên được phân công (rỗng khi chưa xác nhận); lịch lưu trú trả hai danh sách rỗng.")]
+    [EndpointDescription("Khách hàng: chỉ lịch của mình, lịch của khách khác trả 403 FORBIDDEN và không trả thông tin. Nhân viên spa: chỉ lịch spa được phân công cho mình, lịch khác trả 403 FORBIDDEN và không trả thông tin. Lễ tân, quản lý: toàn cửa hàng. Không tìm thấy trả 404. Lịch spa kèm danh sách dịch vụ và nhân viên được phân công (rỗng khi chưa xác nhận); lịch lưu trú trả hai danh sách rỗng và trả thêm cageCode khi đã gán chuồng (null với lịch spa hoặc lịch chưa gán chuồng).")]
     public async Task<IActionResult> GetById(Guid id, CancellationToken ct)
     {
         var detail = await appointmentQueryService.GetAsync(User.ToCurrentUser(), id, ct);

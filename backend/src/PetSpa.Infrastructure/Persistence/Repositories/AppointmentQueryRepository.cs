@@ -148,10 +148,17 @@ public sealed class AppointmentQueryRepository(AppDbContext db, ShopTimeZone sho
                 c.ConfirmationId, c.ActualWeightKg, c.NewSizeGroup, c.OldAmount, c.NewAmount, c.ExpiresAt))
             .FirstOrDefaultAsync(ct);
 
-        // Dịch vụ và nhân viên chỉ có ở lịch spa.
+        // Dịch vụ và nhân viên chỉ có ở lịch spa; lịch lưu trú trả thêm mã chuồng nếu đã gán.
         if (row.Appointment is not SpaAppointment)
+        {
+            var cageCode = row.Appointment is HotelAppointment { CageId: { } cageId }
+                ? await FindCageCodeQuery(cageId).FirstOrDefaultAsync(ct)
+                : null;
+
             return new AppointmentDetailData(
-                row.Appointment, row.OwnerUserId, row.PetName, [], [], row.CustomerName, pendingConfirmation);
+                row.Appointment, row.OwnerUserId, row.PetName, [], [], row.CustomerName, pendingConfirmation,
+                CageCode: cageCode);
+        }
 
         var serviceRows = await (
             from s in db.Set<AppointmentService>().AsNoTracking()
@@ -235,5 +242,10 @@ public sealed class AppointmentQueryRepository(AppDbContext db, ShopTimeZone sho
 
         return appointments.Where(a => overdueStayIds.Contains(a.AppointmentId));
     }
+
+    internal IQueryable<string> FindCageCodeQuery(Guid cageId) =>
+        db.Set<Cage>().AsNoTracking()
+            .Where(c => c.CageId == cageId)
+            .Select(c => c.Code);
 }
 

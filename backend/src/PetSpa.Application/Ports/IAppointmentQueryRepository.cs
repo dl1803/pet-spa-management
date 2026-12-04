@@ -31,7 +31,8 @@ public sealed record AppointmentDetailData(
     IReadOnlyList<AppointmentStaffLine> Staff,
     string CustomerName = "",
     PendingCostConfirmationData? PendingCostConfirmation = null,
-    bool? HasValidBeforePhoto = null);
+    bool? HasValidBeforePhoto = null,
+    string? CageCode = null);
 
 // Port đọc lịch hẹn (UC-11). Chỉ đọc, không ghi.
 public interface IAppointmentQueryRepository

@@ -83,7 +83,7 @@ public sealed record PendingCostConfirmationResponse(
     long NewAmount,
     DateTimeOffset ExpiresAt);
 
-// Chi tiết lịch hẹn (khớp schema AppointmentDetail trong openapi): các trường của lịch hẹn, thêm services, staff, pendingCostConfirmation và hasValidBeforePhoto.
+// Chi tiết lịch hẹn (khớp schema AppointmentDetail trong openapi): các trường của lịch hẹn, thêm services, staff, pendingCostConfirmation, hasValidBeforePhoto và cageCode.
 public sealed record AppointmentDetailResponse : AppointmentResponse
 {
     public AppointmentDetailResponse(
@@ -91,18 +91,21 @@ public sealed record AppointmentDetailResponse : AppointmentResponse
         IReadOnlyList<AppointmentServiceItemResponse> services,
         IReadOnlyList<AppointmentStaffItemResponse> staff,
         PendingCostConfirmationResponse? pendingCostConfirmation = null,
-        bool? hasValidBeforePhoto = null) : base(appointment)
+        bool? hasValidBeforePhoto = null,
+        string? cageCode = null) : base(appointment)
     {
         Services = services;
         Staff = staff;
         PendingCostConfirmation = pendingCostConfirmation;
         HasValidBeforePhoto = hasValidBeforePhoto;
+        CageCode = cageCode;
     }
 
     public IReadOnlyList<AppointmentServiceItemResponse> Services { get; init; }
     public IReadOnlyList<AppointmentStaffItemResponse> Staff { get; init; }
     public PendingCostConfirmationResponse? PendingCostConfirmation { get; init; }
     public bool? HasValidBeforePhoto { get; init; }
+    public string? CageCode { get; init; }
 
     public static AppointmentDetailResponse From(AppointmentDetailData data) => new(
         AppointmentResponse.From(data.Appointment, data.PetName, data.CustomerName),
@@ -117,6 +120,7 @@ public sealed record AppointmentDetailResponse : AppointmentResponse
                 (long)pending.NewAmount,
                 pending.ExpiresAt)
             : null,
-        data.HasValidBeforePhoto);
+        data.HasValidBeforePhoto,
+        data.CageCode);
 }
 

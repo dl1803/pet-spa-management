@@ -1949,6 +1949,10 @@ components:
               type: boolean
               nullable: true
               description: Chỉ lịch Spa; true nếu thú cưng có ảnh Before gần nhất trong Photo.ValidityDays ngày tính đến hiện tại, null với lịch lưu trú.
+            cageCode:
+              type: string
+              nullable: true
+              description: Chỉ lịch lưu trú đã gán chuồng; null với lịch spa hoặc lịch chưa gán chuồng.
     UpdateAppointmentRequest:
       type: object
       description: "Spa: slotStart, petId, serviceIds. Lưu trú: plannedCheckIn, plannedCheckOut, petId. Không có status, amount. `staffIds`, `cageId`, `confirmOutOfShift` chỉ QL gửi, KH gửi thì bị bỏ qua (đề xuất)."
