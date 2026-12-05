@@ -37,6 +37,14 @@ public sealed class SupabasePhotoStorage : IPhotoStorage
     {
     }
 
+    public static bool IsConfigured(StorageOptions? options) =>
+        options is not null
+        && !string.IsNullOrWhiteSpace(options.Url)
+        && !string.IsNullOrWhiteSpace(options.ServiceKey)
+        && !string.IsNullOrWhiteSpace(options.Bucket)
+        && Uri.TryCreate(options.Url, UriKind.Absolute, out var uri)
+        && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
+
     internal SupabasePhotoStorage(
         HttpClient http,
         StorageOptions options,
@@ -44,12 +52,11 @@ public sealed class SupabasePhotoStorage : IPhotoStorage
         TimeSpan attemptTimeout,
         TimeSpan[] retryDelays)
     {
-        if (string.IsNullOrWhiteSpace(options.Url)
-            || string.IsNullOrWhiteSpace(options.ServiceKey)
-            || string.IsNullOrWhiteSpace(options.Bucket)
-            || !Uri.TryCreate(options.Url, UriKind.Absolute, out _))
+        if (!IsConfigured(options))
         {
-            throw new InvalidOperationException("Thiếu hoặc sai cấu hình Storage__Url, Storage__ServiceKey, Storage__Bucket.");
+            throw new PhotoStorageUnavailableException(
+                "Thiếu hoặc sai cấu hình Storage__Url, Storage__ServiceKey, Storage__Bucket.",
+                isConfigurationError: true);
         }
 
         this.http = http;
@@ -125,7 +132,7 @@ public sealed class SupabasePhotoStorage : IPhotoStorage
         foreach (var key in storageKeys)
         {
             if (!signedByPath.TryGetValue(key, out var signed))
-                throw new InvalidOperationException("Supabase Storage không trả đường dẫn tạm thời cho một tệp được yêu cầu.");
+                throw new PhotoStorageUnavailableException("Supabase Storage không trả đường dẫn tạm thời cho một tệp được yêu cầu.");
 
             urls.Add(ToAbsoluteUrl(signed));
         }
@@ -192,6 +199,11 @@ public sealed class SupabasePhotoStorage : IPhotoStorage
                     action, attempt + 1, maxAttempts, delay.TotalMilliseconds);
                 await DelayBeforeRetryAsync(delay, ct);
             }
+            catch (Exception ex) when (IsTransientException(ex, ct))
+            {
+                throw new PhotoStorageUnavailableException(
+                    $"Supabase Storage không phản hồi khi {action}.", ex);
+            }
         }
 
         throw new UnreachableException();
@@ -226,7 +238,7 @@ public sealed class SupabasePhotoStorage : IPhotoStorage
         if (signedUrl.StartsWith("/object/", StringComparison.Ordinal))
             return origin + ApiPrefix + signedUrl;
 
-        throw new InvalidOperationException("Supabase Storage trả đường dẫn tạm thời có định dạng không nhận ra.");
+        throw new PhotoStorageUnavailableException("Supabase Storage trả đường dẫn tạm thời có định dạng không nhận ra.");
     }
 
     private static async Task EnsureSuccessOrThrowTransientAsync(
@@ -239,7 +251,7 @@ public sealed class SupabasePhotoStorage : IPhotoStorage
         if (IsTransientStatus(response.StatusCode))
             throw new TransientStorageException(response.StatusCode, body);
 
-        throw new InvalidOperationException(
+        throw new PhotoStorageUnavailableException(
             $"Supabase Storage lỗi khi {action}: HTTP {(int)response.StatusCode}. {body}");
     }
 
@@ -248,7 +260,7 @@ public sealed class SupabasePhotoStorage : IPhotoStorage
         if (response.IsSuccessStatusCode) return;
 
         var body = await ReadBoundedBodyAsync(response, ct);
-        throw new InvalidOperationException(
+        throw new PhotoStorageUnavailableException(
             $"Supabase Storage lỗi khi {action}: HTTP {(int)response.StatusCode}. {body}");
     }
 
@@ -262,7 +274,7 @@ public sealed class SupabasePhotoStorage : IPhotoStorage
     {
         public HttpStatusCode StatusCode { get; } = statusCode;
 
-        public InvalidOperationException ToOperationException(string action) =>
+        public PhotoStorageUnavailableException ToOperationException(string action) =>
             new($"Supabase Storage lỗi khi {action}: HTTP {(int)StatusCode}. {body}");
     }
 

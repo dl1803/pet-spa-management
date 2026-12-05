@@ -54,6 +54,20 @@ internal static class ErrorCatalog
             ? new ErrorResponse(entry.Status, code, entry.Title, detail ?? entry.Detail)
             : null;
 
+    // Lỗi phụ thuộc kho ảnh 503: phân biệt với lỗi xử lý lịch / lỗi hệ thống 500, không lộ bí mật nội bộ
+    public static ErrorResponse StorageUnavailable(bool isConfigurationError = false) =>
+        isConfigurationError
+            ? new(
+                StatusCodes.Status503ServiceUnavailable,
+                null,
+                "Kho lưu trữ ảnh chưa được cấu hình",
+                "Kho lưu trữ ảnh chưa được cấu hình trên máy chủ. Vui lòng liên hệ quản trị viên để kiểm tra cấu hình Storage.")
+            : new(
+                StatusCodes.Status503ServiceUnavailable,
+                null,
+                "Kho lưu trữ ảnh chưa sẵn sàng",
+                "Dịch vụ lưu trữ ảnh tạm thời không khả dụng. Vui lòng thử lại sau.");
+
     // Lỗi hệ thống 500: không lộ chi tiết nội bộ
     public static ErrorResponse Internal() =>
         new(StatusCodes.Status500InternalServerError, null, "Lỗi hệ thống", "Có lỗi xảy ra, vui lòng thử lại sau.");

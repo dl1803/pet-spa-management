@@ -3,9 +3,18 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using PetSpa.Api.Middleware;
+using PetSpa.Application;
+using PetSpa.Application.Ports;
+using PetSpa.Application.Security;
+using PetSpa.Application.Services.Assignment;
+using PetSpa.Domain.Entities;
+using PetSpa.Domain.Enums;
+using PetSpa.Infrastructure;
 using PetSpa.Infrastructure.Storage;
 
 internal static class ResilienceAndMiddlewareTests
@@ -186,6 +195,126 @@ internal static class ResilienceAndMiddlewareTests
             Check(attempt == 2, $"Expected 2 upload attempts, got {attempt}.");
             Check(uploadedBodies[1].SequenceEqual(bytes), "Retry upload must rewind and send identical bytes.");
             Check(stream.CanRead, "UploadAsync must leave the caller-owned stream open.");
+        }),
+        ("ExceptionHandlingMiddleware maps PhotoStorageUnavailableException to 503 and logs error without leaking details", async () =>
+        {
+            using var cts = new CancellationTokenSource();
+            var logger = new RecordingMiddlewareLogger();
+
+            var (status, body) = await RunMiddlewareAsync(
+                _ => throw new PhotoStorageUnavailableException("Thiếu hoặc sai cấu hình Storage__Url, Storage__ServiceKey, Storage__Bucket."),
+                cts.Token,
+                logger);
+
+            Check(status == 503, $"Expected status 503 for PhotoStorageUnavailableException, got {status}.");
+            Check(logger.Levels.Contains(LogLevel.Error), "Storage dependency unavailability must be logged at Error level.");
+
+            using var doc = JsonDocument.Parse(body);
+            var root = doc.RootElement;
+            Check(root.GetProperty("status").GetInt32() == 503, "JSON status must be 503.");
+            Check(!root.TryGetProperty("code", out _), "503 dependency error must omit business error code.");
+            Check(!string.IsNullOrWhiteSpace(root.GetProperty("title").GetString()), "503 title must not be empty.");
+            Check(!body.Contains("Storage__ServiceKey", StringComparison.Ordinal), "503 response must not leak internal config keys.");
+        }),
+        ("SupabasePhotoStorage.CreateTemporaryUrlsAsync wraps exhausted transient HttpRequestException into PhotoStorageUnavailableException", async () =>
+        {
+            var attempts = 0;
+            var handler = new AsyncHttpHandler((_, _) =>
+            {
+                attempts++;
+                throw new HttpRequestException("Connection reset by peer");
+            });
+
+            var storage = CreateStorage(handler, TimeSpan.FromSeconds(5), [TimeSpan.Zero, TimeSpan.Zero]);
+            var threw = false;
+            try
+            {
+                await storage.CreateTemporaryUrlsAsync(["k1"], TimeSpan.FromMinutes(10));
+            }
+            catch (PhotoStorageUnavailableException)
+            {
+                threw = true;
+            }
+
+            Check(threw && attempts == 3,
+                $"Expected 3 attempts and PhotoStorageUnavailableException, got attempts={attempts}, threw={threw}.");
+        }),
+        ("SupabasePhotoStorage.IsConfigured validates StorageOptions", () =>
+        {
+            Check(!SupabasePhotoStorage.IsConfigured(null), "Null options must be unconfigured.");
+            Check(!SupabasePhotoStorage.IsConfigured(new StorageOptions()), "Empty options must be unconfigured.");
+            Check(!SupabasePhotoStorage.IsConfigured(new StorageOptions
+            {
+                Url = "not-a-url",
+                ServiceKey = "svc-key",
+                Bucket = "appointment-photos",
+            }), "Invalid URL must be unconfigured.");
+            Check(SupabasePhotoStorage.IsConfigured(new StorageOptions
+            {
+                Url = "https://proj.supabase.co",
+                ServiceKey = "svc-key",
+                Bucket = "appointment-photos",
+            }), "Complete valid StorageOptions must be configured.");
+            return Task.CompletedTask;
+        }),
+        ("AppointmentPhotoService resolved from DI without Storage__* returns empty list when no photos exist and fails with 503-mapped exception only when storage is needed", async () =>
+        {
+            var settings = new Dictionary<string, string?>
+            {
+                ["ConnectionStrings:Default"] = "Host=localhost;Database=petspa;Username=test;Password=test",
+                ["Jwt:SigningKey"] = "this-is-a-valid-32-byte-secret-key-12345",
+                ["Jwt:AccessTokenMinutes"] = "15",
+                ["Jwt:RefreshTokenDays"] = "7",
+            };
+            var services = new ServiceCollection();
+            services.AddApplication();
+            services.AddInfrastructure(new ConfigurationBuilder().AddInMemoryCollection(settings).Build());
+
+            var ownerId = Guid.NewGuid();
+            var appointmentId = Guid.NewGuid();
+            var photoRepo = new TestAppointmentPhotoRepo(new TestConcurrencyGuard());
+            var queryRepo = new TestAppointmentQueryRepo
+            {
+                DetailResult = new AppointmentDetailData(
+                    new SpaAppointment { AppointmentId = appointmentId, Status = AppointmentStatus.Received },
+                    ownerId,
+                    "Milo",
+                    [],
+                    []),
+            };
+            services.AddScoped<IAppointmentPhotoRepository>(_ => photoRepo);
+            services.AddScoped<IAppointmentQueryRepository>(_ => queryRepo);
+            services.AddScoped<IConcurrencyGuard, TestConcurrencyGuard>();
+            services.AddScoped<IStaffRoleReader>(_ => new TestStaffRoleReader(StaffRole.SpaStaff));
+
+            using var provider = services.BuildServiceProvider();
+            using var scope = provider.CreateScope();
+            var service = scope.ServiceProvider.GetRequiredService<AppointmentPhotoService>();
+
+            var empty = await service.ListAsync(new CurrentUser(ownerId, UserRole.Customer), appointmentId);
+            Check(empty.Count == 0, "ListAsync with 0 photos must return an empty list even when Storage__* is missing.");
+
+            photoRepo.Existing.Add(new AppointmentPhoto
+            {
+                PhotoId = Guid.NewGuid(),
+                AppointmentId = appointmentId,
+                Kind = PhotoKind.Before,
+                StorageKey = "appointments/a1/before-p1.jpg",
+                UploadedByStaffId = Guid.NewGuid(),
+                UploadedAt = DateTimeOffset.UtcNow,
+            });
+
+            var threw = false;
+            try
+            {
+                await service.ListAsync(new CurrentUser(ownerId, UserRole.Customer), appointmentId);
+            }
+            catch (PhotoStorageUnavailableException)
+            {
+                threw = true;
+            }
+
+            Check(threw, "ListAsync with existing photos must throw PhotoStorageUnavailableException when Storage__* is missing.");
         }),
     ];
 

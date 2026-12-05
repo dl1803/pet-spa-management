@@ -1,6 +1,7 @@
 using System.Text.Json;
 using FluentValidation;
 using PetSpa.Api.Dtos;
+using PetSpa.Application.Ports;
 using PetSpa.Application.Security;
 using PetSpa.Domain.Exceptions;
 
@@ -47,6 +48,7 @@ public sealed class ExceptionHandlingMiddleware(RequestDelegate next, ILogger<Ex
                 ErrorCatalog.Create(ErrorCodes.ValidationError, "Kích thước yêu cầu hoặc tệp tải lên vượt quá giới hạn cho phép."),
             InvalidDataException invalidData when IsMultipartLimitExceeded(invalidData) =>
                 ErrorCatalog.Create(ErrorCodes.ValidationError, "Kích thước yêu cầu hoặc tệp tải lên vượt quá giới hạn cho phép."),
+            PhotoStorageUnavailableException storageUnavailable => ErrorCatalog.StorageUnavailable(storageUnavailable.IsConfigurationError),
             _ => null,
         };
 
@@ -58,6 +60,13 @@ public sealed class ExceptionHandlingMiddleware(RequestDelegate next, ILogger<Ex
                 "Lỗi hệ thống tại {Method} {Path} (RequestAborted={RequestAborted})",
                 context.Request.Method, context.Request.Path, context.RequestAborted.IsCancellationRequested);
             error = ErrorCatalog.Internal();
+        }
+        else if (exception is PhotoStorageUnavailableException)
+        {
+            logger.LogError(
+                exception,
+                "Phụ thuộc kho lưu trữ ảnh chưa sẵn sàng tại {Method} {Path}",
+                context.Request.Method, context.Request.Path);
         }
         else if (error.Code is ErrorCodes.Unauthenticated or ErrorCodes.Forbidden)
         {

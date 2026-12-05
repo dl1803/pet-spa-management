@@ -10,6 +10,7 @@ using PetSpa.Application;
 using PetSpa.Domain.Exceptions;
 using PetSpa.Infrastructure;
 using PetSpa.Infrastructure.Persistence;
+using PetSpa.Infrastructure.Storage;
 using Serilog;
 using Serilog.Events;
 
@@ -90,6 +91,12 @@ builder.Services.AddSwaggerGen(options =>
 var app = builder.Build();
 
 await app.Services.SeedDatabaseAsync();
+
+if (!SupabasePhotoStorage.IsConfigured(app.Services.GetRequiredService<StorageOptions>()))
+{
+    app.Logger.LogWarning(
+        "Thiếu hoặc sai cấu hình Storage__Url, Storage__ServiceKey, Storage__Bucket; các thao tác tải lên hoặc tạo đường dẫn tạm thời cho ảnh minh chứng sẽ trả HTTP 503.");
+}
 
 app.UseForwardedHeaders();
 app.UseSerilogRequestLogging();

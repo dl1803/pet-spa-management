@@ -9,14 +9,48 @@ namespace PetSpa.Application.Services.Assignment;
 
 public sealed record AppointmentPhotoView(Guid PhotoId, PhotoKind Kind, string Url, DateTimeOffset UploadedAt);
 
-public sealed class AppointmentPhotoService(
-    IAppointmentQueryRepository appointments,
-    IAppointmentPhotoRepository photos,
-    IPhotoStorage storage,
-    IConcurrencyGuard concurrency,
-    IStaffRoleReader staffRoles)
+public sealed class AppointmentPhotoService
 {
     private static readonly TimeSpan UrlLifetime = TimeSpan.FromMinutes(60);
+
+    private readonly IAppointmentQueryRepository appointments;
+    private readonly IAppointmentPhotoRepository photos;
+    private readonly Func<IPhotoStorage> storageFactory;
+    private readonly IConcurrencyGuard concurrency;
+    private readonly IStaffRoleReader staffRoles;
+    private IPhotoStorage? resolvedStorage;
+
+    public AppointmentPhotoService(
+        IAppointmentQueryRepository appointments,
+        IAppointmentPhotoRepository photos,
+        IPhotoStorage storage,
+        IConcurrencyGuard concurrency,
+        IStaffRoleReader staffRoles)
+        : this(
+            appointments,
+            photos,
+            () => storage ?? throw new ArgumentNullException(nameof(storage)),
+            concurrency,
+            staffRoles)
+    {
+        resolvedStorage = storage;
+    }
+
+    internal AppointmentPhotoService(
+        IAppointmentQueryRepository appointments,
+        IAppointmentPhotoRepository photos,
+        Func<IPhotoStorage> storageFactory,
+        IConcurrencyGuard concurrency,
+        IStaffRoleReader staffRoles)
+    {
+        this.appointments = appointments;
+        this.photos = photos;
+        this.storageFactory = storageFactory;
+        this.concurrency = concurrency;
+        this.staffRoles = staffRoles;
+    }
+
+    private IPhotoStorage Storage => resolvedStorage ??= storageFactory();
 
     public async Task<Guid> UploadAsync(
         CurrentUser user, Guid appointmentId, PhotoKind kind, Stream content, CancellationToken ct = default)
@@ -37,7 +71,7 @@ public sealed class AppointmentPhotoService(
 
         try
         {
-            await storage.UploadAsync(storageKey, content, format.ContentType, ct);
+            await Storage.UploadAsync(storageKey, content, format.ContentType, ct);
 
             await concurrency.RunAsync(async () =>
             {
@@ -94,7 +128,7 @@ public sealed class AppointmentPhotoService(
         if (rows.Count == 0)
             return [];
 
-        var urls = await storage.CreateTemporaryUrlsAsync(
+        var urls = await Storage.CreateTemporaryUrlsAsync(
             rows.Select(r => r.StorageKey).ToList(), UrlLifetime, ct);
 
         return rows
@@ -132,7 +166,7 @@ public sealed class AppointmentPhotoService(
     {
         try
         {
-            await storage.DeleteAsync(storageKey, CancellationToken.None);
+            await Storage.DeleteAsync(storageKey, CancellationToken.None);
         }
         catch
         {
