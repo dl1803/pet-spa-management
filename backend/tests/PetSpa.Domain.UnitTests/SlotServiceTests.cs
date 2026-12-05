@@ -66,6 +66,24 @@ public class SlotServiceTests
     }
 
     [Fact]
+    public void Slot_AtOrBeforeNow_IsNotAccepted_EvenWhenStaffIsFree()
+    {
+        var past = SlotService.AvailableSlots(
+            [Slot(10), Slot(11), Slot(12)],
+            Latest,
+            60,
+            1,
+            Buffer,
+            AllDayShifts(2),
+            [],
+            now: At(11));
+
+        Assert.Equal(SlotStatus.NotAccepted, past[0].Status);
+        Assert.Equal(SlotStatus.NotAccepted, past[1].Status);
+        Assert.Equal(SlotStatus.Available, past[2].Status);
+    }
+
+    [Fact]
     public void Slot_AtLatestStart_IsStillAccepted()
     {
         Assert.Equal(SlotStatus.Available, StatusOf(18, 60, 1, AllDayShifts(1), []));

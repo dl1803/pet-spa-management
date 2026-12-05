@@ -22,6 +22,7 @@ public class SpaAppointmentPhotoValidityTests
     {
         var spa = Spa(AppointmentStatus.Received);
 
+        Assert.True(SpaAppointment.IsBeforePhotoValid(StartedAt.AddSeconds(-secondsBeforeStart), 7, StartedAt));
         spa.EnsureBeforePhotoValid(StartedAt.AddSeconds(-secondsBeforeStart), 7, StartedAt);
     }
 
@@ -30,6 +31,7 @@ public class SpaAppointmentPhotoValidityTests
     {
         var spa = Spa(AppointmentStatus.Received);
 
+        Assert.False(SpaAppointment.IsBeforePhotoValid(StartedAt.AddSeconds(-604801), 7, StartedAt));
         var ex = Assert.Throws<BusinessException>(
             () => spa.EnsureBeforePhotoValid(StartedAt.AddSeconds(-604801), 7, StartedAt));
 
@@ -41,6 +43,7 @@ public class SpaAppointmentPhotoValidityTests
     {
         var spa = Spa(AppointmentStatus.Received);
 
+        Assert.False(SpaAppointment.IsBeforePhotoValid(null, 7, StartedAt));
         var ex = Assert.Throws<BusinessException>(() => spa.EnsureBeforePhotoValid(null, 7, StartedAt));
 
         Assert.Equal(ErrorCodes.PhotoRequired, ex.Code);

@@ -43,18 +43,24 @@ public sealed class PaymentRepository(AppDbContext db) : IPaymentRepository
         return items.OrderBy(p => p.Kind).ToList();
     }
 
-    public async Task<PagedResult<Payment>> ListAsync(
-        PaymentStatus? status, int page, int pageSize, CancellationToken ct = default)
+    internal IQueryable<Payment> BuildListQuery(PaymentStatus? status)
     {
         var payments = db.Set<Payment>().AsNoTracking();
         if (status is { } wantedStatus)
             payments = payments.Where(p => p.Status == wantedStatus);
 
-        var query =
+        return
             from p in payments
             join a in db.Set<Appointment>().AsNoTracking() on p.AppointmentId equals a.AppointmentId
+            where p.Status == PaymentStatus.Paid || a.Status != AppointmentStatus.Cancelled
             orderby a.CreatedAt descending, p.PaymentId
             select p;
+    }
+
+    public async Task<PagedResult<Payment>> ListAsync(
+        PaymentStatus? status, int page, int pageSize, CancellationToken ct = default)
+    {
+        var query = BuildListQuery(status);
 
         var total = await query.CountAsync(ct);
         var skip = Math.Max(0, (page - 1) * pageSize);

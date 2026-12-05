@@ -95,6 +95,7 @@ public static class DependencyInjection
         services.AddScoped<IStaffRoleReader, StaffRoleReader>();
         services.AddScoped<IPetRepository, PetRepository>();
         services.AddScoped<IStaffRepository, StaffRepository>();
+        services.AddScoped<IWorkShiftRepository, WorkShiftRepository>();
         services.AddScoped<IServiceCatalogRepository, ServiceCatalogRepository>();
         services.AddScoped<IHotelCatalogRepository, HotelCatalogRepository>();
         services.AddScoped<ISpaScheduleRepository, SpaScheduleRepository>();
@@ -113,10 +114,18 @@ public static class DependencyInjection
         services.AddScoped<IPaymentRepository, PaymentRepository>();
         services.AddScoped<IAppointmentPhotoRepository, AppointmentPhotoRepository>();
         services.AddScoped<IAppointmentProgressRepository, AppointmentProgressRepository>();
+        services.AddScoped<ISystemConfigRepository, SystemConfigRepository>();
         services.AddScoped<IPaymentGateway>(_ => new VnpayPaymentGateway(
             config.GetSection("Payment:Vnpay").Get<VnpayOptions>() ?? new VnpayOptions()));
         services.AddSingleton(config.GetSection("Storage").Get<StorageOptions>() ?? new StorageOptions());
-        services.AddHttpClient<IPhotoStorage, SupabasePhotoStorage>();
+        // Làm mới kết nối nhàn rỗi sớm hơn mốc đóng của Supabase/Cloudflare để tránh ResponseEnded/EOF.
+        services.AddHttpClient<IPhotoStorage, SupabasePhotoStorage>()
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+            {
+                PooledConnectionLifetime = TimeSpan.FromMinutes(2),
+                PooledConnectionIdleTimeout = TimeSpan.FromSeconds(20),
+                ConnectTimeout = TimeSpan.FromSeconds(10),
+            });
 
         return services;
     }

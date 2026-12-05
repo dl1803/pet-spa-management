@@ -36,7 +36,7 @@ public sealed class AuthController(AccountService accountService, AuthService au
 
     [HttpPost("refresh")]
     [AllowAnonymous]
-    [EnableRateLimiting(RateLimitPolicies.Auth)]
+    [EnableRateLimiting(RateLimitPolicies.Refresh)]
     [EndpointSummary("Làm mới token")]
     [EndpointDescription("Thu hồi refresh token cũ và cấp cặp token mới. Refresh token đã thu hồi bị gửi lại thì thu hồi mọi token của tài khoản.")]
     public async Task<IActionResult> Refresh([FromBody] RefreshRequest request, CancellationToken ct)
