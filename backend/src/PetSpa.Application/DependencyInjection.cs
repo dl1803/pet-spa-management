@@ -39,7 +39,12 @@ public static class DependencyInjection
         services.AddScoped<CheckInService>();
         services.AddScoped<CheckOutService>();
         services.AddScoped<CostConfirmationService>();
-        services.AddScoped<AppointmentPhotoService>();
+        services.AddScoped<AppointmentPhotoService>(sp => new AppointmentPhotoService(
+            sp.GetRequiredService<IAppointmentQueryRepository>(),
+            sp.GetRequiredService<IAppointmentPhotoRepository>(),
+            () => sp.GetRequiredService<IPhotoStorage>(),
+            sp.GetRequiredService<IConcurrencyGuard>(),
+            sp.GetRequiredService<IStaffRoleReader>()));
         services.AddScoped<AppointmentProgressService>();
         services.AddScoped<HotelAssignmentService>();
         services.AddScoped<HotelBookingService>();
