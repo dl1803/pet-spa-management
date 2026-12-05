@@ -48,9 +48,16 @@ public sealed class HotelBookingService(
         if (!found.Pet.IsActive) throw new BusinessException(ErrorCodes.NotFound);
 
         var available = await HasCapacityForGroupAsync(found.Pet.Species, found.Pet.SizeGroup, checkIn, checkOut, null, ct);
-        var quote = await QuoteStayAsync(found.Pet, checkIn, checkOut, ct);
 
-        return new HotelAvailabilityResult(available, quote.Nights, quote.Amount);
+        try
+        {
+            var quote = await QuoteStayAsync(found.Pet, checkIn, checkOut, ct);
+            return new HotelAvailabilityResult(available, quote.Nights, quote.Amount);
+        }
+        catch (BusinessException ex) when (ex.Code == ErrorCodes.HotelPricingNotConfigured && !available)
+        {
+            throw new BusinessException(ErrorCodes.NoCapacity);
+        }
     }
 
     public (DateTimeOffset CheckIn, DateTimeOffset CheckOut) NormalizeStay(
@@ -194,9 +201,18 @@ public sealed class HotelBookingService(
                 ErrorCodes.ValidationError, "Ngày trả phòng phải sau ngày nhận phòng ít nhất 1 đêm.");
 
         var pricing = await hotelCatalog.ListPricingAsync(ct);
-        var amount = PricingService.StayAmount(pet.Species, pet.SizeGroup, checkInDate, checkOutDate, pricing);
 
-        return new StayQuote(checkOutDate.DayNumber - checkInDate.DayNumber, amount);
+        try
+        {
+            var amount = PricingService.StayAmount(pet.Species, pet.SizeGroup, checkInDate, checkOutDate, pricing);
+            return new StayQuote(checkOutDate.DayNumber - checkInDate.DayNumber, amount);
+        }
+        catch (InvalidOperationException)
+        {
+            throw new BusinessException(
+                ErrorCodes.HotelPricingNotConfigured,
+                $"Chưa thiết lập giá lưu trú cho loài {pet.Species}, nhóm kích cỡ {pet.SizeGroup}.");
+        }
     }
 
     private async Task<bool> IsCustomerActorAsync(CurrentUser user, CancellationToken ct)

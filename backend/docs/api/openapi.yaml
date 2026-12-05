@@ -177,6 +177,9 @@ paths:
               schema: { $ref: '#/components/schemas/CustomerPage' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: "HOTEL_PRICING_NOT_CONFIGURED (còn chuồng nhưng chưa thiết lập giá lưu trú cho loài và nhóm kích cỡ) hoặc NO_CAPACITY (hết chuồng khi chưa thiết lập giá)."
+          content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
   /customers/walk-in:
     post:
       tags: ["Khách hàng"]
@@ -200,6 +203,9 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '409':
+          description: "HOTEL_PRICING_NOT_CONFIGURED (còn chuồng nhưng chưa thiết lập giá lưu trú cho loài và nhóm kích cỡ) hoặc NO_CAPACITY (hết chuồng khi chưa thiết lập giá)."
+          content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
+        '409':
           description: "DUPLICATE_CONTACT — thông tin liên hệ đã thuộc khách hiện có."
           content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
   /customers/{id}/unlock-booking:
@@ -216,6 +222,9 @@ paths:
         '204': { description: Đã gỡ khóa. }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: "HOTEL_PRICING_NOT_CONFIGURED (còn chuồng nhưng chưa thiết lập giá lưu trú cho loài và nhóm kích cỡ) hoặc NO_CAPACITY (hết chuồng khi chưa thiết lập giá)."
+          content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
           description: "CUSTOMER_NOT_LOCKED (đề xuất) — khách không ở trạng thái bị khóa."
@@ -243,6 +252,9 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: "HOTEL_PRICING_NOT_CONFIGURED (còn chuồng nhưng chưa thiết lập giá lưu trú cho loài và nhóm kích cỡ) hoặc NO_CAPACITY (hết chuồng khi chưa thiết lập giá)."
+          content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
     get:
       tags: ["Thú cưng"]
       operationId: listPets
@@ -265,6 +277,9 @@ paths:
               schema: { $ref: '#/components/schemas/PetPage' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: "HOTEL_PRICING_NOT_CONFIGURED (còn chuồng nhưng chưa thiết lập giá lưu trú cho loài và nhóm kích cỡ) hoặc NO_CAPACITY (hết chuồng khi chưa thiết lập giá)."
+          content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
   /pets/{id}:
     parameters:
       - { $ref: '#/components/parameters/PetId' }
@@ -283,6 +298,9 @@ paths:
               schema: { $ref: '#/components/schemas/Pet' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: "HOTEL_PRICING_NOT_CONFIGURED (còn chuồng nhưng chưa thiết lập giá lưu trú cho loài và nhóm kích cỡ) hoặc NO_CAPACITY (hết chuồng khi chưa thiết lập giá)."
+          content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
         '404': { $ref: '#/components/responses/NotFound' }
     put:
       tags: ["Thú cưng"]
@@ -305,6 +323,9 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: "HOTEL_PRICING_NOT_CONFIGURED (còn chuồng nhưng chưa thiết lập giá lưu trú cho loài và nhóm kích cỡ) hoặc NO_CAPACITY (hết chuồng khi chưa thiết lập giá)."
+          content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
         '404': { $ref: '#/components/responses/NotFound' }
     delete:
       tags: ["Thú cưng"]
@@ -317,6 +338,9 @@ paths:
         '204': { description: Đã gỡ bỏ. }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: "HOTEL_PRICING_NOT_CONFIGURED (còn chuồng nhưng chưa thiết lập giá lưu trú cho loài và nhóm kích cỡ) hoặc NO_CAPACITY (hết chuồng khi chưa thiết lập giá)."
+          content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
         '404': { $ref: '#/components/responses/NotFound' }
   # ───────────── Danh mục dịch vụ ─────────────
   /services:
@@ -365,6 +389,9 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: "HOTEL_PRICING_NOT_CONFIGURED (còn chuồng nhưng chưa thiết lập giá lưu trú cho loài và nhóm kích cỡ) hoặc NO_CAPACITY (hết chuồng khi chưa thiết lập giá)."
+          content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
   /services/{id}:
     put:
       tags: ["Danh mục dịch vụ"]
@@ -385,6 +412,9 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: "HOTEL_PRICING_NOT_CONFIGURED (còn chuồng nhưng chưa thiết lập giá lưu trú cho loài và nhóm kích cỡ) hoặc NO_CAPACITY (hết chuồng khi chưa thiết lập giá)."
+          content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
         '404': { $ref: '#/components/responses/NotFound' }
   /services/{id}/status:
     patch:
@@ -405,6 +435,9 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: "HOTEL_PRICING_NOT_CONFIGURED (còn chuồng nhưng chưa thiết lập giá lưu trú cho loài và nhóm kích cỡ) hoặc NO_CAPACITY (hết chuồng khi chưa thiết lập giá)."
+          content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
         '404': { $ref: '#/components/responses/NotFound' }
   # ───────────── Lịch hẹn – đặt lịch & truy vấn ─────────────
   /spa/slots:
@@ -444,6 +477,9 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: "HOTEL_PRICING_NOT_CONFIGURED (còn chuồng nhưng chưa thiết lập giá lưu trú cho loài và nhóm kích cỡ) hoặc NO_CAPACITY (hết chuồng khi chưa thiết lập giá)."
+          content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
   /appointments/spa:
     post:
       tags: ["Lịch hẹn – đặt lịch & truy vấn"]
@@ -502,6 +538,9 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: "HOTEL_PRICING_NOT_CONFIGURED (còn chuồng nhưng chưa thiết lập giá lưu trú cho loài và nhóm kích cỡ) hoặc NO_CAPACITY (hết chuồng khi chưa thiết lập giá)."
+          content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
   /appointments/hotel:
     post:
       tags: ["Lịch hẹn – đặt lịch & truy vấn"]
@@ -527,7 +566,7 @@ paths:
           description: "FORBIDDEN hoặc BOOKING_LOCKED (KH tự đặt khi tài khoản bị khóa)."
           content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
         '409':
-          description: "NO_CAPACITY — hết chuồng phù hợp (kể cả do đặt đồng thời)."
+          description: "NO_CAPACITY — hết chuồng phù hợp (kể cả do đặt đồng thời), hoặc HOTEL_PRICING_NOT_CONFIGURED — chưa thiết lập giá lưu trú."
           content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
         '429': { $ref: '#/components/responses/RateLimited' }
   /appointments:
@@ -563,6 +602,9 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: "HOTEL_PRICING_NOT_CONFIGURED (còn chuồng nhưng chưa thiết lập giá lưu trú cho loài và nhóm kích cỡ) hoặc NO_CAPACITY (hết chuồng khi chưa thiết lập giá)."
+          content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
   /appointments/{id}:
     parameters:
       - { $ref: '#/components/parameters/AppointmentId' }
@@ -581,6 +623,9 @@ paths:
               schema: { $ref: '#/components/schemas/AppointmentDetail' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: "HOTEL_PRICING_NOT_CONFIGURED (còn chuồng nhưng chưa thiết lập giá lưu trú cho loài và nhóm kích cỡ) hoặc NO_CAPACITY (hết chuồng khi chưa thiết lập giá)."
+          content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
         '404': { $ref: '#/components/responses/NotFound' }
     put:
       tags: ["Lịch hẹn – xác nhận, đổi, hủy"]
@@ -603,6 +648,9 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: "HOTEL_PRICING_NOT_CONFIGURED (còn chuồng nhưng chưa thiết lập giá lưu trú cho loài và nhóm kích cỡ) hoặc NO_CAPACITY (hết chuồng khi chưa thiết lập giá)."
+          content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
           description: "CHANGE_WINDOW_CLOSED (quá hạn tự đổi, hướng dẫn hotline); SLOT_FULL; NO_CAPACITY; INVALID_TRANSITION; khi QL đổi nhân viên/chuồng: STAFF_CONFLICT, CAGE_CONFLICT, STAFF_COUNT_MISMATCH, STAFF_OUT_OF_SHIFT (đề xuất)."
@@ -629,6 +677,9 @@ paths:
                   - { $ref: '#/components/schemas/HotelSuggestions' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: "HOTEL_PRICING_NOT_CONFIGURED (còn chuồng nhưng chưa thiết lập giá lưu trú cho loài và nhóm kích cỡ) hoặc NO_CAPACITY (hết chuồng khi chưa thiết lập giá)."
+          content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
           description: "INVALID_TRANSITION — lịch hẹn không ở Chờ xác nhận."
@@ -660,6 +711,9 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: "HOTEL_PRICING_NOT_CONFIGURED (còn chuồng nhưng chưa thiết lập giá lưu trú cho loài và nhóm kích cỡ) hoặc NO_CAPACITY (hết chuồng khi chưa thiết lập giá)."
+          content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
           description: "STAFF_CONFLICT; CAGE_CONFLICT; STAFF_COUNT_MISMATCH; INVALID_TRANSITION; STAFF_OUT_OF_SHIFT (đề xuất)."
@@ -682,6 +736,9 @@ paths:
               schema: { $ref: '#/components/schemas/RejectResult' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: "HOTEL_PRICING_NOT_CONFIGURED (còn chuồng nhưng chưa thiết lập giá lưu trú cho loài và nhóm kích cỡ) hoặc NO_CAPACITY (hết chuồng khi chưa thiết lập giá)."
+          content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
           description: "INVALID_TRANSITION — lịch hẹn không ở Chờ xác nhận."
@@ -710,6 +767,9 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: "HOTEL_PRICING_NOT_CONFIGURED (còn chuồng nhưng chưa thiết lập giá lưu trú cho loài và nhóm kích cỡ) hoặc NO_CAPACITY (hết chuồng khi chưa thiết lập giá)."
+          content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
           description: "CHANGE_WINDOW_CLOSED; INVALID_TRANSITION."
@@ -739,6 +799,9 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: "HOTEL_PRICING_NOT_CONFIGURED (còn chuồng nhưng chưa thiết lập giá lưu trú cho loài và nhóm kích cỡ) hoặc NO_CAPACITY (hết chuồng khi chưa thiết lập giá)."
+          content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
           description: "INVALID_TRANSITION; PAYMENT_NOT_DUE (lưu trú: chưa thanh toán tiền lưu trú); COST_CONFIRMATION_PENDING; CAGE_CONFLICT (lưu trú: chuồng đã phân không còn phù hợp sau khi đổi nhóm kích cỡ)."
@@ -767,6 +830,9 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: "HOTEL_PRICING_NOT_CONFIGURED (còn chuồng nhưng chưa thiết lập giá lưu trú cho loài và nhóm kích cỡ) hoặc NO_CAPACITY (hết chuồng khi chưa thiết lập giá)."
+          content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
           description: "INVALID_TRANSITION; COST_CONFIRMATION_PENDING (lịch đang có yêu cầu xác nhận chi phí Pending)."
@@ -795,6 +861,9 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: "HOTEL_PRICING_NOT_CONFIGURED (còn chuồng nhưng chưa thiết lập giá lưu trú cho loài và nhóm kích cỡ) hoặc NO_CAPACITY (hết chuồng khi chưa thiết lập giá)."
+          content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
           description: "COST_CONFIRMATION_EXPIRED (đề xuất) — phản hồi sau ExpiresAt; INVALID_TRANSITION (đề xuất) — lịch không còn ở trạng thái chờ phản hồi (spa: Received, lưu trú: Confirmed). Không có yêu cầu Pending → 404."
@@ -817,6 +886,9 @@ paths:
               schema: { $ref: '#/components/schemas/StatusResult' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: "HOTEL_PRICING_NOT_CONFIGURED (còn chuồng nhưng chưa thiết lập giá lưu trú cho loài và nhóm kích cỡ) hoặc NO_CAPACITY (hết chuồng khi chưa thiết lập giá)."
+          content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
           description: "PHOTO_REQUIRED; COST_CONFIRMATION_PENDING; INVALID_TRANSITION."
@@ -841,6 +913,9 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: "HOTEL_PRICING_NOT_CONFIGURED (còn chuồng nhưng chưa thiết lập giá lưu trú cho loài và nhóm kích cỡ) hoặc NO_CAPACITY (hết chuồng khi chưa thiết lập giá)."
+          content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
           description: "INVALID_TRANSITION."
@@ -863,6 +938,9 @@ paths:
               schema: { $ref: '#/components/schemas/StatusResult' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: "HOTEL_PRICING_NOT_CONFIGURED (còn chuồng nhưng chưa thiết lập giá lưu trú cho loài và nhóm kích cỡ) hoặc NO_CAPACITY (hết chuồng khi chưa thiết lập giá)."
+          content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
           description: "PHOTO_REQUIRED; SERVICES_INCOMPLETE; COST_CONFIRMATION_PENDING; INVALID_TRANSITION."
@@ -885,6 +963,9 @@ paths:
               schema: { $ref: '#/components/schemas/CheckOutResult' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: "HOTEL_PRICING_NOT_CONFIGURED (còn chuồng nhưng chưa thiết lập giá lưu trú cho loài và nhóm kích cỡ) hoặc NO_CAPACITY (hết chuồng khi chưa thiết lập giá)."
+          content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
           description: "PAYMENT_NOT_DUE (phí phạt chưa thanh toán); INVALID_TRANSITION."
@@ -913,6 +994,9 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: "HOTEL_PRICING_NOT_CONFIGURED (còn chuồng nhưng chưa thiết lập giá lưu trú cho loài và nhóm kích cỡ) hoặc NO_CAPACITY (hết chuồng khi chưa thiết lập giá)."
+          content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
           description: "INVALID_TRANSITION — lịch không ở Received (ảnh Before) hoặc InProgress (ảnh After)."
@@ -936,6 +1020,9 @@ paths:
                 items: { $ref: '#/components/schemas/Photo' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: "HOTEL_PRICING_NOT_CONFIGURED (còn chuồng nhưng chưa thiết lập giá lưu trú cho loài và nhóm kích cỡ) hoặc NO_CAPACITY (hết chuồng khi chưa thiết lập giá)."
+          content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
         '404': { $ref: '#/components/responses/NotFound' }
   # ───────────── Thanh toán ─────────────
   /appointments/{id}/payments:
@@ -958,6 +1045,9 @@ paths:
                 items: { $ref: '#/components/schemas/Payment' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: "HOTEL_PRICING_NOT_CONFIGURED (còn chuồng nhưng chưa thiết lập giá lưu trú cho loài và nhóm kích cỡ) hoặc NO_CAPACITY (hết chuồng khi chưa thiết lập giá)."
+          content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
         '404': { $ref: '#/components/responses/NotFound' }
   /payments:
     get:
@@ -981,6 +1071,9 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: "HOTEL_PRICING_NOT_CONFIGURED (còn chuồng nhưng chưa thiết lập giá lưu trú cho loài và nhóm kích cỡ) hoặc NO_CAPACITY (hết chuồng khi chưa thiết lập giá)."
+          content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
   /payments/{id}/counter:
     post:
       tags: ["Thanh toán"]
@@ -1005,6 +1098,9 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: "HOTEL_PRICING_NOT_CONFIGURED (còn chuồng nhưng chưa thiết lập giá lưu trú cho loài và nhóm kích cỡ) hoặc NO_CAPACITY (hết chuồng khi chưa thiết lập giá)."
+          content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
           description: "PAYMENT_NOT_DUE (sai thời điểm theo BR-07); AMOUNT_MISMATCH (số tiền nhận thấp hơn phải trả); COST_CONFIRMATION_PENDING (khoản Stay khi lịch đang chờ xác nhận chi phí mới – FR-EXE-10)."
@@ -1033,6 +1129,9 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: "HOTEL_PRICING_NOT_CONFIGURED (còn chuồng nhưng chưa thiết lập giá lưu trú cho loài và nhóm kích cỡ) hoặc NO_CAPACITY (hết chuồng khi chưa thiết lập giá)."
+          content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
           description: "PAYMENT_NOT_DUE."
@@ -1088,6 +1187,9 @@ paths:
               schema: { $ref: '#/components/schemas/HotelPricing' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: "HOTEL_PRICING_NOT_CONFIGURED (còn chuồng nhưng chưa thiết lập giá lưu trú cho loài và nhóm kích cỡ) hoặc NO_CAPACITY (hết chuồng khi chưa thiết lập giá)."
+          content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
     put:
       tags: ["Lưu trú – chuồng & giá"]
       operationId: updateHotelPricing
@@ -1105,6 +1207,9 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: "HOTEL_PRICING_NOT_CONFIGURED (còn chuồng nhưng chưa thiết lập giá lưu trú cho loài và nhóm kích cỡ) hoặc NO_CAPACITY (hết chuồng khi chưa thiết lập giá)."
+          content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
   /cages:
     get:
       tags: ["Lưu trú – chuồng & giá"]
@@ -1124,6 +1229,9 @@ paths:
               schema: { $ref: '#/components/schemas/CagePage' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: "HOTEL_PRICING_NOT_CONFIGURED (còn chuồng nhưng chưa thiết lập giá lưu trú cho loài và nhóm kích cỡ) hoặc NO_CAPACITY (hết chuồng khi chưa thiết lập giá)."
+          content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
     post:
       tags: ["Lưu trú – chuồng & giá"]
       operationId: createCage
@@ -1144,6 +1252,9 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: "HOTEL_PRICING_NOT_CONFIGURED (còn chuồng nhưng chưa thiết lập giá lưu trú cho loài và nhóm kích cỡ) hoặc NO_CAPACITY (hết chuồng khi chưa thiết lập giá)."
+          content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
         '409':
           description: "DUPLICATE_CAGE_CODE (đề xuất) — trùng mã chuồng."
           content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
@@ -1166,6 +1277,9 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: "HOTEL_PRICING_NOT_CONFIGURED (còn chuồng nhưng chưa thiết lập giá lưu trú cho loài và nhóm kích cỡ) hoặc NO_CAPACITY (hết chuồng khi chưa thiết lập giá)."
+          content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
           description: "DUPLICATE_CAGE_CODE (đề xuất) — trùng mã chuồng."
@@ -1190,6 +1304,9 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: "HOTEL_PRICING_NOT_CONFIGURED (còn chuồng nhưng chưa thiết lập giá lưu trú cho loài và nhóm kích cỡ) hoặc NO_CAPACITY (hết chuồng khi chưa thiết lập giá)."
+          content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
         '404': { $ref: '#/components/responses/NotFound' }
   # ───────────── Lịch làm việc, cấu hình, tác vụ nền ─────────────
   /work-shifts:
@@ -1220,6 +1337,9 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: "HOTEL_PRICING_NOT_CONFIGURED (còn chuồng nhưng chưa thiết lập giá lưu trú cho loài và nhóm kích cỡ) hoặc NO_CAPACITY (hết chuồng khi chưa thiết lập giá)."
+          content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
     post:
       tags: ["Lịch làm việc, cấu hình, tác vụ nền"]
       operationId: createWorkShift
@@ -1241,6 +1361,9 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: "HOTEL_PRICING_NOT_CONFIGURED (còn chuồng nhưng chưa thiết lập giá lưu trú cho loài và nhóm kích cỡ) hoặc NO_CAPACITY (hết chuồng khi chưa thiết lập giá)."
+          content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
         '409':
           description: "SHIFT_OVERLAP — chồng ca."
           content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
@@ -1264,6 +1387,9 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: "HOTEL_PRICING_NOT_CONFIGURED (còn chuồng nhưng chưa thiết lập giá lưu trú cho loài và nhóm kích cỡ) hoặc NO_CAPACITY (hết chuồng khi chưa thiết lập giá)."
+          content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
           description: "SHIFT_OVERLAP; SHIFT_HAS_APPOINTMENTS."
@@ -1279,6 +1405,9 @@ paths:
         '204': { description: Đã xóa. }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: "HOTEL_PRICING_NOT_CONFIGURED (còn chuồng nhưng chưa thiết lập giá lưu trú cho loài và nhóm kích cỡ) hoặc NO_CAPACITY (hết chuồng khi chưa thiết lập giá)."
+          content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
           description: "SHIFT_HAS_APPOINTMENTS."
@@ -1298,6 +1427,9 @@ paths:
               schema: { $ref: '#/components/schemas/Config' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: "HOTEL_PRICING_NOT_CONFIGURED (còn chuồng nhưng chưa thiết lập giá lưu trú cho loài và nhóm kích cỡ) hoặc NO_CAPACITY (hết chuồng khi chưa thiết lập giá)."
+          content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
     put:
       tags: ["Lịch làm việc, cấu hình, tác vụ nền"]
       operationId: updateConfig
@@ -1318,6 +1450,9 @@ paths:
           content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: "HOTEL_PRICING_NOT_CONFIGURED (còn chuồng nhưng chưa thiết lập giá lưu trú cho loài và nhóm kích cỡ) hoặc NO_CAPACITY (hết chuồng khi chưa thiết lập giá)."
+          content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
   /internal/jobs/run:
     post:
       tags: ["Lịch làm việc, cấu hình, tác vụ nền"]
@@ -1365,6 +1500,9 @@ paths:
               schema: { $ref: '#/components/schemas/StaffPage' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: "HOTEL_PRICING_NOT_CONFIGURED (còn chuồng nhưng chưa thiết lập giá lưu trú cho loài và nhóm kích cỡ) hoặc NO_CAPACITY (hết chuồng khi chưa thiết lập giá)."
+          content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
     post:
       tags: ["Nhân viên"]
       operationId: createStaff
@@ -1387,6 +1525,9 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '409':
+          description: "HOTEL_PRICING_NOT_CONFIGURED (còn chuồng nhưng chưa thiết lập giá lưu trú cho loài và nhóm kích cỡ) hoặc NO_CAPACITY (hết chuồng khi chưa thiết lập giá)."
+          content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
+        '409':
           description: "DUPLICATE_CONTACT — số điện thoại đã được dùng."
           content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
   /staff/{id}:
@@ -1408,6 +1549,9 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: "HOTEL_PRICING_NOT_CONFIGURED (còn chuồng nhưng chưa thiết lập giá lưu trú cho loài và nhóm kích cỡ) hoặc NO_CAPACITY (hết chuồng khi chưa thiết lập giá)."
+          content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
         '404': { $ref: '#/components/responses/NotFound' }
   /staff/{id}/deactivate:
     post:
@@ -1427,6 +1571,9 @@ paths:
               schema: { $ref: '#/components/schemas/DeactivateResult' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: "HOTEL_PRICING_NOT_CONFIGURED (còn chuồng nhưng chưa thiết lập giá lưu trú cho loài và nhóm kích cỡ) hoặc NO_CAPACITY (hết chuồng khi chưa thiết lập giá)."
+          content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
         '404': { $ref: '#/components/responses/NotFound' }
   # ───────────── Thông báo ─────────────
   /notifications:
@@ -1448,6 +1595,9 @@ paths:
               schema: { $ref: '#/components/schemas/NotificationPage' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: "HOTEL_PRICING_NOT_CONFIGURED (còn chuồng nhưng chưa thiết lập giá lưu trú cho loài và nhóm kích cỡ) hoặc NO_CAPACITY (hết chuồng khi chưa thiết lập giá)."
+          content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
   /notifications/{id}/read:
     post:
       tags: ["Thông báo"]
@@ -1461,6 +1611,9 @@ paths:
         '204': { description: Đã đánh dấu. }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: "HOTEL_PRICING_NOT_CONFIGURED (còn chuồng nhưng chưa thiết lập giá lưu trú cho loài và nhóm kích cỡ) hoặc NO_CAPACITY (hết chuồng khi chưa thiết lập giá)."
+          content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
         '404': { $ref: '#/components/responses/NotFound' }
 components:
   securitySchemes:

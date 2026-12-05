@@ -43,6 +43,7 @@ internal static class ErrorCatalog
         [ErrorCodes.CustomerNotLocked] = new(StatusCodes.Status409Conflict, "Khách hàng không bị khóa", "Khách hàng này hiện không bị khóa quyền tự đặt lịch."),
         [ErrorCodes.DuplicateCageCode] = new(StatusCodes.Status409Conflict, "Mã chuồng đã tồn tại", "Vui lòng nhập mã chuồng khác."),
         [ErrorCodes.CostConfirmationExpired] = new(StatusCodes.Status409Conflict, "Yêu cầu xác nhận chi phí đã hết hạn", "Yêu cầu xác nhận chi phí mới đã hết hạn."),
+        [ErrorCodes.HotelPricingNotConfigured] = new(StatusCodes.Status409Conflict, "Chưa thiết lập giá lưu trú", "Cửa hàng chưa thiết lập bảng giá lưu trú cho loài và nhóm kích cỡ của thú cưng này. Vui lòng liên hệ quản lý hoặc thử lại sau."),
 
         // 429
         [ErrorCodes.RateLimited] = new(StatusCodes.Status429TooManyRequests, "Quá nhiều yêu cầu", "Bạn đã thử quá nhiều lần. Vui lòng thử lại sau ít phút."),

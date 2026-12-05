@@ -35,6 +35,7 @@ public static class ErrorCodes
     public const string CustomerNotLocked = "CUSTOMER_NOT_LOCKED";
     public const string DuplicateCageCode = "DUPLICATE_CAGE_CODE";
     public const string CostConfirmationExpired = "COST_CONFIRMATION_EXPIRED";
+    public const string HotelPricingNotConfigured = "HOTEL_PRICING_NOT_CONFIGURED";
 
     // 429
     public const string RateLimited = "RATE_LIMITED";
