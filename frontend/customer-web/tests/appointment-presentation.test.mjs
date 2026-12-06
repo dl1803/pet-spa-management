@@ -24,6 +24,7 @@ const { getPetFormReturnPath, ROUTES, withQuery } = await import("../lib/routes.
 const { hotelKeys } = await import("../lib/queries/hotel.ts");
 const { serviceKeys } = await import("../lib/queries/services.ts");
 const { meKeys } = await import("../lib/queries/me.ts");
+const { LoginScreen } = await import("../features/auth/screens/login-screen.tsx");
 const { RegisterScreen } = await import("../features/auth/screens/register-screen.tsx");
 const { validateRegisterPassword, getRegisterPasswordError } = await import("../features/auth/forms.ts");
 const { ApiError } = await import("../lib/api/errors.ts");
@@ -142,6 +143,21 @@ test("completed history includes actual payments and preserves an unpaid late fe
   ]);
   for (const value of ["Tiền lưu trú", "250.000đ", "Đã thanh toán", "Tiền mặt", "Phí trả muộn", "18.000đ", "Chưa thanh toán"])
     assert.ok(html.includes(value), value);
+});
+
+test("hotel detail selects the current food rate for the pet and shows the current late fee separately", () => {
+  const appointment = { ...hotel, sizeGroup: "Medium" };
+  const rates = [[hotelKeys.pricing, { pricing: [
+    { species: "Dog", sizeGroup: "Medium", foodPerNight: 95000 },
+    { species: "Cat", sizeGroup: "Small", foodPerNight: 85000 },
+    { species: "Cat", sizeGroup: "Medium", foodPerNight: 12000 },
+  ], lateFeePerBlock: 18000 }]];
+  const detail = (species) => render(h(AppointmentDetailsCard, { appointment, species }), appointment, [], rates);
+  const html = detail("Cat");
+  assert.match(html, /Giá hiện hành 12\.000đ\/đêm/);
+  assert.match(html, /Mức hiện hành: 18\.000đ mỗi kỳ tính phí/);
+  assert.doesNotMatch(html, /95\.000đ|85\.000đ/);
+  assert.doesNotMatch(detail("Rabbit"), /Giá hiện hành/);
 });
 
 test("payment return stops after five successful reads and makes no claim about the bank debit", () => {
@@ -286,6 +302,19 @@ test("registration explains password requirements and only maps password-specifi
   assert.ok(getRegisterPasswordError(serverError(detail)));
   assert.equal(getRegisterPasswordError(serverError("Email không đúng định dạng.")), null);
   assert.equal(getRegisterPasswordError(serverError(detail, 500)), null);
+});
+
+test("each customer auth form renders one copy of its controls inside a fieldset disabled before hydration", () => {
+  for (const [screen, names] of [
+    [LoginScreen, ["phone", "password"]],
+    [RegisterScreen, ["fullName", "phone", "email", "password", "confirmPassword"]],
+  ]) {
+    const html = render(h(screen));
+    const form = html.match(/<form\b[^>]*method="post"[^>]*>\s*<fieldset\b[^>]*disabled=""[^>]*>(.*?)<\/fieldset>\s*<\/form>/s);
+    assert.ok(form);
+    assert.deepEqual(Array.from(form[1].matchAll(/<input\b[^>]* name="([^"]+)"/g), (input) => input[1]), names);
+    assert.match(form[1], /<button\b[^>]*type="submit"/);
+  }
 });
 
 test("home highlights an in-store pet first, links live cost requests and hides the card without eligible appointments", () => {

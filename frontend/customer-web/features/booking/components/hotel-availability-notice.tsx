@@ -47,7 +47,7 @@ export function HotelAvailabilityNotice({ notice, onRetry }: HotelAvailabilityNo
       )}
       {notice.kind === "locked" && (
         <Alert tone="danger" icon="lock" role={null} title="Tài khoản tạm thời không thể tự đặt lịch">
-          Vui lòng liên hệ {STORE_CONTACT} để được hỗ trợ đặt lịch.
+          Số lần vắng mặt đã vượt giới hạn của cửa hàng. Vui lòng liên hệ {STORE_CONTACT} để được hỗ trợ đặt lịch.
         </Alert>
       )}
       {notice.kind === "error" && (

@@ -1,6 +1,7 @@
 import { getHotelStayPaymentBlockReason } from "@/features/reception-check-in/check-in";
 import type { CounterPaymentRow, CounterPaymentsData, HotelRate, PricedService } from "@/features/reception-payments/payment";
 import { getAppointment, listAllAppointments, type ListAppointmentsParams } from "@/lib/api/endpoints/appointments";
+import { getAssignedCage } from "@/lib/api/endpoints/cages";
 import { getHotelPricing } from "@/lib/api/endpoints/hotel";
 import { listAppointmentPayments, payAtCounter } from "@/lib/api/endpoints/payments";
 import { getPet } from "@/lib/api/endpoints/pets";
@@ -97,7 +98,7 @@ export async function loadCounterPayments(
 ): Promise<CounterPaymentsData> {
   const requested = appointmentId ? await getAppointment(appointmentId) : null;
   const appointments = requested ? [requested] : (
-    await Promise.all(buildDueListParams(getStoreDateKey(new Date())).map((params) => listAllAppointments(params)))
+    await Promise.all(buildDueListParams(todayKey).map((params) => listAllAppointments(params)))
   ).flat();
 
   const paymentLists = await Promise.all(appointments.map((appointment) => listAppointmentPayments(appointment.appointmentId)));

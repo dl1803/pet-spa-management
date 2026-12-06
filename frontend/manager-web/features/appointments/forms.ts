@@ -40,7 +40,7 @@ export function validateSpaDate(value: string): string | null {
   return null;
 }
 
-export function validateSpaTime(value: string, slotTimes = SLOT_TIMES): string | null {
+export function validateSpaTime(value: string, slotTimes: readonly string[]): string | null {
   if (!value || value.trim() === "") return RESCHEDULE_MESSAGES.timeRequired;
   if (!slotTimes.includes(value)) return RESCHEDULE_MESSAGES.slotTimeInvalid;
   return null;

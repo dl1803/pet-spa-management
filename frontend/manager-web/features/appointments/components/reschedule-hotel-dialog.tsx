@@ -10,13 +10,12 @@ import { Field, describedBy } from "@/components/ui/field";
 import { Input, Select } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 import type { AppointmentDetail } from "@/lib/api/types";
-import { formatAppointmentCode } from "@/lib/format";
+import { formatAppointmentCode, formatMoney } from "@/lib/format";
 import { useUpdateAppointment } from "@/lib/queries/appointments";
-import { useAllCages } from "@/lib/queries/cages";
+import { useCages } from "@/lib/queries/cages";
 import { usePet } from "@/lib/queries/pets";
 import { useQuery } from "@tanstack/react-query";
 import { getHotelAvailability } from "@/lib/api/endpoints/appointments";
-import { formatMoney } from "@/lib/format";
 import { buildStoreDateTime, getStoreDateKey } from "@/lib/time";
 import {
   buildHotelUpdateRequest,
@@ -50,10 +49,10 @@ export function RescheduleHotelDialog({ appointment, onClose, fallbackFocusRef }
   const updateMutation = useUpdateAppointment();
 
   const isConfirmed = appointment.status === "Confirmed";
-  const cagesQuery = useAllCages(isConfirmed);
+  const cagesQuery = useCages({ enabled: isConfirmed });
   const petQuery = usePet(appointment.petId);
   const species = petQuery.data?.species;
-  const matchingCages = (cagesQuery.data ?? []).filter(
+  const matchingCages = (cagesQuery.data?.items ?? []).filter(
     (cage) =>
       cage.isActive &&
       cage.sizeGroup === appointment.sizeGroup &&
@@ -71,7 +70,6 @@ export function RescheduleHotelDialog({ appointment, onClose, fallbackFocusRef }
     control,
     handleSubmit,
     getValues,
-    control,
     setError,
     formState: { errors, isSubmitting },
   } = useForm<HotelRescheduleValues>({

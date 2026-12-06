@@ -11,7 +11,7 @@ import { RescheduleSpaDialog } from "../features/appointments/components/resched
 import { cageKeys } from "../lib/queries/cages.ts";
 import { petKeys } from "../lib/queries/pets.ts";
 import { staffKeys } from "../lib/queries/staff.ts";
-import { SYSTEM_CONFIG_KEY } from "../lib/queries/system-config.ts";
+import { configKey } from "../lib/queries/config.ts";
 
 const SPA_ID = "5f1c2a9b-7e44-4c0a-9d21-0a1b2c3d4e01";
 const HOTEL_ID = "5f1c2a9b-7e44-4c0a-9d21-0a1b2c3d4e02";
@@ -29,12 +29,12 @@ const mockStaffPage = {
 
 function renderWithClient(element, { staffData, cagesData, petData, slotTimes } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retryOnMount: false } } });
-  if (slotTimes) client.setQueryData(SYSTEM_CONFIG_KEY, { settings: { "Booking.SlotTimes": slotTimes } });
+  if (slotTimes) client.setQueryData(configKey, { settings: { "Booking.SlotTimes": slotTimes } });
   if (staffData !== undefined) {
     client.setQueryData(staffKeys.list({ page: 1, pageSize: 100 }), staffData);
   }
   if (cagesData !== undefined) {
-    client.setQueryData(cageKeys.completeList(), cagesData.items);
+    client.setQueryData(cageKeys.list(), cagesData);
   }
   if (petData !== undefined) {
     client.setQueryData(petKeys.detail(petData.petId), petData);

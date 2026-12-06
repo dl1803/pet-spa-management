@@ -9,7 +9,6 @@ import {
   findStayRate,
   getCheckInOpensAt,
   getCheckInPanel,
-  getCheckInOpensAt,
   getCheckInTimeIssue,
   getHotelCheckInGate,
   getRemainingSeconds,

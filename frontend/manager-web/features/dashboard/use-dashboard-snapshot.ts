@@ -79,7 +79,7 @@ export function useDashboardSnapshot(): DashboardSnapshotResult {
   const config = useConfig(true, DASHBOARD_REFRESH_MS);
   const shifts = useQuery({
     queryKey: ["work-shifts", "day", day],
-    queryFn: () => loadShifts(day, 1),
+    queryFn: ({ signal }) => loadShifts(day, 1, signal),
     ...POLLING,
   });
   const staff = useStaffList(POLLING);

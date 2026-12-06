@@ -9,7 +9,7 @@ import { ServiceTable } from "../features/services/components/service-table.tsx"
 import { ServicesScreen } from "../features/services/screens/services-screen.tsx";
 import { ApiError } from "../lib/api/errors.ts";
 import { serviceKeys } from "../lib/queries/services.ts";
-import { SYSTEM_CONFIG_KEY } from "../lib/queries/system-config.ts";
+import { configKey } from "../lib/queries/config.ts";
 import { MOCK_SERVICES } from "./fixtures/services.ts";
 
 const noop = () => {};
@@ -55,7 +55,7 @@ test("hộp thoại ngừng dịch vụ: tiêu đề, hậu quả, nút Quay l�
 function renderScreen({ data, error, initialStopping = null, initialDrawer = null, slotTimes } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retryOnMount: false } } });
   if (data !== undefined) client.setQueryData(serviceKeys.list(), data);
-  if (slotTimes) client.setQueryData(SYSTEM_CONFIG_KEY, { settings: { "Booking.SlotTimes": slotTimes } });
+  if (slotTimes) client.setQueryData(configKey, { settings: { "Booking.SlotTimes": slotTimes } });
   if (error !== undefined) {
     const query = client.getQueryCache().build(client, { queryKey: serviceKeys.list() });
     query.setState({ ...query.state, status: "error", fetchStatus: "idle", error, errorUpdatedAt: Date.now() });

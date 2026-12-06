@@ -36,11 +36,6 @@ export const NOT_CHECK_IN_STEP_MESSAGE = "Lịch này không còn ở bước ti
 // Cùng mốc mở tiếp nhận với CheckInService. Giờ hết giữ chỗ do backend quyết định.
 const EARLY_CHECK_IN_MS = 60 * 60_000;
 
-export function getCheckInOpensAt(startAt: AppointmentDetail["slotStart"]) {
-  const start = startAt ? Date.parse(startAt) : NaN;
-  return Number.isFinite(start) ? start - EARLY_CHECK_IN_MS : null;
-}
-
 export type CheckInPanel =
   | { kind: "form" }
   | { kind: "pending"; confirmation: CostConfirmation }
@@ -146,10 +141,15 @@ export const STAY_MISSING_LOCK_REASON = "Lịch này chưa có khoản tiền l�
 
 export type HotelCheckInGate = { ready: true } | { ready: false; reason: string };
 
-export function getCheckInOpensAt(appointment: AppointmentDetail): number | null {
-  const scheduled = appointment.type === "Spa" ? appointment.slotStart : appointment.plannedCheckIn;
+export function getCheckInOpensAt(input: AppointmentDetail | AppointmentDetail["slotStart"]): number | null {
+  let scheduled;
+  if (input && typeof input === "object") {
+    scheduled = input.type === "Spa" ? input.slotStart : input.plannedCheckIn;
+  } else {
+    scheduled = input;
+  }
   const startsAt = scheduled ? Date.parse(scheduled) : NaN;
-  return Number.isFinite(startsAt) ? startsAt - 60 * 60_000 : null;
+  return Number.isFinite(startsAt) ? startsAt - EARLY_CHECK_IN_MS : null;
 }
 
 export function getCheckInTimeIssue(opensAt: number | null, nowMs = Date.now()): string | null {
@@ -159,7 +159,9 @@ export function getCheckInTimeIssue(opensAt: number | null, nowMs = Date.now()):
   return `Có thể tiếp nhận từ ${formatTime(time)} ngày ${formatDate(time)} (sớm nhất 60 phút trước giờ hẹn).`;
 }
 
-export function getHotelCageIssue({ appointment, pet, cage }: CheckInData): string | null {
+type HotelStayData = Pick<CheckInData, "appointment" | "pet" | "cage">;
+
+export function getHotelCageIssue({ appointment, pet, cage }: HotelStayData): string | null {
   if (!appointment.cageId) return "Lịch chưa được gán chuồng.";
   if (!cage || cage.cageId !== appointment.cageId) return "Chưa xác minh được chuồng đã gán cho lịch này.";
   if (!cage.isActive) return `Chuồng ${cage.code} đã ngừng sử dụng.`;
@@ -172,9 +174,8 @@ export function getHotelCageIssue({ appointment, pet, cage }: CheckInData): stri
   return null;
 }
 
-// Điều kiện bật nút "Xác nhận tiếp nhận" của lịch lưu trú; lý do hiển thị là điều kiện đầu tiên chưa đạt.
-export function getHotelCheckInGate(data: CheckInData, nowMs = Date.now()): HotelCheckInGate {
-  if (data.appointment.type !== "Hotel") return { ready: false, reason: NOT_CHECK_IN_STEP_MESSAGE };
+export function getHotelStayPaymentBlockReason(data: HotelStayData): string | null {
+  if (data.appointment.type !== "Hotel") return NOT_CHECK_IN_STEP_MESSAGE;
   const panel = getCheckInPanel(data.appointment);
   if (panel.kind === "unavailable") return NOT_CHECK_IN_STEP_MESSAGE;
   if (panel.kind === "pending") return COST_PENDING_LOCK_REASON;
@@ -182,7 +183,7 @@ export function getHotelCheckInGate(data: CheckInData, nowMs = Date.now()): Hote
   return getHotelCageIssue(data);
 }
 
-export function getHotelCheckInGate(data: CheckInData, now = Date.now()): HotelCheckInGate {
+export function getHotelCheckInGate(data: CheckInData, nowMs = Date.now()): HotelCheckInGate {
   const blockReason = getHotelStayPaymentBlockReason(data);
   if (blockReason) return { ready: false, reason: blockReason };
   if (data.stay === null) return { ready: false, reason: STAY_MISSING_LOCK_REASON };

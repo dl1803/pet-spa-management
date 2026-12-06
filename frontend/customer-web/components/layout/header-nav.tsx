@@ -73,7 +73,7 @@ export function HeaderNav({ pathname }: { pathname: string | null }) {
           className={`${navItemClass} ${isUnder(pathname, ROUTES.appointments) ? navItemActiveClass : ""}`}
         >
           <Icon name="note" />
-          <NavLabel>Lịch hẹn</NavLabel>
+          <span>Lịch hẹn</span>
         </Link>
       </nav>
 

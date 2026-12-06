@@ -12,7 +12,6 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { isForbiddenError } from "@/lib/api/errors";
 import type { Service, ServiceRequest } from "@/lib/api/types";
 import { useCreateService, useServices, useSetServiceStatus, useUpdateService } from "@/lib/queries/services";
-import { useSystemConfig } from "@/lib/queries/system-config";
 import { ServiceForm } from "../components/service-form";
 import { ServiceTable } from "../components/service-table";
 import { countServices } from "../forms";
@@ -35,8 +34,6 @@ export function ServicesScreen({ initialDrawer = null, initialStopping = null }:
   const [drawer, setDrawer] = useState<DrawerState>(initialDrawer);
   const { config, slots: slotTimes } = useSlotTimes(drawer !== null);
   const [stopping, setStopping] = useState<Service | null>(initialStopping);
-  const config = useSystemConfig(drawer !== null);
-  const slotTimes = config.data?.settings["Booking.SlotTimes"];
 
   const saving = drawer?.mode === "edit" ? updateService : createService;
 
@@ -163,21 +160,16 @@ export function ServicesScreen({ initialDrawer = null, initialStopping = null }:
           onClose={closeDrawer}
         >
           {config.isError && <div className="p-4"><ErrorAlert error={config.error} /><Button variant="secondary" onClick={() => void config.refetch()}>Thử tải lại mốc giờ</Button></div>}
-          {config.isPending && <p role="status" className="p-4">Đang tải mốc giờ…</p>}
-          <ServiceForm
+          {config.isPending && <p role="status" className="p-4">Đang tải mốc giờ đặt lịch…</p>}
+          {config.isSuccess && slotTimes.length === 0 && <p role="status" className="p-4">Chưa có mốc giờ đặt lịch trong cấu hình.</p>}
+          {config.data && <ServiceForm
             service={drawer.mode === "edit" ? drawer.service : undefined}
             slotTimes={slotTimes}
             onSubmit={handleSave}
             onCancel={closeDrawer}
             isSubmitting={saving.isPending}
-            hasSlotTimes={slotTimes.length > 0}
             submitError={saving.error}
-          /> : config.error ? (
-            <div className="space-y-3 px-6 py-5">
-              <ErrorAlert error={config.error} />
-              <Button variant="secondary" onClick={() => void config.refetch()}>Thử tải lại mốc giờ</Button>
-            </div>
-          ) : <p className="px-6 py-5" role="status">Đang tải mốc giờ đặt lịch…</p>}
+          />}
         </Drawer>
       )}
 

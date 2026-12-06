@@ -21,12 +21,13 @@ const byId = (id) => findMockExecution(createMockExecutions(NOW), id);
 // Hạn xác nhận chi phí tính từ giờ thật để đồng hồ đếm ngược hiện khoảng 27 phút.
 const liveById = (id) => findMockExecution(createMockExecutions(new Date()), id);
 const hasDisabledAttribute = (html) => /\sdisabled=""/.test(html);
+const reloadPhotos = async () => true;
 const render = (data, photoListFailed = false) =>
   renderToStaticMarkup(
     React.createElement(
       QueryClientProvider,
       { client: new QueryClient() },
-      React.createElement(ToastProvider, null, React.createElement(ExecutionWorkspace, { data, photoListFailed, onRetryPhotos: () => {}, todayKey: TODAY, onCompleted: () => {} })),
+      React.createElement(ToastProvider, null, React.createElement(ExecutionWorkspace, { data, photoListFailed, reloadPhotos, todayKey: TODAY, onCompleted: () => {} })),
     ),
   );
 const photo = (kind, uploadedAt, photoId = `p-${kind}-${uploadedAt}`) => ({ photoId, kind, url: "blob:x", uploadedAt });

@@ -58,8 +58,6 @@ export function RescheduleSpaDialog({ appointment, onClose, fallbackFocusRef }: 
 
   const staffRequired: 1 | 2 = appointment.staffRequired === 2 ? 2 : 1;
   const isConfirmed = appointment.status === "Confirmed";
-  const config = useSystemConfig();
-  const slotTimes = config.data?.settings["Booking.SlotTimes"];
 
   const { data: staffData, isPending: isStaffPending, error: staffError, refetch: refetchStaff } = useStaffList({
     enabled: isConfirmed,
@@ -83,11 +81,11 @@ export function RescheduleSpaDialog({ appointment, onClose, fallbackFocusRef }: 
 
   const selectedStaffIds = useWatch({ control, name: "staffIds" }) ?? [];
   const selectedTime = useWatch({ control, name: "time" });
-  const timeRemoved = !!slotTimes && !!selectedTime && !slotTimes.includes(selectedTime);
+  const timeRemoved = !!config.data && !!selectedTime && !slotTimes.includes(selectedTime);
 
   async function doUpdate(values: SpaRescheduleValues, confirmOutOfShift?: boolean) {
     if (submitting.current) return;
-    if (!slotTimes) return;
+    if (!slotTimes.length) return;
     const timeError = validateSpaTime(values.time, slotTimes) ?? validateSpaSlotInFuture(values.date, values.time);
     if (timeError) {
       setError("time", { message: timeError }, { shouldFocus: true });
@@ -151,15 +149,9 @@ export function RescheduleSpaDialog({ appointment, onClose, fallbackFocusRef }: 
           <div className="flex flex-col gap-4 px-6 py-5">
             {alertMessage && <Alert tone="danger">{alertMessage}</Alert>}
             <ErrorAlert error={submitError} />
-            {!slotTimes && (config.error ? (
-              <div className="space-y-2">
-                <ErrorAlert error={config.error} />
-                <Button variant="secondary" onClick={() => void config.refetch()}>Thử tải lại mốc giờ</Button>
-              </div>
-            ) : <p role="status" className="text-muted">Đang tải mốc giờ đặt lịch…</p>)}
-
-            {config.isPending && <p role="status">Đang tải mốc giờ theo cấu hình…</p>}
+            {config.isPending && <p role="status">Đang tải mốc giờ đặt lịch…</p>}
             {config.isError && <div><ErrorAlert error={config.error} /><Button variant="secondary" onClick={() => void config.refetch()}>Thử tải lại mốc giờ</Button></div>}
+            {config.isSuccess && slotTimes.length === 0 && <p role="status">Chưa có mốc giờ đặt lịch trong cấu hình.</p>}
             <div className="grid grid-cols-2 items-start gap-4 max-[640px]:grid-cols-1">
               <Field id={dateId} label="Ngày" required error={errors.date?.message}>
                 <Input
@@ -189,7 +181,7 @@ export function RescheduleSpaDialog({ appointment, onClose, fallbackFocusRef }: 
               >
                 <Select
                   id={timeId}
-                  disabled={!slotTimes}
+                  disabled={!slotTimes.length}
                   aria-required="true"
                   aria-invalid={errors.time ? true : undefined}
                   aria-describedby={describedBy(timeId, { hasHint: true, hasError: Boolean(errors.time) })}
@@ -206,6 +198,11 @@ export function RescheduleSpaDialog({ appointment, onClose, fallbackFocusRef }: 
                   <option value="" disabled>
                     Chọn mốc giờ
                   </option>
+                  {selectedTime && !slotTimes.includes(selectedTime) && (
+                    <option value={selectedTime} disabled>
+                      {selectedTime}{timeRemoved ? " (không còn trong cấu hình)" : ""}
+                    </option>
+                  )}
                   {slotTimes.map((slot) => {
                     const isCurrent = slot === currentTime;
                     return (
@@ -270,7 +267,7 @@ export function RescheduleSpaDialog({ appointment, onClose, fallbackFocusRef }: 
             </Button>
             <Button
               type="submit"
-              disabled={!slotTimes.length || isSubmitting || isConfirmingOutOfShift || (isConfirmed && isStaffPending)}
+              disabled={!slotTimes.length || timeRemoved || isSubmitting || isConfirmingOutOfShift || (isConfirmed && isStaffPending)}
               aria-busy={isSubmitting || isConfirmingOutOfShift ? "true" : undefined}
             >
               {isSubmitting || isConfirmingOutOfShift ? "Đang lưu…" : "Lưu thay đổi"}

@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { configKey, useConfig } from "@/lib/queries/config";
+import { updateSystemConfig, type SystemConfig } from "@/lib/api/endpoints/management-settings";
 import { Alert } from "@/components/feedback/alert";
 import { ErrorAlert } from "@/components/feedback/error-alert";
 import { ManagerResourceError } from "@/components/feedback/manager-resource-error";
@@ -16,7 +17,7 @@ import { Input } from "@/components/ui/input";
 import { SIZE_GROUP_LABELS, SPECIES_LABELS } from "@/lib/labels";
 import { formatMoney } from "@/lib/format";
 import { ROUTES, withQuery } from "@/lib/routes";
-import { buildUpdate, configValues, fields, groups, parseGroup, updateConfig, type Config, type Draft, type Group } from "./config";
+import { buildUpdate, configValues, fields, groups, parseGroup, type Draft, type Group } from "./config";
 
 const groupKeys = Object.keys(groups) as Group[];
 
@@ -33,12 +34,12 @@ export function ConfigScreen() {
   );
 }
 
-function ConfigGroup({ group, config }: { group: Group; config?: Config }) {
-  const [draft, setDraft] = useState<{ base: Config; values: Draft } | null>(null);
+function ConfigGroup({ group, config }: { group: Group; config?: SystemConfig }) {
+  const [draft, setDraft] = useState<{ base: SystemConfig; values: Draft } | null>(null);
   const queryClient = useQueryClient();
   const { showSuccess } = useToast();
   const save = useMutation({
-    mutationFn: updateConfig,
+    mutationFn: updateSystemConfig,
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: configKey });
       setDraft(null);

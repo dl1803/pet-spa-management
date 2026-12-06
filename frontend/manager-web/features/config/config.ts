@@ -1,5 +1,4 @@
-import { apiClient } from "@/lib/api/client";
-import type { SizeGroup, Species } from "@/lib/api/types";
+import type { ConfigUpdate, NumericConfigKey, SystemConfig } from "@/lib/api/endpoints/management-settings";
 
 export const groups = {
   booking: "Đặt lịch và giữ chỗ",
@@ -13,7 +12,7 @@ export function parseGroup(value: string | null): Group {
   return value && Object.hasOwn(groups, value) ? value as Group : "booking";
 }
 
-type NumericField = { key: string; label: string; min: number; max?: number };
+type NumericField = { key: NumericConfigKey; label: string; min: number; max?: number };
 export const fields: Record<Group, NumericField[]> = {
   booking: [
     { key: "Booking.ChangeCancelDeadlineMinutes", label: "Hạn tự đổi hoặc hủy trước giờ hẹn (phút)", min: 60, max: 120 },
@@ -33,25 +32,8 @@ export const fields: Record<Group, NumericField[]> = {
   ],
 };
 
-type SizeRule = { species: Species; criterion: "Weight" | "Height"; smallUpper: number; mediumUpper?: number | null };
-type Tolerance = { species: Species; fromGroup: SizeGroup; toGroup: SizeGroup; toleranceKg: number };
-export type Config = { settings: Record<string, number | string[]>; sizeRules: SizeRule[]; weightTolerances: Tolerance[] };
-type ConfigUpdate = Partial<Config>;
-
-export async function getConfig() {
-  const { data } = await apiClient.get<Config>("/config");
-  if (!data?.settings || !Array.isArray(data.sizeRules) || !Array.isArray(data.weightTolerances)) {
-    throw new Error("Invalid configuration response");
-  }
-  return data;
-}
-
-export async function updateConfig(update: ConfigUpdate) {
-  await apiClient.put("/config", update);
-}
-
 export type Draft = Record<string, string>;
-export function configValues(group: Group, config: Config) {
+export function configValues(group: Group, config: SystemConfig) {
   const draft: Draft = {};
   for (const { key } of fields[group]) {
     if (typeof config.settings[key] === "number") draft[key] = String(config.settings[key]);
@@ -69,44 +51,48 @@ export function configValues(group: Group, config: Config) {
   return draft;
 }
 
-export function buildUpdate(group: Group, config: Config, values: Draft): { error: string | null; update: ConfigUpdate } {
+export function buildUpdate(group: Group, config: SystemConfig, values: Draft): { error: string | null; update: ConfigUpdate } {
   const original = configValues(group, config);
   const update: ConfigUpdate = {};
-  const settings: Config["settings"] = {};
+  const settings: NonNullable<ConfigUpdate["settings"]> = {};
   function invalid(error: string) { return { error, update: {} }; }
   for (const field of fields[group]) {
     if (!(field.key in original) || values[field.key] === original[field.key]) continue;
     const number = Number(values[field.key]);
-    if (!Number.isSafeInteger(number) || number < field.min || (field.max !== undefined && number > field.max)) {
-      return invalid(field.label + (field.max ? ` phải từ ${field.min} đến ${field.max}.` : ` phải là số nguyên từ ${field.min} trở lên.`));
+    const max = field.max ?? 2_147_483_647;
+    if (!Number.isInteger(number) || number < field.min || number > max) {
+      return invalid(`${field.label} phải là số nguyên từ ${field.min} đến ${max}.`);
     }
-    settings[field.key] = number;
+    if (number !== config.settings[field.key]) settings[field.key] = number;
   }
   const slotKey = "Booking.SlotTimes";
   if (slotKey in original && values[slotKey] !== original[slotKey]) {
-    const slots = values[slotKey].split(",").map((s) => s.trim());
+    const slots = values[slotKey].trim().split(/[\s,]+/);
     if (slots.some((s, i) => !/^([01]\d|2[0-3]):[0-5]\d$/.test(s) || (i > 0 && s <= slots[i - 1]))) {
       return invalid("Các mốc giờ phải theo định dạng HH:mm, tăng dần và không trùng.");
     }
-    settings[slotKey] = slots;
+    if (slots.join(",") !== config.settings[slotKey].join(",")) settings[slotKey] = slots;
   }
   if (Object.keys(settings).length) update.settings = settings;
   if (group === "weight") {
     const read = (key: string) => values[key]?.trim() ? Number(values[key]) : NaN;
-    if (config.sizeRules.some((_, i) => values["small-" + i] !== original["small-" + i] || values["medium-" + i] !== original["medium-" + i])) {
-      update.sizeRules = config.sizeRules.map((rule, i) => ({
-        ...rule, smallUpper: read("small-" + i), mediumUpper: "medium-" + i in original ? read("medium-" + i) : rule.mediumUpper,
-      }));
-      if (update.sizeRules.some((r) => !Number.isFinite(r.smallUpper) || r.smallUpper <= 0 ||
-        (r.mediumUpper != null && (!Number.isFinite(r.mediumUpper) || r.mediumUpper <= r.smallUpper)))) {
+    for (const [i, rule] of config.sizeRules.entries()) {
+      const smallUpper = read("small-" + i);
+      const mediumUpper = "medium-" + i in original ? read("medium-" + i) : rule.mediumUpper;
+      if (smallUpper === rule.smallUpper && mediumUpper === rule.mediumUpper) continue;
+      if (!Number.isFinite(smallUpper) || smallUpper <= 0 ||
+        (mediumUpper != null && (!Number.isFinite(mediumUpper) || mediumUpper <= smallUpper))) {
         return invalid("Mốc kích cỡ phải lớn hơn 0 và tăng dần từ Nhỏ đến Vừa.");
       }
+      (update.sizeRules ??= []).push({ ...rule, smallUpper, mediumUpper });
     }
-    if (config.weightTolerances.some((_, i) => values["tolerance-" + i] !== original["tolerance-" + i])) {
-      update.weightTolerances = config.weightTolerances.map((r, i) => ({ ...r, toleranceKg: read("tolerance-" + i) }));
-      if (update.weightTolerances.some((r) => !Number.isFinite(r.toleranceKg) || r.toleranceKg < 0)) {
+    for (const [i, rule] of config.weightTolerances.entries()) {
+      const toleranceKg = read("tolerance-" + i);
+      if (toleranceKg === rule.toleranceKg) continue;
+      if (!Number.isFinite(toleranceKg) || toleranceKg < 0) {
         return invalid("Dung sai cân nặng phải từ 0 kg trở lên.");
       }
+      (update.weightTolerances ??= []).push({ ...rule, toleranceKg });
     }
   }
   return { error: null, update };

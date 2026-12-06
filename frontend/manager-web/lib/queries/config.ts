@@ -1,9 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { getConfig } from "@/features/config/config";
+import { getSystemConfig } from "@/lib/api/endpoints/management-settings";
 
 export const configKey = ["config"] as const;
 export function useConfig(enabled = true, refetchInterval?: number) {
-  return useQuery({ queryKey: configKey, queryFn: getConfig, enabled, refetchInterval, refetchIntervalInBackground: false });
+  return useQuery({ queryKey: configKey, queryFn: ({ signal }) => getSystemConfig(signal), enabled, refetchInterval, refetchIntervalInBackground: false });
 }
 
 export function useSlotTimes(enabled = true) {

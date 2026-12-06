@@ -57,7 +57,7 @@ export function CounterPaymentScreen() {
   const confirmerName = me?.fullName?.trim() || me?.userName || "";
   const query = useQuery({
     queryKey: counterPaymentsKey(appointmentId, todayKey),
-    queryFn: () => loadCounterPayments(confirmerName, appointmentId),
+    queryFn: () => loadCounterPayments(confirmerName, appointmentId, todayKey),
   });
 
   return (

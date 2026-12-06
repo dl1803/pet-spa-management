@@ -98,10 +98,12 @@ export function CagesScreen() {
       ) : (
         <ul className="grid grid-cols-[repeat(auto-fill,minmax(230px,1fr))] gap-3.5">
           {visibleCages.map((cage) => {
-            const appointmentId = isReturnToday(cage, todayKey) ? findReturnAppointmentId(cage, inStayRefs) : null;
+            const returnTiming = getCageReturnTiming(cage, todayKey);
+            const appointmentId = returnTiming ? findReturnAppointmentId(cage, inStayRefs) : null;
             return <CageCard
               key={cage.cageId}
               cage={cage}
+              returnTiming={returnTiming}
               returnHref={appointmentId ? withQuery(ROUTES.checkOut, { appointmentId }) : null}
             />;
           })}

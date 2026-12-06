@@ -1,7 +1,7 @@
 import { readAllPages } from "@/lib/pagination";
-import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createCage, listCages, setCageStatus, updateCage, type ListCagesParams } from "@/lib/api/endpoints/cages";
-import type { CageCreateRequest, CagePage, CageUpdateRequest } from "@/lib/api/types";
+import type { CageCreateRequest, CageUpdateRequest } from "@/lib/api/types";
 import { useRefreshAppointments } from "@/lib/queries/appointments";
 
 // MW-07 vùng 4 / MW-04 vùng 8: backend nhận pageSize tối đa 100.
@@ -12,7 +12,6 @@ const CAGE_LIST_PARAMS: ListCagesParams = { page: 1, pageSize: CAGE_PAGE_SIZE };
 export const cageKeys = {
   all: ["cages"] as const,
   list: (params: ListCagesParams = CAGE_LIST_PARAMS) => ["cages", "list", params] as const,
-  completeList: () => ["cages", "complete-list"] as const,
 };
 
 export function useCages(options?: {
@@ -22,7 +21,7 @@ export function useCages(options?: {
 }) {
   return useQuery({
     queryKey: cageKeys.list(CAGE_LIST_PARAMS),
-    queryFn: () => readAllPages((page) => listCages({ ...CAGE_LIST_PARAMS, page })),
+    queryFn: ({ signal }) => readAllPages((page) => listCages({ ...CAGE_LIST_PARAMS, page }, signal)),
     enabled: options?.enabled,
     refetchInterval: options?.refetchInterval,
     refetchIntervalInBackground: options?.refetchIntervalInBackground,
@@ -31,25 +30,12 @@ export function useCages(options?: {
 
 // Các phiên bản API cũ chỉ trả cageId trên lịch hẹn.
 export function useAppointmentCageCodes(ids: string[]) {
-  const first = useCages({ enabled: ids.length > 0 });
-  const codes = new Map(first.data?.items.map((cage) => [cage.cageId, cage.code]));
-  const remaining = first.data && first.data.items.length < first.data.total && ids.some((id) => !codes.has(id))
-    ? Math.max(0, Math.ceil(first.data.total / first.data.pageSize) - 1) : 0;
-  const otherPages = useQueries({
-    queries: Array.from({ length: remaining }, (_, index) => {
-      const params = { page: index + 2, pageSize: CAGE_PAGE_SIZE };
-      return { queryKey: cageKeys.list(params), queryFn: () => listCages(params) };
-    }),
-  });
-  for (const page of otherPages) {
-    for (const cage of page.data?.items ?? []) codes.set(cage.cageId, cage.code);
-  }
-  const pages = [first, ...otherPages];
+  const cages = useCages({ enabled: ids.length > 0 });
   return {
-    codes,
-    isPending: ids.length > 0 && pages.some((page) => page.isPending),
-    isError: pages.some((page) => page.isError),
-    retry: () => Promise.all(pages.filter((page) => page.isError).map((page) => page.refetch())),
+    codes: new Map(cages.data?.items.map((cage) => [cage.cageId, cage.code])),
+    isPending: ids.length > 0 && cages.isPending,
+    isError: ids.length > 0 && cages.isError,
+    retry: cages.refetch,
   };
 }
 

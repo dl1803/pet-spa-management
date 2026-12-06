@@ -13,40 +13,52 @@ import { Field } from "@/components/ui/field";
 import { Input, Select } from "@/components/ui/input";
 import type { Staff } from "@/lib/api/types";
 import { formatTime } from "@/lib/format";
-import { appointmentKeys } from "@/lib/queries/appointments";
+import { createWorkShift, deleteWorkShift, updateWorkShift } from "@/lib/api/endpoints/management-settings";
+import { useRefreshAppointments } from "@/lib/queries/appointments";
 import { ROUTES, withQuery } from "@/lib/routes";
 import { buildStoreDateTime, getStoreDateKey } from "@/lib/time";
-import { deleteShift, saveShift, validateShift, weekStart, type Shift } from "./work-shifts";
+import { validateShift, weekStart, type Shift } from "./work-shifts";
+
+export const WORK_SHIFT_MUTATION = ["save-work-shift"] as const;
 
 export function ShiftForm({ week, staff, initial, onClose }: { week: string; staff: Staff[]; initial?: Shift; onClose: () => void }) {
   const [staffId, setStaffId] = useState(initial?.staffId ?? "");
-  const [date, setDate] = useState(initial ? getStoreDateKey(initial.shiftStart) : week);
-  const [start, setStart] = useState(initial ? formatTime(initial.shiftStart) : "");
-  const [end, setEnd] = useState(initial ? formatTime(initial.shiftEnd) : "");
+  const today = getStoreDateKey(new Date());
+  const [date, setDate] = useState(initial ? getStoreDateKey(initial.shiftStart) : weekStart(today, week) === week ? today : week);
+  const [start, setStart] = useState(initial ? formatTime(initial.shiftStart) : "09:00");
+  const [end, setEnd] = useState(initial ? formatTime(initial.shiftEnd) : "17:00");
   const [endDate, setEndDate] = useState(initial ? getStoreDateKey(initial.shiftEnd) : date);
   const [deleting, setDeleting] = useState(false);
   const queryClient = useQueryClient();
+  const refreshAppointments = useRefreshAppointments();
   const router = useRouter();
   const toast = useToast();
   const change = useMutation({
+    mutationKey: WORK_SHIFT_MUTATION,
     mutationFn: async (action: "save" | "delete") => {
-      if (action === "delete" && initial) return deleteShift(initial.shiftId);
-      return saveShift(initial?.shiftId, {
-        staffId, shiftStart: buildStoreDateTime(date, start), shiftEnd: buildStoreDateTime(endDate, end),
-      });
+      if (action === "delete") {
+        if (initial) await deleteWorkShift(initial.shiftId);
+        return;
+      }
+      const times = { shiftStart: buildStoreDateTime(date, start), shiftEnd: buildStoreDateTime(endDate, end) };
+      return initial ? updateWorkShift(initial.shiftId, times) : createWorkShift(staffId, times);
     },
     onSuccess: async (_, action) => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["work-shifts"] }),
-        queryClient.invalidateQueries({ queryKey: appointmentKeys.all }),
+        refreshAppointments(),
       ]);
       toast.showSuccess(action === "delete" ? "Đã xóa ca làm." : "Đã lưu ca làm.");
       onClose();
       if (action === "save" && weekStart(date, week) !== week) router.push(withQuery(ROUTES.workShifts, { week: weekStart(date, week) }));
     },
+    onError: (error) => {
+      if (error.status === 404) void queryClient.invalidateQueries({ queryKey: ["work-shifts"] });
+    },
     onSettled: () => setDeleting(false),
   });
-  const error = validateShift(staffId, date, start, end, endDate);
+  const error = validateShift(staffId, date, start, end, endDate) ??
+    (staff.some((member) => member.staffId === staffId) ? null : "Vui lòng chọn nhân viên spa đang hoạt động.");
   const conflict = change.error?.code === "SHIFT_HAS_APPOINTMENTS"
     ? "Còn lịch hẹn đã xác nhận trong ca này, hãy phân công lại trước."
     : change.error?.code === "SHIFT_OVERLAP" ? "Nhân viên đã có ca trong khoảng này." : null;

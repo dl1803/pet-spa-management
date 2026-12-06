@@ -3,14 +3,14 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useIsMutating, useQuery } from "@tanstack/react-query";
 import { ManagerResourceError } from "@/components/feedback/manager-resource-error";
 import { Button } from "@/components/ui/button";
 import { formatDate, formatShortDate, formatTimeRange } from "@/lib/format";
 import { staffKeys } from "@/lib/queries/staff";
 import { ROUTES, withQuery } from "@/lib/routes";
 import { addDaysToDateKey, getStoreDateKey } from "@/lib/time";
-import { ShiftForm } from "./shift-form";
+import { ShiftForm, WORK_SHIFT_MUTATION } from "./shift-form";
 import { loadShifts, loadSpaStaff, weekStart, type Shift } from "./work-shifts";
 
 const linkClass = "rounded-control border border-control bg-white px-3 py-2 font-semibold text-lagoon-700";
@@ -24,8 +24,9 @@ export function WorkShiftsScreen() {
 
 function WeeklySchedule({ week }: { week: string }) {
   const days = weekdays.map((_, index) => addDaysToDateKey(week, index));
-  const staff = useQuery({ queryKey: [...staffKeys.all, "active-spa"], queryFn: loadSpaStaff });
-  const shifts = useQuery({ queryKey: ["work-shifts", week], queryFn: () => loadShifts(week) });
+  const staff = useQuery({ queryKey: [...staffKeys.all, "active-spa"], queryFn: ({ signal }) => loadSpaStaff(signal) });
+  const shifts = useQuery({ queryKey: ["work-shifts", week], queryFn: ({ signal }) => loadShifts(week, 7, signal) });
+  const saving = useIsMutating({ mutationKey: WORK_SHIFT_MUTATION }) > 0;
   const [editing, setEditing] = useState<Shift | "new" | null>(null);
   const ready = staff.isSuccess && shifts.isSuccess;
   const shiftsByStaffDay = new Map<string, Shift[]>();
@@ -49,7 +50,7 @@ function WeeklySchedule({ week }: { week: string }) {
         <Link className={linkClass} href={withQuery(ROUTES.workShifts, { week: addDaysToDateKey(week, -7) })}>Tuần trước</Link>
         <strong>Tuần {formatShortDate(week)} – {formatDate(days[6])}</strong>
         <Link className={linkClass} href={withQuery(ROUTES.workShifts, { week: addDaysToDateKey(week, 7) })}>Tuần sau</Link>
-        {ready && staff.data.length > 0 && <Button onClick={() => setEditing("new")}>Thêm ca</Button>}
+        {ready && staff.data.length > 0 && <Button disabled={saving} onClick={() => setEditing("new")}>Thêm ca</Button>}
       </div>
       {shifts.isError && <ManagerResourceError error={shifts.error} retry={() => void shifts.refetch()} unavailable="Máy chủ chưa hỗ trợ lịch ca làm. Chưa thể xem, thêm, sửa hoặc xóa ca." />}
       {staff.isError && <ManagerResourceError error={staff.error} retry={() => void staff.refetch()} />}
@@ -57,7 +58,7 @@ function WeeklySchedule({ week }: { week: string }) {
       {staff.isSuccess && !staff.data.length && <p>Chưa có nhân viên spa đang hoạt động.</p>}
       {staff.isSuccess && staff.data.length > 0 && (
         ready ? (
-          <div className="min-w-0 overflow-x-auto rounded-panel border border-line bg-white">
+          <div role="region" aria-label="Ca làm trong tuần" tabIndex={0} className="min-w-0 overflow-x-auto rounded-panel border border-line bg-white">
             <table className="w-full min-w-[760px] text-left">
               <caption className="p-3 text-left text-xs text-muted">Ca làm theo tuần · Giờ cửa hàng (UTC+7)</caption>
               <thead className="bg-oat"><tr>
@@ -70,7 +71,7 @@ function WeeklySchedule({ week }: { week: string }) {
                   {days.map((day) => {
                     const assigned = shiftsByStaffDay.get(member.staffId + "/" + day) ?? [];
                     return <td key={day} className="p-2">{assigned.length === 0 ? "—" : assigned.map((shift) => (
-                      <button key={shift.shiftId} type="button" className="my-1 block rounded-control bg-lagoon-50 px-2 py-1 text-lagoon-800" onClick={() => setEditing(shift)}>
+                      <button key={shift.shiftId} type="button" disabled={saving} aria-label={`Sửa ca ${member.fullName}, ${formatDate(shift.shiftStart)}, ${formatTimeRange(shift.shiftStart, shift.shiftEnd)}`} className="my-1 block rounded-control bg-lagoon-50 px-2 py-1 text-lagoon-800" onClick={() => setEditing(shift)}>
                         {getStoreDateKey(shift.shiftStart) !== day && formatShortDate(shift.shiftStart) + " · "}{formatTimeRange(shift.shiftStart, shift.shiftEnd)}
                         {getStoreDateKey(shift.shiftEnd) !== day && " (" + formatShortDate(shift.shiftEnd) + ")"}
                       </button>

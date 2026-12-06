@@ -1,15 +1,17 @@
 import type { ReactNode } from "react";
 import { PetGlyph } from "@/components/domain/pet-avatar";
 import { PawLogo } from "@/components/icons";
+import type { Species } from "@/lib/api/types";
 
 type AuthLayoutProps = {
   heading: string;
   description: string;
+  species: Species[];
   children: ReactNode;
 };
 
 
-export function AuthLayout({ heading, description, children }: AuthLayoutProps) {
+export function AuthLayout({ heading, description, species, children }: AuthLayoutProps) {
   return (
     <main className="grid min-h-screen flex-1 grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] max-[980px]:grid-cols-1">
       <div className="relative flex flex-col overflow-hidden bg-oat px-[clamp(32px,4vw,64px)] py-12 text-ink max-[980px]:hidden">

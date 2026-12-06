@@ -30,7 +30,6 @@ type ExecutionWorkspaceProps = {
   // Dữ liệu mới nhất của lịch (từ truy vấn); mỗi thao tác ghi xong thì truy vấn được làm mới và `data` đổi theo.
   data: ExecutionData;
   photoListFailed: boolean;
-  onRetryPhotos: () => void;
   todayKey: string;
   reloadPhotos: () => Promise<boolean>;
   // Gọi sau khi hoàn tất lịch thành công; màn cha chuyển sang Lịch sử công việc.
@@ -46,7 +45,7 @@ type UploadState = { kind: PhotoKind; percent: number };
 type UploadFailure = { kind: PhotoKind; message: string };
 
 // SW-11 Thực hiện dịch vụ – UI-Screens.md. Mỗi thao tác gọi API thật; lý do khóa nút tính ở web, backend vẫn kiểm tra lại (409).
-export function ExecutionWorkspace({ data, photoListFailed, onRetryPhotos, todayKey, onCompleted }: ExecutionWorkspaceProps) {
+export function ExecutionWorkspace({ data, photoListFailed, todayKey, reloadPhotos, onCompleted }: ExecutionWorkspaceProps) {
   const { showSuccess } = useToast();
   const startMutation = useStartAppointment();
   const markMutation = useMarkServiceDone();
@@ -154,7 +153,7 @@ export function ExecutionWorkspace({ data, photoListFailed, onRetryPhotos, today
                 <Alert tone="warn" icon="image" role="alert">
                   <p>Không tải được danh sách ảnh chăm sóc của lịch này.</p>
                   <div className="mt-2">
-                    <Button variant="secondary" size="sm" onClick={onRetryPhotos}>Thử tải lại ảnh</Button>
+                    <Button variant="secondary" size="sm" onClick={() => void reloadPhotos()}>Thử tải lại ảnh</Button>
                   </div>
                 </Alert>
               ) : <p role="status" className="text-sm text-muted">Đang tải danh sách ảnh chăm sóc…</p>}

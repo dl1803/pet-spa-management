@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useId } from "react";
-import { ROUTES, withQuery } from "@/lib/routes";
 import type { UseFormRegister } from "react-hook-form";
 import { Alert } from "@/components/feedback/alert";
 import { ErrorAlert } from "@/components/feedback/error-alert";
@@ -116,8 +115,8 @@ export function HotelPricingPanel({ register, problems, lateFeeError, submitErro
                 />
               </Field>
               <p className="mt-3 text-xs text-muted">
-                Mặc định miễn phí 30 phút đầu sau giờ trả dự kiến, sau đó mỗi 60 phút trễ tính một lần.
-                {" "}<Link href={withQuery(ROUTES.config, { group: "hotel" })} className="text-lagoon-700 underline">Cấu hình lưu trú</Link>
+                Xem thời gian miễn phí và độ dài mỗi kỳ tính phí trong{" "}
+                <Link href={withQuery(ROUTES.config, { group: "hotel" })} className="text-lagoon-700 underline">Cấu hình lưu trú</Link>.
               </p>
             </CardBody>
           </Card>

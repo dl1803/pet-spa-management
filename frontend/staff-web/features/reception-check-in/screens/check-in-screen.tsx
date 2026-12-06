@@ -53,7 +53,7 @@ import {
 } from "@/features/reception-check-in/weight";
 import { isForbiddenError, toApiError } from "@/lib/api/errors";
 import type { ActualWeightRequest, WeightCheck } from "@/lib/api/types";
-import { formatAppointmentCode, formatDayAndTime, formatLongDate } from "@/lib/format";
+import { formatAppointmentCode, formatLongDate } from "@/lib/format";
 import {
   useAppointment,
   useCheckInAppointment,
@@ -219,8 +219,13 @@ function CheckInCard({ data, loadingCage, reload }: CheckInCardProps) {
     if (opensAt === null || nowMs >= opensAt) return;
     // Trình duyệt giới hạn thời gian chờ ở số nguyên 32 bit có dấu.
     const delay = Math.min(Math.max(0, opensAt - Date.now()), 2_147_483_647);
-    const timer = window.setTimeout(() => setNowMs(Date.now()), delay);
-    return () => window.clearTimeout(timer);
+    const updateClock = () => setNowMs(Date.now());
+    const timer = window.setTimeout(updateClock, delay);
+    window.addEventListener("focus", updateClock);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("focus", updateClock);
+    };
   }, [opensAt, nowMs]);
   const { showSuccess } = useToast();
   const [outcome, setOutcome] = useState<WeightOutcome | null>(null);

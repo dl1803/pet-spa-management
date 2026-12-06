@@ -5,6 +5,7 @@ import { describeCageKind, getCageState, type CageState } from "@/features/recep
 import type { Cage } from "@/lib/api/types";
 import { formatShortDate, formatTime } from "@/lib/format";
 import { SPECIES_LABELS } from "@/lib/labels";
+import { ROUTES } from "@/lib/routes";
 
 const STATE_LABELS: Record<CageState, string> = {
   empty: "Trống",
@@ -34,7 +35,7 @@ export function CageCard({ cage, returnTiming, returnHref }: CageCardProps) {
   const state = getCageState(cage);
   const occupant = state === "occupied" ? (cage.occupant ?? null) : null;
   return (
-    <li className={`flex min-h-[168px] flex-col gap-2.5 rounded-2xl border p-3.5 ${getBoxClass(state, returnHref !== null)}`}>
+    <li className={`flex min-h-[168px] flex-col gap-2.5 rounded-2xl border p-3.5 ${getBoxClass(state, returnTiming !== null)}`}>
       <div className="flex items-center gap-2">
         <span className="text-lg font-bold">{cage.code}</span>
         <span className={`inline-flex h-6 items-center rounded-full px-2.5 text-xs font-semibold ${PILL_CLASS[state]}`}>
@@ -54,7 +55,7 @@ export function CageCard({ cage, returnTiming, returnHref }: CageCardProps) {
           </div>
           <div className="mt-auto flex flex-wrap items-center gap-2 text-xs text-muted">
             <Icon name="timer" className="size-3.5 shrink-0" />
-            {returnHref !== null ? (
+            {returnTiming !== null ? (
               <>
                 {returnTiming === "overdue" ? (
                   <span className="font-semibold text-danger">
@@ -64,8 +65,9 @@ export function CageCard({ cage, returnTiming, returnHref }: CageCardProps) {
                   <span className="font-semibold text-apricot-700">{`Trả hôm nay ${formatTime(occupant.plannedCheckOut)}`}</span>
                 )}
                 <div className="ml-auto">
-                  <ButtonLink href={returnHref} variant="secondary" size="sm" aria-label={`Trả thú cưng ${occupant.petName}`}>
-                    Trả thú cưng
+                  <ButtonLink href={returnHref ?? ROUTES.checkOut} variant="secondary" size="sm"
+                    aria-label={returnHref ? `Trả thú cưng ${occupant.petName}` : undefined}>
+                    {returnHref ? "Trả thú cưng" : "Xem lịch đến hạn trả"}
                   </ButtonLink>
                 </div>
               </>

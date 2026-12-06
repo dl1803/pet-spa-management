@@ -71,6 +71,7 @@ export function RegisterScreen() {
     <AuthLayout
       heading="Đặt lịch tắm, cắt tỉa hay gửi bé ở lại, chỉ vài bước trên web."
       description="Theo dõi trạng thái lịch hẹn, xem ảnh trước và sau khi chăm sóc, thanh toán trực tuyến khi bé đã xong."
+      species={["Dog", "Cat", "Rabbit", "GuineaPig"]}
     >
       <h1>Tạo tài khoản</h1>
       <p className="mt-1 text-muted">Số điện thoại sẽ là tên đăng nhập của bạn.</p>
@@ -85,43 +86,14 @@ export function RegisterScreen() {
             )}
           </Field>
 
-        <Field id="register-phone" label="Số điện thoại" required error={errors.phone?.message}>
-          {(control) => (
-            <Input
-              {...control}
-              type="tel"
-              inputMode="tel"
-              autoComplete="tel"
-              {...register("phone", { validate: validatePhone })}
-            />
-          )}
-        </Field>
-
-        <Field id="register-email" label="Email" optional error={errors.email?.message}>
-          {(control) => (
-            <Input
-              {...control}
-              type="email"
-              autoComplete="email"
-              {...register("email", { validate: validateOptionalEmail })}
-            />
-          )}
-        </Field>
-
-        <div className="grid grid-cols-2 gap-4 max-[640px]:grid-cols-1">
-          <Field id="register-password" label="Mật khẩu" required hint={REGISTER_PASSWORD_HINT} error={errors.password?.message}>
+          <Field id="register-phone" label="Số điện thoại" required error={errors.phone?.message}>
             {(control) => (
               <Input
                 {...control}
-                type="password"
-                autoComplete="new-password"
-                {...register("password", {
-                  validate: validateRegisterPassword,
-                  // Đổi mật khẩu thì kiểm tra lại ô nhập lại (nếu người dùng đã nhập).
-                  onChange: () => {
-                    if (getValues("confirmPassword") !== "") void trigger("confirmPassword");
-                  },
-                })}
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel"
+                {...register("phone", { validate: validatePhone })}
               />
             )}
           </Field>
@@ -138,14 +110,14 @@ export function RegisterScreen() {
           </Field>
 
           <div className="grid grid-cols-2 gap-4 max-[640px]:grid-cols-1">
-            <Field id="register-password" label="Mật khẩu" required error={errors.password?.message}>
+            <Field id="register-password" label="Mật khẩu" required hint={REGISTER_PASSWORD_HINT} error={errors.password?.message}>
               {(control) => (
                 <Input
                   {...control}
                   type="password"
                   autoComplete="new-password"
                   {...register("password", {
-                    validate: validatePasswordRequired,
+                    validate: validateRegisterPassword,
                     // Đổi mật khẩu thì kiểm tra lại ô nhập lại (nếu người dùng đã nhập).
                     onChange: () => {
                       if (getValues("confirmPassword") !== "") void trigger("confirmPassword");

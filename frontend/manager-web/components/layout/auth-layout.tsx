@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 import { PetGlyph } from "@/components/domain/pet-avatar";
 import { PawLogo } from "@/components/icons";
 
+const species = ["GuineaPig", "Cat", "Dog"] as const;
+
 type AuthLayoutProps = {
   heading: string;
   description: string;

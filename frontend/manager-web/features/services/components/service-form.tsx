@@ -25,7 +25,6 @@ type ServiceFormProps = {
   // Có service → sửa; không có → thêm mới.
   service?: Service;
   slotTimes: string[];
-  hasSlotTimes?: boolean;
   onSubmit: (request: ServiceRequest) => void;
   onCancel: () => void;
   // Đang gửi lên server: khóa nút lưu để chống bấm đúp (SA 6.6).
@@ -35,7 +34,7 @@ type ServiceFormProps = {
 };
 
 // MW-06·D1 – nội dung ngăn kéo thêm/sửa dịch vụ (đặt trong <Drawer>).
-export function ServiceForm({ service, slotTimes, hasSlotTimes = true, onSubmit, onCancel, isSubmitting = false, submitError = null }: ServiceFormProps) {
+export function ServiceForm({ service, slotTimes, onSubmit, onCancel, isSubmitting = false, submitError = null }: ServiceFormProps) {
   const id = useId();
   const {
     register,
@@ -139,7 +138,7 @@ export function ServiceForm({ service, slotTimes, hasSlotTimes = true, onSubmit,
 
       <div className="flex shrink-0 justify-end gap-2.5 border-t border-line px-6 py-4">
         <Button variant="ghost" onClick={onCancel} disabled={isSubmitting}>Hủy bỏ</Button>
-        <Button type="submit" disabled={!hasSlotTimes || problems.length > 0 || isSubmitting} aria-busy={isSubmitting || undefined}>
+        <Button type="submit" disabled={!slotTimes.length || problems.length > 0 || isSubmitting} aria-busy={isSubmitting || undefined}>
           {isSubmitting ? "Đang lưu…" : "Lưu dịch vụ"}
         </Button>
       </div>

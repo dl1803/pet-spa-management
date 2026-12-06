@@ -1,18 +1,18 @@
 import { apiClient } from "@/lib/api/client";
 import type { SizeGroup, Species, WorkShift } from "@/lib/api/types";
+import { readAllPages } from "@/lib/pagination";
 
 type Page<T> = { items: T[]; page: number; pageSize: number; total: number };
 type ShiftTimes = Pick<WorkShift, "shiftStart" | "shiftEnd">;
 
-export async function listWorkShifts(from: string, to: string, signal: AbortSignal) {
-  const items: WorkShift[] = [];
-  for (let page = 1; ; page++) {
+export async function listWorkShifts(from: string, to: string, signal?: AbortSignal) {
+  const { items } = await readAllPages(async (page) => {
     const { data } = await apiClient.get<Page<WorkShift>>("/work-shifts", {
       params: { from, to, page, pageSize: 100 }, signal,
     });
-    items.push(...data.items);
-    if (data.items.length === 0 || data.page * data.pageSize >= data.total) return items;
-  }
+    return data;
+  });
+  return items;
 }
 
 export async function createWorkShift(staffId: string, times: ShiftTimes) {
@@ -62,6 +62,9 @@ export type ConfigUpdate = {
 
 export async function getSystemConfig(signal: AbortSignal) {
   const { data } = await apiClient.get<SystemConfig>("/config", { signal });
+  if (!data?.settings || !Array.isArray(data.sizeRules) || !Array.isArray(data.weightTolerances)) {
+    throw new Error("Invalid configuration response");
+  }
   return data;
 }
 

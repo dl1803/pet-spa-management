@@ -46,7 +46,7 @@ export function SpaBookingReviewStep({
     <>
       {isLocked && (
         <Alert tone="danger" icon="lock" title="Tài khoản tạm thời không thể tự đặt lịch">
-          Vui lòng liên hệ {STORE_CONTACT} để được hỗ trợ đặt lịch.
+          Số lần vắng mặt đã vượt giới hạn của cửa hàng. Vui lòng liên hệ {STORE_CONTACT} để được hỗ trợ đặt lịch.
         </Alert>
       )}
       <Card>

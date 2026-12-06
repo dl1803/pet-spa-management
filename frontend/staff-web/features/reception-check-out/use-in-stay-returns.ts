@@ -12,7 +12,7 @@ import { petKeys } from "@/lib/queries/pets";
 export function useInStayReturns(todayKey: string) {
   const listQuery = useInStayAppointments();
   const cagesQuery = useCages();
-  const appointments = (listQuery.data ?? []).filter((appointment) => isReturningOn(appointment, todayKey));
+  const appointments = (listQuery.data ?? []).filter((appointment) => isReturnDue(appointment, todayKey));
   const petIds = [...new Set(appointments.map((appointment) => appointment.petId))];
   const petQueries = useQueries({
     queries: petIds.map((petId) => ({ queryKey: petKeys.detail(petId), queryFn: () => getPet(petId) })),

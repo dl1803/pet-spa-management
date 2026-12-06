@@ -43,8 +43,10 @@ test("CageCard trả trong hôm nay: viền cam, giờ trả, nút Trả thú c�
   assert.match(html, /Trả hôm nay 18:00/);
   assert.match(html, new RegExp(`<a (?=[^>]*href="${RETURN_HREF.replace("?", "\\?")}")(?=[^>]*aria-label="Trả thú cưng Tuyết")[^>]*>Trả thú cưng</a>`));
   assert.doesNotMatch(html, /Trả dự kiến/);
-  const withoutAppointment = render(h(CageCard, { cage: byCode("B1"), returnHref: "/tra-thu-cung", returnTiming: "today" }));
-  assert.match(withoutAppointment, /href="\/tra-thu-cung"/);
+  const withoutAppointment = render(h(CageCard, { cage: byCode("B1"), returnHref: null, returnTiming: "today" }));
+  assert.match(withoutAppointment, /href="\/tra-thu-cung"[^>]*>Xem lịch đến hạn trả<\/a>/);
+  assert.match(withoutAppointment, /Trả hôm nay 18:00/);
+  assert.doesNotMatch(withoutAppointment, /aria-label="Trả thú cưng Tuyết"/);
 });
 
 test("CageCard quá ngày: hiện hạn trả và giữ liên kết trả thú cưng", () => {

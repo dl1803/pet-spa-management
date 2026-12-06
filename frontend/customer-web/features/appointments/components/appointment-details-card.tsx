@@ -3,6 +3,7 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import type { AppointmentDetail, Species } from "@/lib/api/types";
 import { formatDate, formatMoney, formatTime, formatWeight } from "@/lib/format";
 import { SIZE_GROUP_LABELS } from "@/lib/labels";
+import { useHotelPricing } from "@/lib/queries/hotel";
 import { useServices } from "@/lib/queries/services";
 import { countNights } from "@/lib/time";
 
@@ -20,8 +21,9 @@ function TimeRow({ label, value }: { label: string; value: string | null | undef
 
 export function AppointmentDetailsCard({ appointment, species }: { appointment: AppointmentDetail; species?: Species }) {
   const active = appointment.status !== "Completed" && appointment.status !== "Cancelled";
-  const showRate = appointment.type === "Spa" && active && Boolean(species);
+  const showRate = appointment.type === "Spa" && active && Boolean(species && appointment.services?.length);
   const catalog = useServices(showRate);
+  const pricing = useHotelPricing(appointment.type === "Hotel");
   const group = appointment.pendingCostConfirmation?.newSizeGroup ?? appointment.sizeGroup;
   const staffNames = appointment.staff?.flatMap((member) => member.fullName ? [member.fullName] : []) ?? [];
   const sizeText = appointment.sizeGroup ? SIZE_GROUP_LABELS[appointment.sizeGroup] : null;
@@ -34,7 +36,7 @@ export function AppointmentDetailsCard({ appointment, species }: { appointment: 
   if (appointment.type === "Hotel") {
     const { plannedCheckIn, plannedCheckOut, actualCheckOut, cageId } = appointment;
     const cageCode = appointment.cageCode?.trim();
-    const rate = pricing.data?.pricing.find((row) => row.species === species && row.sizeGroup === sizeGroup);
+    const rate = pricing.data?.pricing.find((row) => row.species === species && row.sizeGroup === appointment.sizeGroup);
     return (
       <Card>
         <CardHeader title="Chi tiết lưu trú" />
@@ -43,7 +45,9 @@ export function AppointmentDetailsCard({ appointment, species }: { appointment: 
             {sizeInfo}
             <div>
               <dt className="text-muted">Chuồng</dt>
-              <dd className="font-semibold">{appointment.cageCode || "Chưa có thông tin mã chuồng"}</dd>
+              <dd className="font-semibold">
+                {cageCode || (cageId ? "Đã xếp chuồng. Chưa có thông tin mã chuồng." : "Chưa có thông tin mã chuồng")}
+              </dd>
             </div>
             <TimeRow label="Nhận dự kiến" value={plannedCheckIn} />
             <TimeRow label="Trả dự kiến" value={plannedCheckOut} />
@@ -56,11 +60,17 @@ export function AppointmentDetailsCard({ appointment, species }: { appointment: 
             )}
             <div>
               <dt className="text-muted">Thức ăn</dt>
-              <dd className="font-semibold">Cửa hàng chuẩn bị trong thời gian lưu trú</dd>
-              {rate && <p className="text-sm text-muted">Giá hiện hành {formatMoney(rate.foodPerNight)}/đêm</p>}
+              <dd>
+                <span className="font-semibold">Cửa hàng chuẩn bị trong thời gian lưu trú</span>
+                {rate && <span className="block text-sm text-muted">Giá hiện hành {formatMoney(rate.foodPerNight)}/đêm</span>}
+              </dd>
             </div>
           </dl>
-          <p className="mt-3 text-sm text-muted">Tiền lưu trú gồm chỗ ở và thức ăn. Phí đón trễ có thể phát sinh nếu trả bé sau thời gian miễn phí của cửa hàng.</p>
+          <p className="mt-3 text-sm text-muted">
+            Tiền lưu trú gồm chỗ ở và thức ăn. Phí đón trễ có thể phát sinh nếu trả bé sau thời gian miễn phí của cửa hàng.
+            {pricing.data && pricing.data.lateFeePerBlock > 0 &&
+              ` Mức hiện hành: ${formatMoney(pricing.data.lateFeePerBlock)} mỗi kỳ tính phí.`}
+          </p>
         </CardBody>
       </Card>
     );

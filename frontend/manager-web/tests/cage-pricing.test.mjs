@@ -37,6 +37,7 @@ test("HotelPricingPanel: khối Phí trả muộn có ô bắt buộc, liên k�
   assert.ok(html.includes("<h2>Phí trả muộn</h2>") && html.includes("Mức phí mỗi lần"));
   assert.match(html, /<input[^>]*id="[^"]*-late-fee"[^>]*aria-required="true"|<input[^>]*aria-required="true"[^>]*id="[^"]*-late-fee"/);
   assert.match(html, /href="\/cau-hinh\?group=hotel"/);
+  assert.doesNotMatch(html, /30 phút|60 phút/);
   assert.ok(html.includes("Giá mới áp dụng cho lịch lưu trú tạo sau khi lưu. Tiền lưu trú = số đêm × (chỗ ở + thức ăn)."));
   assert.ok(!html.includes("<button"));
 });

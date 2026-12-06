@@ -3,6 +3,8 @@ import { PetGlyph } from "@/components/domain/pet-avatar";
 import { PawLogo } from "@/components/icons";
 import { onDarkMutedTextClass } from "./header-styles";
 
+const species = ["Dog", "Rabbit"] as const;
+
 type AuthLayoutProps = {
   heading: string;
   description: string;

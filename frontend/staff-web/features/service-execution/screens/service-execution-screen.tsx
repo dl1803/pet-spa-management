@@ -83,7 +83,7 @@ function LiveExecution({ appointmentId }: { appointmentId: string }) {
       key={appointmentId}
       data={{ appointment: detail.data, pet: pet.data, photos: photos.isError ? undefined : photos.data }}
       photoListFailed={photos.isError && !photos.isFetching}
-      onRetryPhotos={() => void photos.refetch()}
+      reloadPhotos={async () => (await photos.refetch({ cancelRefetch: false })).isSuccess}
       todayKey={todayKey}
       onCompleted={() => router.push(ROUTES.workHistory)}
     />
