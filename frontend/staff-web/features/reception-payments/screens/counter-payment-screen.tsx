@@ -73,7 +73,7 @@ export function CounterPaymentScreen() {
       </PageHeader>
       {query.data !== undefined ? (
         <PaymentsWorkspace
-          key={appointmentId}
+          key={appointmentId ?? todayKey}
           data={{ ...query.data, confirmerName }}
           appointmentId={appointmentId}
           todayKey={todayKey}

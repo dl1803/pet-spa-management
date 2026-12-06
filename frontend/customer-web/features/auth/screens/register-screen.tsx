@@ -3,6 +3,7 @@
 
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
+import { useHydrated } from "@/lib/auth/use-hydrated";
 import { ErrorAlert } from "@/components/feedback/error-alert";
 import { useToast } from "@/components/feedback/toast";
 import { AuthLayout } from "@/components/layout/auth-layout";
@@ -27,6 +28,7 @@ import { ROUTES } from "@/lib/routes";
 import { validateFullName, validateOptionalEmail, validatePhone } from "@/lib/validation";
 
 export function RegisterScreen() {
+  const hydrated = useHydrated();
   const router = useRouter();
   const { showSuccess } = useToast();
   const {
@@ -69,19 +71,19 @@ export function RegisterScreen() {
     <AuthLayout
       heading="Đặt lịch tắm, cắt tỉa hay gửi bé ở lại, chỉ vài bước trên web."
       description="Theo dõi trạng thái lịch hẹn, xem ảnh trước và sau khi chăm sóc, thanh toán trực tuyến khi bé đã xong."
-      species={["Dog", "Cat", "Rabbit", "GuineaPig"]}
     >
       <h1>Tạo tài khoản</h1>
       <p className="mt-1 text-muted">Số điện thoại sẽ là tên đăng nhập của bạn.</p>
 
       {showAlert && <ErrorAlert error={error} className="mt-4" />}
 
-      <form onSubmit={handleSubmit(onSubmit)} noValidate className="mt-6 flex flex-col gap-4">
-        <Field id="register-full-name" label="Họ tên" required error={errors.fullName?.message}>
-          {(control) => (
-            <Input {...control} autoComplete="name" {...register("fullName", { validate: validateFullName })} />
-          )}
-        </Field>
+      <form method="post" onSubmit={handleSubmit(onSubmit)} noValidate className="mt-6">
+        <fieldset disabled={!hydrated} className="flex min-w-0 flex-col gap-4">
+          <Field id="register-full-name" label="Họ tên" required error={errors.fullName?.message}>
+            {(control) => (
+              <Input {...control} autoComplete="name" {...register("fullName", { validate: validateFullName })} />
+            )}
+          </Field>
 
         <Field id="register-phone" label="Số điện thoại" required error={errors.phone?.message}>
           {(control) => (
@@ -124,30 +126,60 @@ export function RegisterScreen() {
             )}
           </Field>
 
-          <Field
-            id="register-confirm-password"
-            label="Nhập lại mật khẩu"
-            required
-            error={errors.confirmPassword?.message}
-          >
+          <Field id="register-email" label="Email" optional error={errors.email?.message}>
             {(control) => (
               <Input
                 {...control}
-                type="password"
-                autoComplete="new-password"
-                {...register("confirmPassword", { validate: validateConfirmPassword })}
+                type="email"
+                autoComplete="email"
+                {...register("email", { validate: validateOptionalEmail })}
               />
             )}
           </Field>
-        </div>
 
-        <Button type="submit" size="lg" block loading={isPending}>
-          Tạo tài khoản
-        </Button>
+          <div className="grid grid-cols-2 gap-4 max-[640px]:grid-cols-1">
+            <Field id="register-password" label="Mật khẩu" required error={errors.password?.message}>
+              {(control) => (
+                <Input
+                  {...control}
+                  type="password"
+                  autoComplete="new-password"
+                  {...register("password", {
+                    validate: validatePasswordRequired,
+                    // Đổi mật khẩu thì kiểm tra lại ô nhập lại (nếu người dùng đã nhập).
+                    onChange: () => {
+                      if (getValues("confirmPassword") !== "") void trigger("confirmPassword");
+                    },
+                  })}
+                />
+              )}
+            </Field>
 
-        <p className="text-center text-muted">
-          Đã có tài khoản? <AuthSwitchLink href={ROUTES.login}>Đăng nhập</AuthSwitchLink>
-        </p>
+            <Field
+              id="register-confirm-password"
+              label="Nhập lại mật khẩu"
+              required
+              error={errors.confirmPassword?.message}
+            >
+              {(control) => (
+                <Input
+                  {...control}
+                  type="password"
+                  autoComplete="new-password"
+                  {...register("confirmPassword", { validate: validateConfirmPassword })}
+                />
+              )}
+            </Field>
+          </div>
+
+          <Button type="submit" size="lg" block loading={isPending}>
+            Tạo tài khoản
+          </Button>
+
+          <p className="text-center text-muted">
+            Đã có tài khoản? <AuthSwitchLink href={ROUTES.login}>Đăng nhập</AuthSwitchLink>
+          </p>
+        </fieldset>
       </form>
     </AuthLayout>
   );

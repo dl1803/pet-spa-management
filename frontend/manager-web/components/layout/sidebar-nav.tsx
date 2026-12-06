@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { Icon, type IconName } from "@/components/icons";
 import { useSession } from "@/lib/auth/session-context";
@@ -27,7 +26,7 @@ const NAV_ITEMS: NavItem[] = [
   { href: ROUTES.config, label: "Cấu hình", icon: "sliders" },
 ];
 
-const itemClass = "flex h-10 shrink-0 items-center gap-3 whitespace-nowrap rounded-control px-3";
+const itemClass = "flex h-10 shrink-0 items-center gap-3 whitespace-nowrap rounded-control px-3 max-[980px]:h-auto max-[980px]:min-h-11 max-[980px]:gap-1.5 max-[980px]:whitespace-normal max-[980px]:px-2 max-[980px]:py-1 max-[980px]:text-xs";
 
 type SidebarNavProps = {
   pathname: string | null;
@@ -35,47 +34,10 @@ type SidebarNavProps = {
 };
 
 export function SidebarNav({ pathname, pendingCount }: SidebarNavProps) {
-  const menu = useRef<HTMLElement>(null);
-  const [edges, setEdges] = useState({ left: false, right: false });
-
-  useEffect(() => {
-    const nav = menu.current;
-    if (!nav) return;
-    function measure() {
-      if (!nav) return;
-      const left = nav.scrollLeft > 1;
-      const right = nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 1;
-      setEdges((old) => old.left === left && old.right === right ? old : { left, right });
-    }
-    function revealActive() {
-      if (!nav) return;
-      const active = nav.querySelector<HTMLElement>('[aria-current="page"]');
-      if (active && nav.scrollWidth > nav.clientWidth) {
-        const rect = active.getBoundingClientRect();
-        const frame = nav.getBoundingClientRect();
-        if (rect.left < frame.left) nav.scrollLeft += rect.left - frame.left;
-        else if (rect.right > frame.right) nav.scrollLeft += rect.right - frame.right;
-      }
-      measure();
-    }
-
-    const resize = new ResizeObserver(revealActive);
-    resize.observe(nav);
-    for (const item of nav.children) resize.observe(item);
-    nav.addEventListener("scroll", measure, { passive: true });
-    revealActive();
-    return () => {
-      resize.disconnect();
-      nav.removeEventListener("scroll", measure);
-    };
-  }, [pathname]);
-
   return (
-    <>
       <nav
-        ref={menu}
         aria-label="Menu quản lý"
-        className="relative flex min-w-0 flex-1 flex-col gap-0.5 overflow-y-auto px-3 pb-3 pt-1 max-[980px]:flex-row max-[980px]:overflow-x-auto max-[980px]:p-2"
+        className="flex min-w-0 flex-1 flex-col gap-0.5 overflow-y-auto px-3 pb-3 pt-1 max-[980px]:grid max-[980px]:grid-cols-[repeat(auto-fit,minmax(92px,1fr))] max-[980px]:overflow-visible max-[980px]:pb-2"
       >
         {NAV_ITEMS.map((item) => {
           const active = pathname === item.href || (
@@ -84,11 +46,11 @@ export function SidebarNav({ pathname, pendingCount }: SidebarNavProps) {
           const count = item.href === ROUTES.pending ? (pendingCount ?? 0) : 0;
           const content = (
             <>
-              <Icon name={item.icon} />
-              {item.label}
+              <Icon name={item.icon} className="size-[18px] max-[980px]:size-4" />
+              <span>{item.label}</span>
               {count > 0 && (
                 <>
-                  <span aria-hidden="true" className="ml-auto grid h-[22px] min-w-[22px] place-items-center rounded-label bg-apricot px-1.5 text-xs font-bold text-ink">
+                  <span aria-hidden="true" className="ml-auto grid h-[22px] min-w-[22px] shrink-0 place-items-center rounded-label bg-apricot px-1.5 text-xs font-bold text-ink max-[980px]:px-1 max-[980px]:text-[10px]">
                     {count}
                   </span>
                   <span className="sr-only">, {count} lịch đang chờ</span>
@@ -109,26 +71,6 @@ export function SidebarNav({ pathname, pendingCount }: SidebarNavProps) {
           );
         })}
       </nav>
-      {(edges.left || edges.right) && (
-        <div className="hidden shrink-0 items-center border-l border-white/15 max-[980px]:flex">
-          {(["left", "right"] as const).map((edge) => (
-            <button
-              key={edge}
-              type="button"
-              aria-label={edge === "left" ? "Xem mục trước" : "Xem mục tiếp theo"}
-              className="grid h-11 w-6 place-items-center rounded-control hover:bg-white/10 focus-visible:outline-apricot disabled:invisible"
-              disabled={!edges[edge]}
-              onClick={() => {
-                const nav = menu.current;
-                if (nav) nav.scrollBy({ left: (edge === "left" ? -1 : 1) * nav.clientWidth * 0.8 });
-              }}
-            >
-              <Icon name={edge === "left" ? "chev-l" : "chev-r"} className="size-4" />
-            </button>
-          ))}
-        </div>
-      )}
-    </>
   );
 }
 

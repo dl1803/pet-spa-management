@@ -6,6 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { ToastProvider } from "../components/feedback/toast.tsx";
 import { ApiError } from "../lib/api/errors.ts";
 import { AfterPhotoCard, BeforePhotoCard } from "../features/service-execution/components/photo-cards.tsx";
+import { PhotoTile } from "../features/service-execution/components/photo-tile.tsx";
 import { CompleteAction } from "../features/service-execution/components/complete-action.tsx";
 import { ExecutionWorkspace } from "../features/service-execution/components/execution-workspace.tsx";
 import { ServicesCard } from "../features/service-execution/components/services-card.tsx";
@@ -51,6 +52,8 @@ test("màn: mọi lịch từ Lịch sử công việc mở ở chế độ ch�
     assert.match(html, /Hoàn tất/);
     assert.match(html, new RegExp(`alt="Ảnh trước chăm sóc của ${appointment.petName}"`));
     assert.match(html, new RegExp(`alt="Ảnh sau chăm sóc của ${appointment.petName}"`));
+    assert.match(html, />Đã có<\/span>/);
+    assert.doesNotMatch(html, /Không tải được ảnh|Thử tải lại ảnh/);
     assert.match(html, new RegExp(`${total} / ${total} xong`));
     assert.match(html, /Xong lúc \d\d:\d\d/);
     for (const forbidden of [/Bắt đầu thực hiện/, /Hoàn tất lịch hẹn/, /Đánh dấu xong/, /<textarea/, /role="timer"/, /Tải ảnh lên/, /Chưa thể tải ảnh sau/, /Đổi ảnh/]) {
@@ -272,7 +275,7 @@ const buttonOf = (html, label) => html.match(new RegExp(`<button[^>]*>(?:(?!</bu
 test("ảnh trước chăm sóc: chỉ tô viền khi highlighted", () => {
   const renderCard = (highlighted) =>
     renderToStaticMarkup(
-      React.createElement(BeforePhotoCard, { photo: null, petName: "Lu", todayKey: TODAY, canUpload: true, onUpload: () => {}, highlighted }),
+      React.createElement(BeforePhotoCard, { photo: null, petName: "Lu", todayKey: TODAY, canUpload: true, onUpload: () => {}, reloadPhotos, highlighted }),
     );
   assert.match(renderCard(true), /^<div class="rounded-2xl ring-2 ring-danger">/);
   assert.doesNotMatch(renderCard(false), /ring-danger/);
@@ -280,7 +283,7 @@ test("ảnh trước chăm sóc: chỉ tô viền khi highlighted", () => {
 });
 
 test("thẻ ảnh: đang tải hiện thanh tiến trình, lỗi tải hiện tại chỗ, đang bận thì khóa nút chọn ảnh", () => {
-  const props = { photo: null, petName: "Lu", todayKey: TODAY, canUpload: true, onUpload: () => {} };
+  const props = { photo: null, petName: "Lu", todayKey: TODAY, canUpload: true, onUpload: () => {}, reloadPhotos };
   const idle = renderToStaticMarkup(React.createElement(BeforePhotoCard, props));
   assert.doesNotMatch(idle, /role="progressbar"/);
   assert.equal(hasDisabledAttribute(buttonOf(idle, "Tải ảnh lên")), false);
@@ -294,6 +297,22 @@ test("thẻ ảnh: đang tải hiện thanh tiến trình, lỗi tải hiện t�
   const failed = renderToStaticMarkup(React.createElement(AfterPhotoCard, { ...props, uploadError: "Chỉ nhận tệp ảnh JPEG, PNG hoặc WebP." }));
   assert.match(failed, /Chỉ nhận tệp ảnh JPEG, PNG hoặc WebP\./);
   assert.match(failed, /Chụp ảnh sau khi xong mọi dịch vụ/);
+});
+
+test("ảnh đã lưu nhưng tải lỗi: giữ nhãn ảnh và có nút thử lại thay cho thẻ ảnh vỡ", () => {
+  const preview = { failed: true, retrying: false, markFailed: () => {}, retry: reloadPhotos };
+  for (const [kind, label] of [["Before", "trước"], ["After", "sau"]]) {
+    const html = renderToStaticMarkup(React.createElement(PhotoTile, {
+      photo: photo(kind, NOW.toISOString()),
+      alt: `Ảnh ${label} chăm sóc của Lu`,
+      todayKey: TODAY,
+      preview,
+    }));
+    assert.match(html, /role="status"[^>]*>[\s\S]*Không tải được ảnh/);
+    assert.match(html, new RegExp(`aria-label="Thử tải lại ảnh ${label} chăm sóc"`));
+    assert.match(html, /09:00 hôm nay/);
+    assert.doesNotMatch(html, /<img\b/);
+  }
 });
 
 test("thẻ Dịch vụ: 409 khi bắt đầu hiện lý do dưới nút (role alert), lỗi khác hiện ErrorAlert", () => {

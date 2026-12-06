@@ -33,6 +33,7 @@ import {
   getCheckInTimeIssue,
   getHotelCageIssue,
   getHotelCheckInGate,
+  getHotelStayPaymentBlockReason,
   getRemainingSeconds,
   isConflictError,
   isCostConfirmationPendingError,
@@ -50,9 +51,9 @@ import {
   validateActualWeight,
   type WeightFormValues,
 } from "@/features/reception-check-in/weight";
-import { isForbiddenError } from "@/lib/api/errors";
+import { isForbiddenError, toApiError } from "@/lib/api/errors";
 import type { ActualWeightRequest, WeightCheck } from "@/lib/api/types";
-import { formatAppointmentCode, formatLongDate } from "@/lib/format";
+import { formatAppointmentCode, formatDayAndTime, formatLongDate } from "@/lib/format";
 import {
   useAppointment,
   useCheckInAppointment,
@@ -316,6 +317,10 @@ function CheckInCard({ data, loadingCage, reload }: CheckInCardProps) {
     weightMutation.error !== null && !(isCostConfirmationPendingError(weightMutation.error) && panel.kind === "pending")
       ? weightMutation.error
       : null;
+  const spaWindowRejected = isSpa && panel.kind === "form" && weightError !== null &&
+    toApiError(weightError).code === "INVALID_TRANSITION";
+  const hotelTransitionRejected = !isSpa && toApiError(checkInMutation.error).code === "INVALID_TRANSITION";
+  const isPastPlannedArrival = Date.parse(appointment.plannedCheckIn ?? "") <= checkInMutation.submittedAt;
   const respondError = !isDialogOpen ? respondMutation.error : null;
   const backLabel = isSpa ? "Quay lại lịch hẹn" : "Quay lại";
   const outcomeNotice = outcome !== null ? describeWeightOutcome(outcome, isSpa) : null;
@@ -330,7 +335,7 @@ function CheckInCard({ data, loadingCage, reload }: CheckInCardProps) {
     <>
       <Card>
         <CheckInHeader data={data} />
-        <form onSubmit={handleSubmit(onSubmit)} noValidate>
+        <form onSubmit={(event) => void handleSubmit(onSubmit)(event)} noValidate>
           <CardBody>
             <div className="flex flex-col gap-4">
               <CheckInSummary data={data} weightLabel={panel.kind === "recorded" ? "Cân nặng trong hồ sơ" : "Cân nặng khai báo"} />
@@ -393,7 +398,7 @@ function CheckInCard({ data, loadingCage, reload }: CheckInCardProps) {
                     <HotelStayPaymentStep
                       stay={data.stay}
                       appointment={appointment}
-                      canCollect={panel.kind === "recorded"}
+                      canCollect={getHotelStayPaymentBlockReason(data) === null}
                       isHighlighted={isPaymentNotDueError(checkInMutation.error)}
                     />
                   )}
@@ -408,11 +413,19 @@ function CheckInCard({ data, loadingCage, reload }: CheckInCardProps) {
                 </Alert>
               )}
 
-              <ErrorAlert error={weightError} />
+              {spaWindowRejected ? (
+                <Alert tone="warn">Chưa thể tiếp nhận lịch spa lúc này. Kiểm tra giờ hẹn và thời gian giữ chỗ của lịch.</Alert>
+              ) : <ErrorAlert error={weightError} />}
               <ErrorAlert error={respondError} />
-              {checkInMutation.error instanceof HotelHandoffBlocked
+              {hotelTransitionRejected && (
+                <Alert tone="warn">
+                  {isPastPlannedArrival ? "Đã qua giờ nhận dự kiến." : "Cửa hàng chưa thể tiếp nhận lịch lưu trú."}{" "}
+                  Kiểm tra thời gian giữ chỗ và trạng thái lịch mới nhất.
+                </Alert>
+              )}
+              {!hotelTransitionRejected && (checkInMutation.error instanceof HotelHandoffBlocked
                 ? <Alert tone="warn">{checkInMutation.error.message}</Alert>
-                : <ErrorAlert error={checkInMutation.error} />}
+                : <ErrorAlert error={checkInMutation.error} />)}
             </div>
           </CardBody>
           <CardFooter>

@@ -41,9 +41,6 @@ export const FORM_MESSAGES = {
 
 export const NAME_MAX_LENGTH = 150;
 
-import { SLOT_TIMES } from "@/lib/slot-times";
-export { SLOT_TIMES };
-
 const PRICE_FORMAT = new Intl.NumberFormat("vi-VN");
 // Giới hạn theo DB: Price numeric(12,0), DurationMinutes int (DatabaseDesign, ServicePricingConfiguration).
 const PRICE_MAX_DIGITS = 12;

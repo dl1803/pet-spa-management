@@ -99,6 +99,8 @@ test("Bàn giao đọc lại lịch, hồ sơ, thanh toán và mọi trang chu�
   latestCage = cage;
   latestAppointment = { ...appointment, cageId: "replacement" };
   await assert.rejects(() => confirmHotelHandoff(shown), HotelHandoffBlocked);
+  latestAppointment = { ...appointment, plannedCheckIn: new Date(Date.now() + 90 * 60_000).toISOString() };
+  await assert.rejects(() => confirmHotelHandoff(shown), (err) => err instanceof HotelHandoffBlocked && /Có thể tiếp nhận từ/.test(err.message));
   latestAppointment = appointment;
   latestPayment = { ...payment, status: "Unpaid" };
   await assert.rejects(() => confirmHotelHandoff(shown), HotelHandoffBlocked);

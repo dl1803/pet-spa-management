@@ -8,7 +8,7 @@ import {
   filterCages,
   findReturnAppointmentId,
   getCageState,
-  isReturnToday,
+  getCageReturnTiming,
   sortCages,
 } from "../features/reception-cages/cages.ts";
 import { createMockCages, createMockInStayRefs } from "../features/reception-cages/mock-data.ts";
@@ -69,13 +69,13 @@ test("describeCageKind: loài và nhóm kích cỡ", () => {
   assert.equal(describeCageKind(byCode("D2")), "Chuột lang, nhóm Lớn");
 });
 
-test("isReturnToday: chỉ chuồng đang chứa có giờ trả dự kiến trong ngày cửa hàng", () => {
-  assert.equal(isReturnToday(byCode("B1"), TODAY), true);
-  assert.equal(isReturnToday(byCode("A2"), TODAY), false);
-  assert.equal(isReturnToday(byCode("D2"), TODAY), false);
-  assert.equal(isReturnToday(byCode("A1"), TODAY), false);
-  assert.equal(isReturnToday(byCode("A4"), TODAY), false);
-  assert.equal(isReturnToday(byCode("B1"), "2026-11-09"), false);
+test("getCageReturnTiming: phân biệt lịch trả hôm nay, quá ngày, chưa đến hạn và chuồng trống", () => {
+  assert.equal(getCageReturnTiming(byCode("B1"), TODAY), "today");
+  assert.equal(getCageReturnTiming(byCode("A2"), TODAY), null);
+  assert.equal(getCageReturnTiming(byCode("D2"), TODAY), null);
+  assert.equal(getCageReturnTiming(byCode("A1"), TODAY), null);
+  assert.equal(getCageReturnTiming(byCode("A4"), TODAY), null);
+  assert.equal(getCageReturnTiming(byCode("B1"), "2026-11-09"), "overdue");
 });
 
 test("findReturnAppointmentId: tìm lịch theo petId của thú cưng trong chuồng; không có thì null", () => {

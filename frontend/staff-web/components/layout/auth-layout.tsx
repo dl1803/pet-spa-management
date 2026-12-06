@@ -1,19 +1,17 @@
 import type { ReactNode } from "react";
 import { PetGlyph } from "@/components/domain/pet-avatar";
 import { PawLogo } from "@/components/icons";
-import type { Species } from "@/lib/api/types";
 import { onDarkMutedTextClass } from "./header-styles";
 
 type AuthLayoutProps = {
   heading: string;
   description: string;
-  species: Species[];
   children: ReactNode;
 };
 
 // Bố cục màn đăng nhập không có khung (UI-Screens 2.1): khối giới thiệu nền Lagoon đậm bên trái, form bên phải;
 // dưới 980px chỉ còn form.
-export function AuthLayout({ heading, description, species, children }: AuthLayoutProps) {
+export function AuthLayout({ heading, description, children }: AuthLayoutProps) {
   return (
     <main className="grid min-h-screen flex-1 grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] max-[980px]:grid-cols-1">
       <div className="relative flex flex-col overflow-hidden bg-chrome px-14 py-12 text-white max-[980px]:hidden">

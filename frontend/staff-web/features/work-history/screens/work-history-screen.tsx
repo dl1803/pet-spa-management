@@ -81,7 +81,6 @@ export function WorkHistoryScreen() {
           <EmptyState
             icon="history"
             title="Chưa có lịch sử công việc"
-            description="Các lịch spa bạn đã hoàn tất sẽ hiện ở đây."
           />
         </Card>
       </>

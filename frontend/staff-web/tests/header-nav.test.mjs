@@ -12,14 +12,14 @@ function menuLabels(html) {
   return [...nav.matchAll(/<span\b[^>]*>([^<]+)<\/span>/g)].map((match) => match[1]);
 }
 
-test("mọi biểu tượng menu đều có kích thước ở cả hai phía mốc 640px", () => {
+test("mọi biểu tượng menu đều có kích thước ở bố cục rộng và hẹp", () => {
   for (const role of ["Receptionist", "SpaStaff"]) {
     const nav = render(role).match(/<nav\b[^>]*>[\s\S]*?<\/nav>/)[0];
     const icons = [...nav.matchAll(/<svg\b[^>]*class="([^"]*)"/g)];
     assert.equal(icons.length, role === "Receptionist" ? 7 : 3);
     for (const [, classes] of icons) {
       assert.match(classes, /(?:^|\s)size-\[18px\](?:\s|$)/);
-      assert.match(classes, /max-\[640px\]:size-4/);
+      assert.match(classes, /max-\[1180px\]:size-4/);
     }
   }
 });

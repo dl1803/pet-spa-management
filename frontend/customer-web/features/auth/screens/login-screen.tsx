@@ -3,6 +3,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
+import { useHydrated } from "@/lib/auth/use-hydrated";
 import { Alert } from "@/components/feedback/alert";
 import { ErrorAlert } from "@/components/feedback/error-alert";
 import { AuthLayout } from "@/components/layout/auth-layout";
@@ -28,6 +29,7 @@ import { STORE_HOTLINE } from "@/lib/store-info";
 import { validatePasswordRequired } from "@/lib/validation";
 
 export function LoginScreen() {
+  const hydrated = useHydrated();
   const router = useRouter();
   const searchParams = useSearchParams();
   const nextPath = getSafeNextPath(searchParams.get("next"));
@@ -58,7 +60,6 @@ export function LoginScreen() {
     <AuthLayout
       heading="Chào mừng bạn quay lại. Bé nhà mình hôm nay thế nào?"
       description="Đăng nhập để xem lịch hẹn, xác nhận chi phí khi cần và nhận thông báo từ cửa hàng."
-      species={["Cat", "Dog"]}
     >
       <h1>Đăng nhập khách hàng</h1>
       <p className="mt-1 text-muted">Dùng số điện thoại bạn đã đăng ký.</p>
@@ -73,35 +74,36 @@ export function LoginScreen() {
           <ErrorAlert error={error} className="mt-4" />
         ))}
 
-      <form onSubmit={handleSubmit(onSubmit)} noValidate className="mt-6 flex flex-col gap-4">
-        <Field id="login-phone" label="Số điện thoại" error={errors.phone?.message}>
-          {(control) => (
-            <Input
-              {...control}
-              prefixIcon="phone"
-              type="tel"
-              inputMode="tel"
-              autoComplete="username"
-              {...register("phone", { validate: validateLoginPhone })}
-            />
-          )}
-        </Field>
+      <form method="post" onSubmit={handleSubmit(onSubmit)} noValidate className="mt-6">
+        <fieldset disabled={!hydrated} className="flex min-w-0 flex-col gap-4">
+          <Field id="login-phone" label="Số điện thoại" error={errors.phone?.message}>
+            {(control) => (
+              <Input
+                {...control}
+                prefixIcon="phone"
+                type="tel"
+                inputMode="tel"
+                autoComplete="username"
+                {...register("phone", { validate: validateLoginPhone })}
+              />
+            )}
+          </Field>
 
-        <Field id="login-password" label="Mật khẩu" error={errors.password?.message}>
-          {(control) => (
-            <Input
-              {...control}
-              prefixIcon="key"
-              type="password"
-              autoComplete="current-password"
-              {...register("password", { validate: validatePasswordRequired })}
-            />
-          )}
-        </Field>
+          <Field id="login-password" label="Mật khẩu" error={errors.password?.message}>
+            {(control) => (
+              <Input
+                {...control}
+                prefixIcon="key"
+                type="password"
+                autoComplete="current-password"
+                {...register("password", { validate: validatePasswordRequired })}
+              />
+            )}
+          </Field>
 
-        <Button type="submit" size="lg" block loading={isPending}>
-          Đăng nhập
-        </Button>
+          <Button type="submit" size="lg" block loading={isPending}>
+            Đăng nhập
+          </Button>
 
         <p className="text-center text-muted">
           Chưa có tài khoản? <AuthSwitchLink href={ROUTES.register}>Đăng ký</AuthSwitchLink>

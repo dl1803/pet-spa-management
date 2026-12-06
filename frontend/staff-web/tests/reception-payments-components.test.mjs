@@ -37,6 +37,15 @@ function renderWorkspace(rows, appointmentId = null) {
   );
 }
 
+test("form thu tiền lưu trú bị khóa khi chuồng chưa đủ điều kiện", () => {
+  const html = renderToStaticMarkup(React.createElement(CounterPaymentForm, {
+    row: stay, confirmerName: MOCK_CONFIRMER_NAME, isSubmitting: false, onSubmit() {},
+    blockReason: "Chuồng QA-S1 đang sai nhóm kích cỡ.",
+  }));
+  assert.match(html, /Chuồng QA-S1 đang sai nhóm kích cỡ/);
+  assert.match(html, /<button[^>]*type="submit"[^>]*disabled/);
+});
+
 test("phiếu rút gọn: cuống có số tiền và loại khoản, có tên thú cưng, mô tả và trạng thái chọn", () => {
   const html = renderToStaticMarkup(
     React.createElement(PaymentTicket, { row: stay, description: "Tiền lưu trú, nhận 10:00 hôm nay", selected: true, onSelect: () => {} }),

@@ -32,7 +32,9 @@ export function AppointmentDetailsCard({ appointment, species }: { appointment: 
     </div>
   );
   if (appointment.type === "Hotel") {
-    const { plannedCheckIn, plannedCheckOut, actualCheckOut } = appointment;
+    const { plannedCheckIn, plannedCheckOut, actualCheckOut, cageId } = appointment;
+    const cageCode = appointment.cageCode?.trim();
+    const rate = pricing.data?.pricing.find((row) => row.species === species && row.sizeGroup === sizeGroup);
     return (
       <Card>
         <CardHeader title="Chi tiết lưu trú" />
@@ -52,6 +54,11 @@ export function AppointmentDetailsCard({ appointment, species }: { appointment: 
                 <dd className="font-semibold tabular-nums">{countNights(plannedCheckIn, plannedCheckOut)} đêm</dd>
               </div>
             )}
+            <div>
+              <dt className="text-muted">Thức ăn</dt>
+              <dd className="font-semibold">Cửa hàng chuẩn bị trong thời gian lưu trú</dd>
+              {rate && <p className="text-sm text-muted">Giá hiện hành {formatMoney(rate.foodPerNight)}/đêm</p>}
+            </div>
           </dl>
           <p className="mt-3 text-sm text-muted">Tiền lưu trú gồm chỗ ở và thức ăn. Phí đón trễ có thể phát sinh nếu trả bé sau thời gian miễn phí của cửa hàng.</p>
         </CardBody>

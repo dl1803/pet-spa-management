@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   PRICING_SLOTS,
-  SLOT_TIMES,
   countServices,
   createFormValues,
   findPricingProblems,
@@ -11,7 +10,7 @@ import {
   normalizeInteger,
   toServiceRequest,
 } from "../features/services/forms.ts";
-import { MOCK_SERVICES } from "./fixtures/services.ts";
+import { MOCK_SERVICES, SLOT_TIMES } from "./fixtures/services.ts";
 
 const cutTia = MOCK_SERVICES.find((service) => service.name === "Cắt tỉa lông");
 

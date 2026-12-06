@@ -1,6 +1,5 @@
 import type { AppointmentDetail, UpdateAppointmentRequest } from "@/lib/api/types";
 import { formatTime } from "@/lib/format";
-import { SLOT_TIMES } from "@/lib/slot-times";
 import { buildStoreDateTime, getStoreDateKey } from "@/lib/time";
 
 export const RESCHEDULE_MESSAGES = {

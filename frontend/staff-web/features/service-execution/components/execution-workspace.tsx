@@ -32,6 +32,7 @@ type ExecutionWorkspaceProps = {
   photoListFailed: boolean;
   onRetryPhotos: () => void;
   todayKey: string;
+  reloadPhotos: () => Promise<boolean>;
   // Gọi sau khi hoàn tất lịch thành công; màn cha chuyển sang Lịch sử công việc.
   onCompleted: () => void;
 };
@@ -166,6 +167,7 @@ export function ExecutionWorkspace({ data, photoListFailed, onRetryPhotos, today
             todayKey={todayKey}
             canUpload={flags.canUploadBefore}
             onUpload={(file) => void handleUpload("Before", file)}
+            reloadPhotos={reloadPhotos}
             disabled={busy}
             uploading={uploadingOf("Before")}
             uploadError={uploadErrorOf("Before")}
@@ -178,6 +180,7 @@ export function ExecutionWorkspace({ data, photoListFailed, onRetryPhotos, today
             canUpload={canUploadAfter}
             unavailableHint={flags.canUploadAfter ? "Hoàn thành mọi dịch vụ để tải ảnh sau chăm sóc." : undefined}
             onUpload={(file) => void handleUpload("After", file)}
+            reloadPhotos={reloadPhotos}
             disabled={busy}
             uploading={uploadingOf("After")}
             uploadError={uploadErrorOf("After")}

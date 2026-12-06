@@ -38,6 +38,7 @@ type CounterPaymentFormProps = {
   row: CounterPaymentRow;
   confirmerName: string;
   isSubmitting: boolean;
+  blockReason?: string | null;
   submissionFailure?: { error: ApiError; receivedAmount: number };
   onClearAmountError?: () => void;
   onSubmit: (request: CounterPaymentRequest) => void;
@@ -48,6 +49,7 @@ export function CounterPaymentForm({
   row,
   confirmerName,
   isSubmitting,
+  blockReason,
   submissionFailure,
   onClearAmountError,
   onSubmit,
@@ -82,7 +84,7 @@ export function CounterPaymentForm({
     : showAmountError ? FORM_MESSAGES.receivedAmountInsufficient : undefined;
 
   function submit(values: CounterFormValues) {
-    if (isSubmitting || getCounterFormState(values, payment.amount).isLocked) return;
+    if (isSubmitting || blockReason || getCounterFormState(values, payment.amount).isLocked) return;
     onSubmit(toCounterPaymentRequest(values));
   }
 
@@ -96,7 +98,8 @@ export function CounterPaymentForm({
         <PaymentBadge status={payment.status} />
       </div>
 
-      <div className="flex flex-col gap-4 p-5">
+      {blockReason && <p id={`${id}-block`} role="status" className="mx-5 mt-5 rounded-control border border-line bg-oat p-3 text-sm">{blockReason}</p>}
+      <fieldset disabled={Boolean(blockReason)} className="flex min-w-0 flex-col gap-4 p-5">
         <ErrorAlert error={showAmountError ? null : submissionFailure?.error} />
         <PaymentBreakdown lines={buildBreakdown(row)} />
 
@@ -145,11 +148,11 @@ export function CounterPaymentForm({
             error={receivedError}
           />
         )}
-      </div>
+      </fieldset>
 
       <CardFooter className="items-center justify-between">
         <span className="text-xs text-muted">Người xác nhận: {confirmerName}</span>
-        <Button type="submit" disabled={state.isLocked} loading={isSubmitting} loadingText="Đang ghi nhận…">
+        <Button type="submit" disabled={state.isLocked || Boolean(blockReason)} aria-describedby={blockReason ? `${id}-block` : undefined} loading={isSubmitting} loadingText="Đang ghi nhận…">
           Xác nhận đã thanh toán
         </Button>
       </CardFooter>

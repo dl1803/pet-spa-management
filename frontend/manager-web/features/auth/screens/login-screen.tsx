@@ -4,6 +4,7 @@ import { useMutation } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useId } from "react";
 import { useForm } from "react-hook-form";
+import { useHydrated } from "@/lib/auth/use-hydrated";
 import { Alert } from "@/components/feedback/alert";
 import { ErrorAlert } from "@/components/feedback/error-alert";
 import { AuthLayout } from "@/components/layout/auth-layout";
@@ -30,6 +31,7 @@ import { useSession } from "@/lib/auth/session-context";
 
 // MW-01 Đăng nhập web quản lý – UI-Screens.md
 export function LoginScreen() {
+  const hydrated = useHydrated();
   const id = useId();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -60,9 +62,8 @@ export function LoginScreen() {
 
   return (
     <AuthLayout
-      heading="Điều hành cửa hàng, từ lịch hẹn đến chuồng và nhân viên."
-      description="Xác nhận lịch, phân công nhân viên spa, gán chuồng, theo dõi tiến độ và thanh toán của cả cửa hàng."
-      species={["GuineaPig", "Cat", "Dog"]}
+      heading="Điều hành cửa hàng"
+      description="Quản lý lịch hẹn, ca làm, chuồng lưu trú và thanh toán."
     >
       <h1>Đăng nhập quản lý</h1>
       <p className="mt-1 text-muted">Dùng số điện thoại và mật khẩu của tài khoản quản lý.</p>
@@ -81,35 +82,37 @@ export function LoginScreen() {
           <ErrorAlert error={error} className="mt-4" />
         ))}
 
-      <form onSubmit={handleSubmit(onSubmit)} noValidate className="mt-6 flex flex-col gap-4">
-        <Field id={phoneId} label="Số điện thoại" error={errors.phone?.message}>
-          <Input
-            id={phoneId}
-            prefixIcon="phone"
-            type="tel"
-            inputMode="tel"
-            autoComplete="username"
-            aria-invalid={errors.phone ? true : undefined}
-            aria-describedby={describedBy(phoneId, { hasError: Boolean(errors.phone) })}
-            {...register("phone", { validate: validateLoginPhone })}
-          />
-        </Field>
+      <form method="post" onSubmit={handleSubmit(onSubmit)} noValidate className="mt-6">
+        <fieldset disabled={!hydrated} className="flex min-w-0 flex-col gap-4">
+          <Field id={phoneId} label="Số điện thoại" error={errors.phone?.message}>
+            <Input
+              id={phoneId}
+              prefixIcon="phone"
+              type="tel"
+              inputMode="tel"
+              autoComplete="username"
+              aria-invalid={errors.phone ? true : undefined}
+              aria-describedby={describedBy(phoneId, { hasError: Boolean(errors.phone) })}
+              {...register("phone", { validate: validateLoginPhone })}
+            />
+          </Field>
 
-        <Field id={passwordId} label="Mật khẩu" error={errors.password?.message}>
-          <Input
-            id={passwordId}
-            prefixIcon="key"
-            type="password"
-            autoComplete="current-password"
-            aria-invalid={errors.password ? true : undefined}
-            aria-describedby={describedBy(passwordId, { hasError: Boolean(errors.password) })}
-            {...register("password", { validate: validateLoginPassword })}
-          />
-        </Field>
+          <Field id={passwordId} label="Mật khẩu" error={errors.password?.message}>
+            <Input
+              id={passwordId}
+              prefixIcon="key"
+              type="password"
+              autoComplete="current-password"
+              aria-invalid={errors.password ? true : undefined}
+              aria-describedby={describedBy(passwordId, { hasError: Boolean(errors.password) })}
+              {...register("password", { validate: validateLoginPassword })}
+            />
+          </Field>
 
-        <Button type="submit" size="lg" disabled={isPending} aria-busy={isPending || undefined}>
-          {isPending ? "Đang gửi…" : "Đăng nhập"}
-        </Button>
+          <Button type="submit" size="lg" disabled={isPending} aria-busy={isPending || undefined}>
+            {isPending ? "Đang gửi…" : "Đăng nhập"}
+          </Button>
+        </fieldset>
       </form>
     </AuthLayout>
   );

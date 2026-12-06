@@ -12,7 +12,7 @@ import { Modal } from "@/components/ui/modal";
 import type { AppointmentDetail } from "@/lib/api/types";
 import { formatAppointmentCode } from "@/lib/format";
 import { useUpdateAppointment } from "@/lib/queries/appointments";
-import { useCages } from "@/lib/queries/cages";
+import { useAllCages } from "@/lib/queries/cages";
 import { usePet } from "@/lib/queries/pets";
 import { useQuery } from "@tanstack/react-query";
 import { getHotelAvailability } from "@/lib/api/endpoints/appointments";
@@ -50,23 +50,18 @@ export function RescheduleHotelDialog({ appointment, onClose, fallbackFocusRef }
   const updateMutation = useUpdateAppointment();
 
   const isConfirmed = appointment.status === "Confirmed";
-  const cagesQuery = useCages({ enabled: isConfirmed });
+  const cagesQuery = useAllCages(isConfirmed);
   const petQuery = usePet(appointment.petId);
   const species = petQuery.data?.species;
-  const allCages = cagesQuery.data?.items ?? [];
-  const matchingCages = allCages.filter(
+  const matchingCages = (cagesQuery.data ?? []).filter(
     (cage) =>
       cage.isActive &&
       cage.sizeGroup === appointment.sizeGroup &&
       cage.species === species,
   );
-  const currentCage = appointment.cageId
-    ? allCages.find((cage) => cage.cageId === appointment.cageId) ?? null
-    : null;
-  const cageOptions =
-    currentCage && !matchingCages.some((cage) => cage.cageId === currentCage.cageId)
-      ? [currentCage, ...matchingCages]
-      : matchingCages;
+  const cageDataReady = !!cagesQuery.data && !!species && !cagesQuery.error && !petQuery.error;
+  const isCompatible = (cageId: string) => matchingCages.some((cage) => cage.cageId === cageId);
+  const mustReassign = cageDataReady && !isCompatible(appointment.cageId ?? "");
 
   const [alertMessage, setAlertMessage] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<unknown>(null);
@@ -76,11 +71,14 @@ export function RescheduleHotelDialog({ appointment, onClose, fallbackFocusRef }
     control,
     handleSubmit,
     getValues,
+    control,
+    setError,
     formState: { errors, isSubmitting },
   } = useForm<HotelRescheduleValues>({
     defaultValues: createHotelRescheduleValues(appointment),
     mode: "onTouched",
   });
+  const cageId = useWatch({ control, name: "cageId" });
 
   const [fromDate, fromTime, toDate, toTime] = useWatch({ control, name: ["checkInDate", "checkInTime", "checkOutDate", "checkOutTime"] });
   const from = buildStoreDateTime(fromDate, fromTime);
@@ -92,6 +90,10 @@ export function RescheduleHotelDialog({ appointment, onClose, fallbackFocusRef }
   });
 
   async function submit(values: HotelRescheduleValues) {
+    if (isConfirmed && (!cageDataReady || !isCompatible(values.cageId))) {
+      setError("cageId", { message: "Chọn một chuồng đang sử dụng, đúng loài và nhóm kích cỡ." });
+      return;
+    }
     setAlertMessage(null);
     setSubmitError(null);
     try {
@@ -141,9 +143,14 @@ export function RescheduleHotelDialog({ appointment, onClose, fallbackFocusRef }
           {alertMessage && <Alert tone="danger">{alertMessage}</Alert>}
           <ErrorAlert error={submitError} />
 
-          <p className="text-xs text-muted">
-            Chuồng hiện tại được giữ nguyên nếu còn trống trong thời gian mới. Hệ thống kiểm tra lại chỗ trống khi lưu.
-          </p>
+          {isConfirmed && (
+            <p className="text-xs text-muted">
+              {mustReassign
+                ? "Chuồng hiện tại không còn phù hợp hoặc không còn sử dụng. Chọn chuồng khác để tiếp tục."
+                : "Có thể giữ chuồng hiện tại nếu còn phù hợp và trống trong thời gian mới."}
+              {" "}Hệ thống kiểm tra lại chỗ trống khi lưu.
+            </p>
+          )}
 
           <div className="grid grid-cols-2 items-start gap-4 max-[640px]:grid-cols-1">
             <Field id={checkInDateId} label="Ngày nhận" required error={errors.checkInDate?.message}>
@@ -226,24 +233,24 @@ export function RescheduleHotelDialog({ appointment, onClose, fallbackFocusRef }
           {availability.isError && <div><ErrorAlert error={availability.error} /><Button variant="secondary" onClick={() => void availability.refetch()}>Kiểm tra lại còn chỗ</Button></div>}
           {isConfirmed && (
             <div className="flex flex-col gap-2">
-              {cagesQuery.isPending && (
+              {(cagesQuery.isPending || petQuery.isPending) && (
                 <p role="status" aria-busy="true" className="text-muted">
                   Đang tải danh sách chuồng…
                 </p>
               )}
-              {cagesQuery.error && (
+              {(cagesQuery.error || petQuery.error) && (
                 <div className="flex flex-col items-start gap-2">
-                  <ErrorAlert error={cagesQuery.error} />
-                  <Button variant="secondary" onClick={() => void cagesQuery.refetch()}>
+                  <ErrorAlert error={cagesQuery.error ?? petQuery.error} />
+                  <Button variant="secondary" onClick={() => void Promise.all([cagesQuery.refetch(), petQuery.refetch()])}>
                     Thử lại
                   </Button>
                 </div>
               )}
-              {!cagesQuery.isPending && !cagesQuery.error && (
+              {cageDataReady && (
                 <Field
                   id={cageIdField}
                   label="Chuồng"
-                  hint="Chỉ hiện chuồng cùng loài và nhóm kích cỡ. Để nguyên nếu giữ chuồng hiện tại."
+                  hint={matchingCages.length ? "Chỉ hiện chuồng đang sử dụng, cùng loài và nhóm kích cỡ." : "Chưa có chuồng phù hợp để chọn."}
                   error={errors.cageId?.message}
                 >
                   <Select
@@ -251,14 +258,10 @@ export function RescheduleHotelDialog({ appointment, onClose, fallbackFocusRef }
                     aria-invalid={errors.cageId ? true : undefined}
                     aria-describedby={describedBy(cageIdField, { hasHint: true, hasError: Boolean(errors.cageId) })}
                     {...register("cageId")}
+                    value={isCompatible(cageId) ? cageId : ""}
                   >
-                    {!appointment.cageId && (
-                      <option value="">Giữ nguyên chuồng hiện tại</option>
-                    )}
-                    {appointment.cageId && !currentCage && (
-                      <option value={appointment.cageId}>Chuồng hiện tại (giữ nguyên)</option>
-                    )}
-                    {cageOptions.map((cage) => (
+                    <option value="" disabled>Chọn chuồng phù hợp</option>
+                    {matchingCages.map((cage) => (
                       <option key={cage.cageId} value={cage.cageId}>
                         {cage.cageId === appointment.cageId ? `${cage.code} (giữ nguyên)` : cage.code}
                       </option>
@@ -276,7 +279,7 @@ export function RescheduleHotelDialog({ appointment, onClose, fallbackFocusRef }
           </Button>
           <Button
             type="submit"
-            disabled={isSubmitting || (isConfirmed && cagesQuery.isPending)}
+            disabled={isSubmitting || (isConfirmed && (!cageDataReady || !isCompatible(cageId)))}
             aria-busy={isSubmitting ? "true" : undefined}
           >
             {isSubmitting ? "Đang lưu…" : "Lưu thay đổi"}

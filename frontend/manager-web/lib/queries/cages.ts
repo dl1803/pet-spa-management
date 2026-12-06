@@ -1,7 +1,7 @@
 import { readAllPages } from "@/lib/pagination";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createCage, listCages, setCageStatus, updateCage, type ListCagesParams } from "@/lib/api/endpoints/cages";
-import type { CageCreateRequest, CageUpdateRequest } from "@/lib/api/types";
+import type { CageCreateRequest, CagePage, CageUpdateRequest } from "@/lib/api/types";
 import { useRefreshAppointments } from "@/lib/queries/appointments";
 
 // MW-07 vùng 4 / MW-04 vùng 8: backend nhận pageSize tối đa 100.
@@ -12,6 +12,7 @@ const CAGE_LIST_PARAMS: ListCagesParams = { page: 1, pageSize: CAGE_PAGE_SIZE };
 export const cageKeys = {
   all: ["cages"] as const,
   list: (params: ListCagesParams = CAGE_LIST_PARAMS) => ["cages", "list", params] as const,
+  completeList: () => ["cages", "complete-list"] as const,
 };
 
 export function useCages(options?: {

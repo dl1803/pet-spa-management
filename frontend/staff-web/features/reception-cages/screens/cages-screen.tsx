@@ -18,7 +18,7 @@ import {
   describeCageCounts,
   filterCages,
   findReturnAppointmentId,
-  isReturnToday,
+  getCageReturnTiming,
   type CageFilters,
   type InStayRef,
 } from "@/features/reception-cages/cages";

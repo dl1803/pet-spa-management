@@ -33,6 +33,14 @@ export const CHECK_IN_QUERY_KEY = ["check-in"] as const;
 
 export const NOT_CHECK_IN_STEP_MESSAGE = "Lịch này không còn ở bước tiếp nhận.";
 
+// Cùng mốc mở tiếp nhận với CheckInService. Giờ hết giữ chỗ do backend quyết định.
+const EARLY_CHECK_IN_MS = 60 * 60_000;
+
+export function getCheckInOpensAt(startAt: AppointmentDetail["slotStart"]) {
+  const start = startAt ? Date.parse(startAt) : NaN;
+  return Number.isFinite(start) ? start - EARLY_CHECK_IN_MS : null;
+}
+
 export type CheckInPanel =
   | { kind: "form" }
   | { kind: "pending"; confirmation: CostConfirmation }
@@ -168,11 +176,15 @@ export function getHotelCageIssue({ appointment, pet, cage }: CheckInData): stri
 export function getHotelCheckInGate(data: CheckInData, nowMs = Date.now()): HotelCheckInGate {
   if (data.appointment.type !== "Hotel") return { ready: false, reason: NOT_CHECK_IN_STEP_MESSAGE };
   const panel = getCheckInPanel(data.appointment);
-  if (panel.kind === "unavailable") return { ready: false, reason: NOT_CHECK_IN_STEP_MESSAGE };
-  if (panel.kind === "pending") return { ready: false, reason: COST_PENDING_LOCK_REASON };
-  if (panel.kind === "form") return { ready: false, reason: WEIGHT_STEP_LOCK_REASON };
-  const cageIssue = getHotelCageIssue(data);
-  if (cageIssue) return { ready: false, reason: cageIssue };
+  if (panel.kind === "unavailable") return NOT_CHECK_IN_STEP_MESSAGE;
+  if (panel.kind === "pending") return COST_PENDING_LOCK_REASON;
+  if (panel.kind === "form") return WEIGHT_STEP_LOCK_REASON;
+  return getHotelCageIssue(data);
+}
+
+export function getHotelCheckInGate(data: CheckInData, now = Date.now()): HotelCheckInGate {
+  const blockReason = getHotelStayPaymentBlockReason(data);
+  if (blockReason) return { ready: false, reason: blockReason };
   if (data.stay === null) return { ready: false, reason: STAY_MISSING_LOCK_REASON };
   if (data.stay.payment.status !== "Paid") return { ready: false, reason: STAY_UNPAID_LOCK_REASON };
   const timeIssue = getCheckInTimeIssue(getCheckInOpensAt(data.appointment), nowMs);

@@ -76,7 +76,7 @@ function ReturnPicker() {
   }
   return (
     <div className="max-w-[860px]">
-      <ReturnList items={items} />
+      <ReturnList items={items} todayKey={todayKey} />
     </div>
   );
 }

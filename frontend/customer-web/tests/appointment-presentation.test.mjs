@@ -178,6 +178,14 @@ test("hotel detail shows the recorded checkout and paid stay without a spa payme
   assert.doesNotMatch(html, /Thanh toán trực tuyến|internal-id/);
 });
 
+test("hotel detail displays the public cage code and falls back for older data", () => {
+  const withCode = render(h(AppointmentDetailScreen), { ...hotel, cageCode: "QA-S1" });
+  assert.match(withCode, />QA-S1</);
+  assert.doesNotMatch(withCode, /internal-id|Đã xếp chuồng/);
+  assert.match(render(h(AppointmentDetailScreen), { ...hotel, cageCode: null }), /Đã xếp chuồng/);
+  assert.doesNotMatch(render(h(AppointmentDetailScreen), { ...hotel, cageId: null }), /Đã xếp chuồng/);
+});
+
 test("spa detail presents finished and pending services with each service's own data", () => {
   const html = render(h(AppointmentDetailScreen), {
     ...hotel,

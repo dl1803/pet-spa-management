@@ -58,6 +58,8 @@ export function RescheduleSpaDialog({ appointment, onClose, fallbackFocusRef }: 
 
   const staffRequired: 1 | 2 = appointment.staffRequired === 2 ? 2 : 1;
   const isConfirmed = appointment.status === "Confirmed";
+  const config = useSystemConfig();
+  const slotTimes = config.data?.settings["Booking.SlotTimes"];
 
   const { data: staffData, isPending: isStaffPending, error: staffError, refetch: refetchStaff } = useStaffList({
     enabled: isConfirmed,
@@ -80,9 +82,17 @@ export function RescheduleSpaDialog({ appointment, onClose, fallbackFocusRef }: 
   });
 
   const selectedStaffIds = useWatch({ control, name: "staffIds" }) ?? [];
+  const selectedTime = useWatch({ control, name: "time" });
+  const timeRemoved = !!slotTimes && !!selectedTime && !slotTimes.includes(selectedTime);
 
   async function doUpdate(values: SpaRescheduleValues, confirmOutOfShift?: boolean) {
     if (submitting.current) return;
+    if (!slotTimes) return;
+    const timeError = validateSpaTime(values.time, slotTimes) ?? validateSpaSlotInFuture(values.date, values.time);
+    if (timeError) {
+      setError("time", { message: timeError }, { shouldFocus: true });
+      return;
+    }
     submitting.current = true;
     setAlertMessage(null);
     setSubmitError(null);
@@ -141,6 +151,12 @@ export function RescheduleSpaDialog({ appointment, onClose, fallbackFocusRef }: 
           <div className="flex flex-col gap-4 px-6 py-5">
             {alertMessage && <Alert tone="danger">{alertMessage}</Alert>}
             <ErrorAlert error={submitError} />
+            {!slotTimes && (config.error ? (
+              <div className="space-y-2">
+                <ErrorAlert error={config.error} />
+                <Button variant="secondary" onClick={() => void config.refetch()}>Thử tải lại mốc giờ</Button>
+              </div>
+            ) : <p role="status" className="text-muted">Đang tải mốc giờ đặt lịch…</p>)}
 
             {config.isPending && <p role="status">Đang tải mốc giờ theo cấu hình…</p>}
             {config.isError && <div><ErrorAlert error={config.error} /><Button variant="secondary" onClick={() => void config.refetch()}>Thử tải lại mốc giờ</Button></div>}
@@ -173,6 +189,7 @@ export function RescheduleSpaDialog({ appointment, onClose, fallbackFocusRef }: 
               >
                 <Select
                   id={timeId}
+                  disabled={!slotTimes}
                   aria-required="true"
                   aria-invalid={errors.time ? true : undefined}
                   aria-describedby={describedBy(timeId, { hasHint: true, hasError: Boolean(errors.time) })}
@@ -184,6 +201,7 @@ export function RescheduleSpaDialog({ appointment, onClose, fallbackFocusRef }: 
                       return validateSpaSlotInFuture(date, val) ?? true;
                     },
                   })}
+                  value={selectedTime}
                 >
                   <option value="" disabled>
                     Chọn mốc giờ
