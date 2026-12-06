@@ -39,7 +39,7 @@ test("CageStats: 4 thẻ theo UI demo, không có biểu tượng", () => {
 
 test("CageStats: chưa có chuồng nào đang chứa thì caption báo rõ", () => {
   const html = render(CageStats, { cages: MOCK_CAGES.map((item) => ({ ...item, occupant: null })) });
-  assert.ok(html.includes(">0<") && html.includes("chưa có chuồng nào"));
+  assert.ok(html.includes(">0<") && html.includes(">Chưa có chuồng nào đang chứa thú cưng<"));
   assert.ok(!html.includes("A2, B1, D2"));
 });
 

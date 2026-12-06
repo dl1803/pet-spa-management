@@ -6,8 +6,7 @@ import { ForbiddenState } from "@/components/feedback/forbidden-state";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { LiveAppointmentHeader } from "@/features/appointments/components/live-appointment-header";
-import { LiveEvidencePhotos } from "@/features/appointments/components/live-evidence-photos";
-import { LiveStatusUpdate } from "@/features/appointments/components/live-status-update";
+import { VisitDetail } from "@/features/appointments/components/hotel-visit-detail";
 import { appointmentListReturnHref } from "@/features/appointments/list";
 import { isForbiddenError, toApiError } from "@/lib/api/errors";
 import { formatAppointmentCode } from "@/lib/format";
@@ -64,12 +63,8 @@ export function LiveAppointmentDetail({ appointmentId, listSearch }: { appointme
         {" › "}{formatAppointmentCode(data.appointmentId)}
       </p>
       <LiveAppointmentHeader appointment={data} />
-      {data.type === "Spa" && (
-        <div className="grid grid-cols-[minmax(0,1fr)_340px] items-start gap-5 max-[1100px]:grid-cols-1">
-          <LiveEvidencePhotos appointmentId={data.appointmentId} petName={data.petName ?? "thú cưng"} />
-          <LiveStatusUpdate appointment={data} />
-        </div>
-      )}
+      {data.status === "Pending" && <Link className="font-semibold text-lagoon-700 underline" href={ROUTES.pending + "?appointmentId=" + encodeURIComponent(data.appointmentId)}>Xử lý ở Chờ xác nhận</Link>}
+      <VisitDetail appointment={data} />
     </div>
   );
 }

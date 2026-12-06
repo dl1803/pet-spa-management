@@ -1,5 +1,6 @@
 "use client";
 
+import { getStoreDateKey } from "@/lib/time";
 import { useEffect, useState } from "react";
 
 // Thời điểm hiện tại (mili giây), đồng bộ về mốc đầu phút rồi cập nhật mỗi phút.
@@ -18,4 +19,8 @@ export function useMinuteClock() {
     };
   }, []);
   return nowMs;
+}
+
+export function useStoreToday() {
+  return getStoreDateKey(new Date(useMinuteClock()));
 }

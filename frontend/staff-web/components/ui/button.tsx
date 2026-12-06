@@ -17,7 +17,7 @@ const variantClass = {
 } as const;
 
 const sizeClass = {
-  sm: "min-h-9 px-3 text-[13px]",
+  sm: "min-h-11 px-3 text-[13px]",
   md: "min-h-11 px-4 text-sm",
   lg: "min-h-12 px-[22px] text-[15px]",
 } as const;

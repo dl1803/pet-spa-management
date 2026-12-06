@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { PetAvatar } from "@/components/domain/pet-avatar";
+import { PetGlyph } from "@/components/domain/pet-avatar";
 import { PawLogo } from "@/components/icons";
 import type { Species } from "@/lib/api/types";
 
@@ -27,14 +27,14 @@ export function AuthLayout({ heading, description, species, children }: AuthLayo
             </small>
           </span>
         </div>
-        <h2 className="relative mt-auto max-w-[16ch] text-balance font-display text-[clamp(32px,3.2vw,47px)] leading-[1.14] font-semibold tracking-[-0.045em]">
+        <h2 className="relative mt-auto max-w-[16ch] text-balance font-display text-[clamp(32px,3.2vw,47px)] leading-[1.14] font-bold tracking-[-0.045em]">
           {heading}
         </h2>
         <p className="relative mt-4 max-w-[44ch] text-[15px] leading-relaxed text-muted">{description}</p>
-        <div className="relative mt-8 flex gap-3">
+        <div aria-hidden="true" className="relative mt-8 flex gap-3 text-lagoon">
           {species.map((item) => (
-            <span key={item} className="rounded-panel border border-ink/10">
-              <PetAvatar species={item} size="lg" />
+            <span key={item} className="grid size-[72px] place-items-center">
+              <PetGlyph species={item} className="size-12" />
             </span>
           ))}
         </div>

@@ -55,11 +55,17 @@ function Block({ block }: { block: TimelineBlock }) {
         aria-label={`${summary}. Mở chi tiết ${formatAppointmentCode(block.appointmentId)}`}
         title={summary}
         data-status={block.status}
-        className={`absolute inset-y-2.5 overflow-hidden rounded-label px-2 py-1 text-xs leading-4 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-lagoon ${BLOCK_CLASS[block.status]}`}
+        className={`group @container absolute inset-y-2.5 grid items-center rounded-label text-xs leading-4 focus-visible:z-20 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-lagoon ${BLOCK_CLASS[block.status]}`}
         style={{ left: `${block.span.left}%`, width: `${block.span.width}%` }}
       >
-        <span className="block truncate font-semibold">{block.petName}</span>
-        <span className="block truncate text-[11px]">{statusLabel}</span>
+        <span aria-hidden="true" className="mx-auto block h-3 w-1 rounded-full bg-current @min-[70px]:hidden" />
+        <span className="hidden min-w-0 px-2 @min-[70px]:block">
+          <span className="block truncate font-semibold">{block.petName}</span>
+          <span className="block truncate text-[11px]">{statusLabel}</span>
+        </span>
+        <span aria-hidden="true" className={`pointer-events-none absolute top-full z-20 hidden w-max max-w-56 rounded-control bg-ink px-2 py-1 text-white group-focus-visible:block group-hover:block ${block.span.left > 50 ? "right-0" : "left-0"}`}>
+          {summary}
+        </span>
       </Link>
     </>
   );

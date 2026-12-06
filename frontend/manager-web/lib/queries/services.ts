@@ -7,8 +7,8 @@ export const serviceKeys = {
   list: () => ["services", "list"] as const,
 };
 
-export function useServices() {
-  return useQuery({ queryKey: serviceKeys.list(), queryFn: listServices });
+export function useServices(enabled = true) {
+  return useQuery({ queryKey: serviceKeys.list(), queryFn: listServices, enabled });
 }
 
 // Làm mới danh sách từ server trước khi mutation báo xong, kể cả khi lỗi (409/404 nghĩa là dữ liệu đã đổi),

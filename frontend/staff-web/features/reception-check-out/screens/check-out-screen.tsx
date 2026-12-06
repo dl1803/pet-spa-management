@@ -1,7 +1,6 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
 import { Alert } from "@/components/feedback/alert";
 import { ErrorAlert } from "@/components/feedback/error-alert";
 import { ForbiddenState } from "@/components/feedback/forbidden-state";
@@ -26,14 +25,13 @@ import {
   type CheckOutData,
 } from "@/features/reception-check-out/check-out";
 import { useInStayReturns } from "@/features/reception-check-out/use-in-stay-returns";
-import { useMinuteClock } from "@/features/reception-check-out/use-minute-clock";
+import { useMinuteClock, useStoreToday } from "@/lib/use-store-clock";
 import { isForbiddenError } from "@/lib/api/errors";
 import { useAppointment, useCheckOutAppointment } from "@/lib/queries/appointments";
 import { useCages } from "@/lib/queries/cages";
 import { useAppointmentPayments } from "@/lib/queries/payments";
 import { usePet } from "@/lib/queries/pets";
 import { ROUTES } from "@/lib/routes";
-import { getStoreDateKey } from "@/lib/time";
 
 const TITLE = "Trả thú cưng lưu trú";
 const DESCRIPTION = "Ghi nhận giờ đón thực tế, thu phí trả muộn nếu có, rồi bàn giao bé.";
@@ -61,7 +59,7 @@ function CheckOutSkeleton() {
 }
 
 function ReturnPicker() {
-  const [todayKey] = useState(() => getStoreDateKey(new Date()));
+  const todayKey = useStoreToday();
   const { items, error, retry } = useInStayReturns(todayKey);
 
   if (items === null) {
@@ -122,7 +120,7 @@ function CheckOutLoader({ appointmentId }: { appointmentId: string }) {
     );
   }
 
-  const data: CheckOutData = { appointment, pet, cage: findCheckOutCage(cagesQuery.data?.items, appointment.cageId), payments };
+  const data: CheckOutData = { appointment, pet, cage: findCheckOutCage(cagesQuery.data, appointment.cageId), payments };
   return <CheckOutWorkspace data={data} />;
 }
 

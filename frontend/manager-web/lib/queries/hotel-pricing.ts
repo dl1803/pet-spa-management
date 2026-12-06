@@ -6,8 +6,8 @@ export const hotelPricingKeys = {
   all: ["hotel-pricing"] as const,
 };
 
-export function useHotelPricing() {
-  return useQuery({ queryKey: hotelPricingKeys.all, queryFn: getHotelPricing });
+export function useHotelPricing(enabled = true) {
+  return useQuery({ queryKey: hotelPricingKeys.all, queryFn: getHotelPricing, enabled });
 }
 
 // Làm mới giá từ server trước khi mutation báo xong, kể cả khi lỗi, để màn hình luôn hiển thị kết quả server
@@ -16,6 +16,6 @@ export function useUpdateHotelPricing() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (request: HotelPricing) => updateHotelPricing(request),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: hotelPricingKeys.all, refetchType: "all" }),
+    onSettled: () => Promise.all([hotelPricingKeys.all, ["config"], ["hotel-availability"]].map((queryKey) => queryClient.invalidateQueries({ queryKey }))),
   });
 }

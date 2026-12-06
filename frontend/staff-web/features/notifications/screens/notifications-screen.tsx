@@ -1,8 +1,9 @@
 "use client";
 
+import { useStoreToday } from "@/lib/use-store-clock";
+
 // SW-13 Thông báo (nhân viên spa) – UI-Screens.md
 
-import { useState } from "react";
 import { NotificationItem } from "@/components/domain/notification-item";
 import { ErrorAlert } from "@/components/feedback/error-alert";
 import { ForbiddenState } from "@/components/feedback/forbidden-state";
@@ -15,7 +16,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { isForbiddenError } from "@/lib/api/errors";
 import type { Notification } from "@/lib/api/types";
 import { useMarkNotificationRead, useNotificationList } from "@/lib/queries/notifications";
-import { getStoreDateKey } from "@/lib/time";
 
 const TITLE = "Thông báo";
 const DESCRIPTION = "Phân công và thay đổi về lịch hẹn của bạn.";
@@ -31,8 +31,7 @@ function mergeNotificationPages(pages: { items: Notification[] }[]): Notificatio
 
 export function NotificationsScreen() {
   const { showError } = useToast();
-  const [now] = useState(() => new Date());
-  const todayKey = getStoreDateKey(now);
+  const todayKey = useStoreToday();
   const query = useNotificationList();
   const { mutate: markRead } = useMarkNotificationRead();
 

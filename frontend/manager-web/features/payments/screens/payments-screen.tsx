@@ -11,8 +11,6 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { KpiTile } from "@/components/ui/kpi-tile";
 import { Pager } from "@/components/ui/pager";
 import { isForbiddenError } from "@/lib/api/errors";
-import { getAppointment } from "@/lib/api/endpoints/appointments";
-import { listAppointmentPayments } from "@/lib/api/endpoints/payments";
 import type { CounterPaymentRequest } from "@/lib/api/types";
 import { formatMoney } from "@/lib/format";
 import { useConfirmedStayIds, usePayments, useRecordCounterPayment, useUnpaidPayments } from "@/lib/queries/payments";
@@ -20,7 +18,7 @@ import { ROUTES, withQuery } from "@/lib/routes";
 import { CounterPaymentDialog } from "../components/counter-payment-dialog";
 import { PaymentFilters } from "../components/payment-filters";
 import { PaymentsTable } from "../components/payments-table";
-import { collectionHold, isUnpaidStay } from "../collection";
+import { checkCounterPayment, isUnpaidStay } from "../collection";
 import {
   PAYMENT_PAGE_SIZE,
   filterPageRows,
@@ -90,21 +88,11 @@ export function PaymentsScreen() {
   async function handleRecord(request: CounterPaymentRequest) {
     if (!recording) return;
     const { paymentId, amount } = recording;
-    const [latest, payments] = await Promise.all([
-      getAppointment(recording.appointmentId),
-      listAppointmentPayments(recording.appointmentId),
-    ]);
-    const hold = collectionHold(recording, latest);
+    const hold = await checkCounterPayment(recording);
     if (hold) {
       setRecording(null);
       showError(hold);
       if (isUnpaidStay(recording)) void stays.refetch();
-      return;
-    }
-    const current = payments.find((item) => item.paymentId === paymentId);
-    if (current?.status !== "Unpaid" || current.amount !== amount) {
-      setRecording(null);
-      showError("Khoản thanh toán đã thay đổi. Vui lòng kiểm tra lại trước khi thu.");
       void list.refetch();
       void unpaidList.refetch();
       return;

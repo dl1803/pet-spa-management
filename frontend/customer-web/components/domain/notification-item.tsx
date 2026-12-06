@@ -48,7 +48,7 @@ export function NotificationItem({ notification, todayKey, onRead }: Notificatio
         </span>
         <span className="mt-1 block break-words text-muted">{message}</span>
         {type === "CostConfirmation" && href !== null && (
-          <span className="mt-1.5 block font-semibold text-lagoon-700">Xem và xác nhận</span>
+          <span className="mt-1.5 block font-semibold text-lagoon-700">Xem lịch hẹn</span>
         )}
       </span>
       <time dateTime={createdAt} className="whitespace-nowrap text-xs text-muted">

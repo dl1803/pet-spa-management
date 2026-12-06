@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { ROUTES, withQuery } from "@/lib/routes";
 import { ErrorAlert } from "@/components/feedback/error-alert";
 import { ForbiddenState } from "@/components/feedback/forbidden-state";
 import { PageHeader } from "@/components/layout/page-header";
@@ -61,7 +62,9 @@ export function ServiceCatalogTable({ services, species }: { services: Service[]
 }
 
 export function ServiceCatalogScreen() {
-  const [species, setSpecies] = useState<Species>("Dog");
+  const router = useRouter();
+  const requested = useSearchParams().get("species");
+  const species = SPECIES.find((value) => value === requested) ?? "Dog";
   const query = useServices({ species });
   const applicable = query.data?.filter((service) =>
     service.isActive && service.pricing.some((row) => row.species === species)) ?? [];
@@ -75,7 +78,7 @@ export function ServiceCatalogScreen() {
         description="Giá, thời lượng và số nhân viên theo loài và nhóm kích cỡ. Chỉ xem."
       >
         <SegmentedControl label="Loài thú cưng" items={SPECIES_OPTIONS} value={species}
-          onChange={(value) => setSpecies(value as Species)} />
+          onChange={(value) => router.replace(withQuery(ROUTES.services, { species: value }), { scroll: false })} />
       </PageHeader>
       {query.isError && (
         <div className="mb-4 flex flex-col items-start gap-3">

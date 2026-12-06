@@ -1,5 +1,7 @@
 "use client";
 
+import { useStoreToday } from "@/lib/use-store-clock";
+
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -13,6 +15,7 @@ import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, CardBody, CardFooter } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
+import { DayAppointments } from "@/features/reception-check-in/components/day-appointments";
 import { CheckInHeader } from "@/features/reception-check-in/components/check-in-header";
 import { CheckInSummary } from "@/features/reception-check-in/components/check-in-summary";
 import { CostConfirmationNotice } from "@/features/reception-check-in/components/cost-confirmation-notice";
@@ -25,7 +28,9 @@ import {
   buildStayCharge,
   describeWeightOutcome,
   findStayRate,
+  getCheckInOpensAt,
   getCheckInPanel,
+  getCheckInTimeIssue,
   getHotelCageIssue,
   getHotelCheckInGate,
   getRemainingSeconds,
@@ -60,21 +65,22 @@ import { useHotelPricing } from "@/lib/queries/hotel";
 import { useAppointmentPayments } from "@/lib/queries/payments";
 import { usePet } from "@/lib/queries/pets";
 import { ROUTES } from "@/lib/routes";
-import { buildStoreDateTime, getStoreDateKey } from "@/lib/time";
+import { buildStoreDateTime } from "@/lib/time";
 
 const TITLE = "Tiếp nhận thú cưng";
-const HOTEL_LOCK_REASON_ID = "hotel-check-in-lock-reason";
+const LOCK_REASON_ID = "check-in-lock-reason";
 const CHECK_IN_REFRESH_MS = 10_000;
 
 export function CheckInScreen() {
   const searchParams = useSearchParams();
   const appointmentId = searchParams.get("appointmentId");
-  const [todayKey] = useState(() => getStoreDateKey(new Date()));
+  const todayKey = useStoreToday();
 
   return (
     <>
       <PageHeader title={TITLE} description={formatLongDate(buildStoreDateTime(todayKey, "12:00"))} />
-      <div className="max-w-[860px]">
+      <div className="grid grid-cols-[minmax(300px,420px)_minmax(0,1fr)] items-start gap-5 max-[1180px]:grid-cols-1">
+        <DayAppointments day={todayKey} selectedId={appointmentId} />
         {appointmentId ? (
           <CheckInLoader key={appointmentId} appointmentId={appointmentId} />
         ) : (
@@ -206,6 +212,15 @@ function CheckInCard({ data, loadingCage, reload }: CheckInCardProps) {
   const appointmentId = appointment.appointmentId;
   const isSpa = appointment.type === "Spa";
   const panel = getCheckInPanel(appointment);
+  const opensAt = getCheckInOpensAt(appointment);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    if (opensAt === null || nowMs >= opensAt) return;
+    // Trình duyệt giới hạn thời gian chờ ở số nguyên 32 bit có dấu.
+    const delay = Math.min(Math.max(0, opensAt - Date.now()), 2_147_483_647);
+    const timer = window.setTimeout(() => setNowMs(Date.now()), delay);
+    return () => window.clearTimeout(timer);
+  }, [opensAt, nowMs]);
   const { showSuccess } = useToast();
   const [outcome, setOutcome] = useState<WeightOutcome | null>(null);
   const [dialogDeadline, setDialogDeadline] = useState<string | null>(null);
@@ -281,8 +296,9 @@ function CheckInCard({ data, loadingCage, reload }: CheckInCardProps) {
 
   function onSubmit(values: WeightFormValues) {
     const request = toActualWeightRequest(values);
-    if (request === null || weightMutation.isPending) return;
+    if (panel.kind !== "form" || request === null || weightMutation.isPending) return;
     if (isSpa) {
+      if (getCheckInTimeIssue(opensAt)) return;
       spaCheckInMutation.mutate({ appointmentId, request }, { onSuccess: (result) => handleWeightChecked(request, result.weightCheck) });
     } else {
       hotelWeightMutation.mutate({ appointmentId, request }, { onSuccess: (result) => handleWeightChecked(request, result.weightCheck) });
@@ -303,7 +319,12 @@ function CheckInCard({ data, loadingCage, reload }: CheckInCardProps) {
   const respondError = !isDialogOpen ? respondMutation.error : null;
   const backLabel = isSpa ? "Quay lại lịch hẹn" : "Quay lại";
   const outcomeNotice = outcome !== null ? describeWeightOutcome(outcome, isSpa) : null;
-  const gate = isSpa || panel.kind === "unavailable" ? null : getHotelCheckInGate(data);
+  const timeIssue = getCheckInTimeIssue(opensAt, nowMs);
+  const hotelGate = isSpa || panel.kind === "unavailable" ? null : getHotelCheckInGate(data, nowMs);
+  const showCheckIn = isSpa ? panel.kind === "form" : hotelGate !== null;
+  const reasons = new Set<string>();
+  if (hotelGate && !hotelGate.ready) reasons.add(hotelGate.reason);
+  if (timeIssue) reasons.add(timeIssue);
 
   return (
     <>
@@ -398,13 +419,6 @@ function CheckInCard({ data, loadingCage, reload }: CheckInCardProps) {
             <ButtonLink variant="ghost" href={ROUTES.appointments}>
               {backLabel}
             </ButtonLink>
-            {panel.kind === "form" && isSpa && (
-              <div className="ml-auto">
-                <Button type="submit" loading={weightMutation.isPending}>
-                  Xác nhận tiếp nhận
-                </Button>
-              </div>
-            )}
             {canRespond && isSpa && (
               <div className="ml-auto">
                 <Button variant="secondary" onClick={openDialog}>
@@ -413,35 +427,36 @@ function CheckInCard({ data, loadingCage, reload }: CheckInCardProps) {
                 </Button>
               </div>
             )}
-            {gate !== null && (
+            {showCheckIn && (
               <div className="ml-auto flex flex-col items-end gap-1.5 max-[640px]:w-full max-[640px]:items-stretch">
                 <div className="flex flex-wrap justify-end gap-2.5">
-                  {canRespond && (
+                  {!isSpa && canRespond && (
                     <Button variant="secondary" onClick={openDialog}>
                       <Icon name="phone" />
                       Ghi nhận phản hồi của khách
                     </Button>
                   )}
                   <Button
-                    loading={checkInMutation.isPending}
-                    disabled={!gate.ready}
-                    aria-describedby={gate.ready ? undefined : HOTEL_LOCK_REASON_ID}
-                    onClick={handleHotelCheckIn}
+                    type={isSpa ? "submit" : "button"}
+                    loading={isSpa ? weightMutation.isPending : checkInMutation.isPending}
+                    disabled={reasons.size > 0}
+                    aria-describedby={reasons.size ? LOCK_REASON_ID : undefined}
+                    onClick={isSpa ? undefined : handleHotelCheckIn}
                   >
                     Xác nhận tiếp nhận
                   </Button>
                 </div>
-                {!gate.ready && (
-                  <p id={HOTEL_LOCK_REASON_ID} className="flex items-start gap-1.5 text-xs text-muted">
+                {reasons.size > 0 && (
+                  <p id={LOCK_REASON_ID} className="flex items-start gap-1.5 text-xs text-muted">
                     <Icon name="lock" className="mt-px size-3.5 shrink-0" />
-                    {gate.reason}
+                    {[...reasons].join(" ")}
                   </p>
                 )}
               </div>
             )}
             {panel.kind === "recorded" && isSpa && (
               <div className="ml-auto">
-                <ButtonLink variant="secondary" href={ROUTES.appointments}>
+                <ButtonLink variant="secondary" href={ROUTES.checkIn}>
                   Tiếp nhận lịch tiếp theo
                 </ButtonLink>
               </div>

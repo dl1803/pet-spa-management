@@ -57,6 +57,9 @@ const server = createServer((incoming, response) => {
           updatedAt: "2026-11-20T10:00:00+07:00",
         }),
       );
+    } else if (method === "GET" && url === `/api/v1/appointments/${STALE_ID}`) {
+      response.end(JSON.stringify({ appointmentId: STALE_ID, status: "Confirmed", type: "Hotel",
+        pendingCostConfirmation: { actualWeightKg: 13, newSizeGroup: "Medium", oldAmount: 80000, newAmount: 100000, expiresAt: "2026-12-05T10:00:00+07:00" } }));
     } else if (method === "GET" && url === "/api/v1/appointments/a%2Fb") {
       problem(response, 404, "NOT_FOUND", "Không tìm thấy lịch hẹn.");
     } else if (method === "PUT" && url === `/api/v1/appointments/${ID}`) {
@@ -100,6 +103,12 @@ test("khóa query detail và suggestions có cấu trúc chuẩn", () => {
   assert.deepEqual(appointmentKeys.detail(ID), ["appointments", "detail", ID]);
   assert.deepEqual(appointmentKeys.detail(ID).slice(0, 1), appointmentKeys.all);
   assert.deepEqual(appointmentKeys.suggestions(ID), ["appointments", "detail", ID, "suggestions"]);
+});
+
+test("nhận diện yêu cầu chi phí đang chờ từ DTO hiện tại dù API không gửi status riêng", async () => {
+  const item = await getAppointment(STALE_ID);
+  assert.equal(item.pendingCostConfirmation.status, "Pending");
+  assert.equal(item.pendingCostConfirmation.newAmount, 100000);
 });
 
 test("getAppointment: GET /appointments/{id} kèm Bearer, trả đúng dữ liệu; mã hóa ID", async () => {

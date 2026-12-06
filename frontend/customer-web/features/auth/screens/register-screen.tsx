@@ -12,16 +12,19 @@ import { Input } from "@/components/ui/input";
 import { AuthSwitchLink } from "@/features/auth/components/auth-switch-link";
 import {
   DUPLICATE_PHONE_MESSAGE,
+  getRegisterPasswordError,
   isDuplicateContactError,
   REGISTER_DEFAULT_VALUES,
+  REGISTER_PASSWORD_HINT,
   REGISTER_SUCCESS_MESSAGE,
   toRegisterRequest,
   validateConfirmPassword,
+  validateRegisterPassword,
   type RegisterFormValues,
 } from "@/features/auth/forms";
 import { useRegister } from "@/lib/queries/auth";
 import { ROUTES } from "@/lib/routes";
-import { validateFullName, validateOptionalEmail, validatePasswordRequired, validatePhone } from "@/lib/validation";
+import { validateFullName, validateOptionalEmail, validatePhone } from "@/lib/validation";
 
 export function RegisterScreen() {
   const router = useRouter();
@@ -41,7 +44,7 @@ export function RegisterScreen() {
   });
   const { mutate, isPending, error } = useRegister();
 
-  const showAlert = error !== null && !isDuplicateContactError(error);
+  const showAlert = error !== null && !isDuplicateContactError(error) && !getRegisterPasswordError(error);
 
   function onSubmit(values: RegisterFormValues) {
     if (isPending) return;
@@ -54,7 +57,10 @@ export function RegisterScreen() {
       onError: (failure) => {
         if (isDuplicateContactError(failure)) {
           setError("phone", { type: "server", message: DUPLICATE_PHONE_MESSAGE }, { shouldFocus: true });
+          return;
         }
+        const message = getRegisterPasswordError(failure);
+        if (message) setError("password", { type: "server", message }, { shouldFocus: true });
       },
     });
   }
@@ -101,14 +107,14 @@ export function RegisterScreen() {
         </Field>
 
         <div className="grid grid-cols-2 gap-4 max-[640px]:grid-cols-1">
-          <Field id="register-password" label="Mật khẩu" required error={errors.password?.message}>
+          <Field id="register-password" label="Mật khẩu" required hint={REGISTER_PASSWORD_HINT} error={errors.password?.message}>
             {(control) => (
               <Input
                 {...control}
                 type="password"
                 autoComplete="new-password"
                 {...register("password", {
-                  validate: validatePasswordRequired,
+                  validate: validateRegisterPassword,
                   // Đổi mật khẩu thì kiểm tra lại ô nhập lại (nếu người dùng đã nhập).
                   onChange: () => {
                     if (getValues("confirmPassword") !== "") void trigger("confirmPassword");

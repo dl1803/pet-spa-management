@@ -20,15 +20,28 @@ const byId = (id) => findMockExecution(createMockExecutions(NOW), id);
 // Hạn xác nhận chi phí tính từ giờ thật để đồng hồ đếm ngược hiện khoảng 27 phút.
 const liveById = (id) => findMockExecution(createMockExecutions(new Date()), id);
 const hasDisabledAttribute = (html) => /\sdisabled=""/.test(html);
-const render = (data) =>
+const render = (data, photoListFailed = false) =>
   renderToStaticMarkup(
     React.createElement(
       QueryClientProvider,
       { client: new QueryClient() },
-      React.createElement(ToastProvider, null, React.createElement(ExecutionWorkspace, { data, todayKey: TODAY, onCompleted: () => {} })),
+      React.createElement(ToastProvider, null, React.createElement(ExecutionWorkspace, { data, photoListFailed, onRetryPhotos: () => {}, todayKey: TODAY, onCompleted: () => {} })),
     ),
   );
 const photo = (kind, uploadedAt, photoId = `p-${kind}-${uploadedAt}`) => ({ photoId, kind, url: "blob:x", uploadedAt });
+
+test("lỗi ảnh giữ lại hồ sơ và dịch vụ, chỉ khóa bước chưa xác minh được ảnh", () => {
+  const ready = byId(MOCK_APPOINTMENT_IDS.ready);
+  const missing = { ...ready, photos: undefined };
+  const html = render(missing, true);
+  for (const value of ["Na, mèo", "Đã tiếp nhận", "Bắt đầu thực hiện", "Thử tải lại ảnh", "Chưa xác minh được ảnh trước"]) assert.ok(html.includes(value), value);
+  assert.doesNotMatch(html, /Lịch này chưa có ảnh trước/);
+  const verified = render({ ...missing, appointment: { ...ready.appointment, hasValidBeforePhoto: true } }, true);
+  assert.doesNotMatch(verified, /Chưa xác minh được ảnh trước/);
+  const inProgress = render({ ...byId(MOCK_APPOINTMENT_IDS.inProgress), photos: undefined }, true);
+  assert.match(inProgress, /Đánh dấu xong/);
+  assert.match(inProgress, /Chưa xác minh được ảnh sau/);
+});
 
 test("màn: mọi lịch từ Lịch sử công việc mở ở chế độ chỉ xem", () => {
   const completed = createMockCompletedExecutions();

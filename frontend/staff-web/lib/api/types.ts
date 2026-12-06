@@ -61,6 +61,7 @@ export type Appointment = {
   plannedCheckOut?: string | null;
   actualCheckOut?: string | null;
   cageId?: string | null;
+  cageCode?: string | null;
   createdAt: string;
   updatedAt: string;
 };

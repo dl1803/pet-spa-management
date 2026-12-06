@@ -1,3 +1,5 @@
+import { readAllPages } from "@/lib/pagination";
+import { updateVisit, type VisitAction } from "@/lib/api/endpoints/appointments";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   cancelAppointment,
@@ -65,7 +67,7 @@ export function useAppointments(params: ListAppointmentsParams) {
 export function usePendingAppointments() {
   return useQuery({
     queryKey: appointmentKeys.list(PENDING_PARAMS),
-    queryFn: () => listAppointments(PENDING_PARAMS),
+    queryFn: () => readAllPages((page) => listAppointments({ ...PENDING_PARAMS, page })),
     ...PENDING_POLLING,
   });
 }
@@ -91,11 +93,14 @@ export function useHotelSuggestions(appointmentId: string, version: string) {
 // Chỉ tải đề xuất đang mở. Backend chỉ trả đề xuất khi lịch còn Chờ xác nhận.
 export function useRefreshAppointments() {
   const queryClient = useQueryClient();
-  return (processedId?: string) => queryClient.invalidateQueries({
-    queryKey: appointmentKeys.all,
-    refetchType: "all",
-    predicate: (query) => query.queryKey[3] !== "suggestions" || (query.isActive() && query.queryKey[2] !== processedId),
-  });
+  return (processedId?: string) => Promise.all([
+    queryClient.invalidateQueries({
+      queryKey: appointmentKeys.all,
+      refetchType: "all",
+      predicate: (query) => query.queryKey[3] !== "suggestions" || (query.isActive() && query.queryKey[2] !== processedId),
+    }),
+    ...[["cages"], ["payments"], ["hotel-availability"]].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
+  ]);
 }
 
 // Tải lại chạy nền để cập nhật danh sách mà không chặn thông báo thành công.
@@ -126,16 +131,23 @@ export function useAppointment(appointmentId: string, enabled = true, pollPendin
     queryKey: appointmentKeys.detail(appointmentId),
     queryFn: () => getAppointment(appointmentId),
     enabled,
-    ...(pollPending ? PENDING_POLLING : {}),
+    refetchInterval: pollPending ? PENDING_POLLING.refetchInterval : (query) => {
+      const status = query.state.data?.status;
+      return status === "Confirmed" || status === "Received" || status === "InProgress" || status === "InStay" ? 30_000 : false;
+    },
+    refetchIntervalInBackground: false,
   });
 }
 
 // MW-05 vùng 4: ảnh minh chứng của một lịch spa (chỉ xem). URL ảnh sống 60 phút nên không đặt staleTime dài:
 // mở lại hoặc quay lại tab sẽ tải URL mới.
-export function useAppointmentPhotos(appointmentId: string) {
+export function useAppointmentPhotos(appointmentId: string, enabled = true) {
   return useQuery({
     queryKey: appointmentKeys.photos(appointmentId),
     queryFn: () => listPhotos(appointmentId),
+    enabled,
+    refetchInterval: 30_000,
+    refetchIntervalInBackground: false,
   });
 }
 
@@ -176,7 +188,19 @@ export function useCompleteAppointment() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (appointmentId: string) => completeAppointment(appointmentId),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: appointmentKeys.all }),
+    onSettled: () => Promise.all([appointmentKeys.all, ["payments"]].map((queryKey) => queryClient.invalidateQueries({ queryKey }))),
   });
 }
 
+
+export function useUpdateVisit(appointmentId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (action: VisitAction) => updateVisit(appointmentId, action),
+    onSettled: () => Promise.all(
+      [appointmentKeys.all, ["payments"], ["cages"], ["pets"]].map((queryKey) =>
+        queryClient.invalidateQueries({ queryKey }),
+      ),
+    ),
+  });
+}

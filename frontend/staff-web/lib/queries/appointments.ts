@@ -6,7 +6,7 @@ import {
   createHotelAppointment,
   createSpaAppointment,
   getAppointment,
-  listAppointments,
+  listAllAppointments,
   listPhotos,
   markServiceDone,
   respondCostConfirmation,
@@ -32,7 +32,7 @@ export function useCreateSpaAppointment() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: createSpaAppointment,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: spaSlotKeys.all }),
+    onSuccess: () => Promise.all([refreshAppointments(queryClient), queryClient.invalidateQueries({ queryKey: spaSlotKeys.all })]),
     onError: (error) => {
       if (isConflictWith(error, "SLOT_FULL")) {
         return queryClient.invalidateQueries({ queryKey: spaSlotKeys.all });
@@ -45,7 +45,7 @@ export function useCreateHotelAppointment() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: createHotelAppointment,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: hotelKeys.availabilityAll }),
+    onSuccess: () => Promise.all([refreshAppointments(queryClient), queryClient.invalidateQueries({ queryKey: hotelKeys.availabilityAll })]),
     onError: (error) => {
       if (isConflictWith(error, "NO_CAPACITY")) {
         return queryClient.invalidateQueries({ queryKey: hotelKeys.availabilityAll });
@@ -68,20 +68,19 @@ type PollingOptions = {
   refetchInterval?: number;
 };
 
-export function useAppointments(params: ListAppointmentsParams, options: PollingOptions = {}) {
+export function useAllAppointments(params: Omit<ListAppointmentsParams, "page">, options: PollingOptions = {}) {
   return useQuery({
-    queryKey: appointmentKeys.list(params),
-    queryFn: () => listAppointments(params),
+    queryKey: [...appointmentKeys.list(params), "all-pages"],
+    queryFn: () => listAllAppointments(params),
     refetchInterval: options.refetchInterval,
   });
 }
 
 // Lịch lưu trú đang ở cửa hàng. Không lọc ngày: `date` của lịch lưu trú khớp mọi lịch có khoảng lưu trú giao với ngày đó.
-// Mỗi lịch Đang lưu trú giữ một chuồng nên một trang tối đa 100 lịch (giới hạn pageSize của backend) là đủ, giống số chuồng ở trang chuồng.
 export const IN_STAY_LIST_PARAMS: ListAppointmentsParams = { type: "Hotel", status: "InStay", pageSize: 100 };
 
 export function useInStayAppointments() {
-  return useAppointments(IN_STAY_LIST_PARAMS);
+  return useAllAppointments(IN_STAY_LIST_PARAMS);
 }
 
 // appointmentId là null, undefined hoặc rỗng thì không tải.

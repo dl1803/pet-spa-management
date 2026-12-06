@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { PetAvatar } from "@/components/domain/pet-avatar";
 import { ServiceOption } from "@/components/domain/service-option";
@@ -132,6 +132,8 @@ function SpaBookingForm({ pets, services }: SpaBookingFormProps) {
   const searchParams = useSearchParams();
   const { showSuccess } = useToast();
   const [todayKey] = useState(() => getStoreDateKey(new Date()));
+  const requestedPet = searchParams.get("petId");
+  const previousRequest = useRef<string | null>(null);
   const [isBookingLocked, setIsBookingLocked] = useState(false);
   const dates = getBookingDates(todayKey);
 
@@ -154,6 +156,20 @@ function SpaBookingForm({ pets, services }: SpaBookingFormProps) {
       slotTime: "",
     },
   });
+  // Next.js giữ form khi sang màn thêm hồ sơ. Đồng bộ petId mới khi khách quay về.
+  useEffect(() => {
+    if (!requestedPet) {
+      previousRequest.current = null;
+      return;
+    }
+    if (previousRequest.current === requestedPet || !pets.some((item) => item.petId === requestedPet)) return;
+    previousRequest.current = requestedPet;
+    if (getValues("petId") === requestedPet) return;
+    setValue("petId", requestedPet);
+    setValue("serviceIds", []);
+    setValue("slotTime", "");
+  }, [getValues, pets, requestedPet, setValue]);
+
   const petId = useWatch({ control, name: "petId" });
   const serviceIds = useWatch({ control, name: "serviceIds" });
   const date = useWatch({ control, name: "date" });
@@ -277,7 +293,7 @@ function SpaBookingForm({ pets, services }: SpaBookingFormProps) {
             title="Chưa có thú cưng"
             description="Thêm hồ sơ cho bé để xem giá đúng nhóm kích cỡ và bắt đầu đặt lịch."
             action={
-              <ButtonLink href={ROUTES.petCreate} variant="secondary">
+              <ButtonLink href={withQuery(ROUTES.petCreate, { returnTo: ROUTES.spaBooking })} variant="secondary">
                 <Icon name="plus" />
                 Thêm thú cưng
               </ButtonLink>
@@ -306,7 +322,7 @@ function SpaBookingForm({ pets, services }: SpaBookingFormProps) {
               <>
                 <Card>
                   <CardHeader title="Chọn thú cưng">
-                    <LinkButton href={ROUTES.petCreate}>
+                    <LinkButton href={withQuery(ROUTES.petCreate, { returnTo: ROUTES.spaBooking })}>
                       <Icon name="plus" className="size-3.5" />
                       Thêm thú cưng
                     </LinkButton>
@@ -370,6 +386,7 @@ function SpaBookingForm({ pets, services }: SpaBookingFormProps) {
                           className="flex flex-col gap-2"
                         >
                           <legend className="sr-only">Dịch vụ</legend>
+                          {applicable.length === 0 && <p className="text-sm text-muted">Chưa có dịch vụ cho loài và nhóm kích cỡ của bé. Bạn có thể chọn thú cưng khác.</p>}
                           {applicable.map(({ service, pricing }, index) => (
                             <ServiceOption
                               key={service.serviceId}

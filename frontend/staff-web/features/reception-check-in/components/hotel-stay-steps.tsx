@@ -47,7 +47,7 @@ export function HotelStayPaymentStep({ stay, appointment, canCollect, isHighligh
       <TodoMark />
       <div className="min-w-0 grow">
         <div className="font-semibold">{`Thu tiền lưu trú: ${formatMoney(payment.amount)}`}</div>
-        <div className="text-xs text-muted">{formula !== null ? `${formula}. ${note}` : note}</div>
+        <div className="text-xs text-muted">{formula !== null ? `Theo bảng giá hiện tại: ${formula}. ${note}` : note}</div>
       </div>
       {canCollect ? (
         <ButtonLink variant="secondary" href={withQuery(ROUTES.payments, { appointmentId: appointment.appointmentId, from: "check-in" })}>

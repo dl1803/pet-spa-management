@@ -5,7 +5,7 @@ import type { ApplicableService } from "@/features/booking/forms";
 import type { Pet } from "@/lib/api/types";
 import { formatMoney, formatWeight, lowerFirst } from "@/lib/format";
 import { SIZE_GROUP_LABELS, SPECIES_LABELS, TEMPERAMENT_LABELS } from "@/lib/labels";
-import { STORE_HOTLINE } from "@/lib/store-info";
+import { STORE_CONTACT } from "@/lib/store-info";
 
 // Giờ cụ thể phụ thuộc cấu hình của quản lý nên dùng câu chung.
 const BOOKING_NOTES = [
@@ -46,8 +46,7 @@ export function SpaBookingReviewStep({
     <>
       {isLocked && (
         <Alert tone="danger" icon="lock" title="Tài khoản tạm thời không thể tự đặt lịch">
-          Bạn đã vắng mặt quá 3 lần trong 30 ngày gần đây. Vui lòng liên hệ cửa hàng qua hotline{" "}
-          <strong>{STORE_HOTLINE}</strong> để được hỗ trợ đặt lịch.
+          Vui lòng liên hệ {STORE_CONTACT} để được hỗ trợ đặt lịch.
         </Alert>
       )}
       <Card>

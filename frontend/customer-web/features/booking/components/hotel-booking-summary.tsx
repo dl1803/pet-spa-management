@@ -2,16 +2,15 @@ import { PetAvatar } from "@/components/domain/pet-avatar";
 import { SummaryCard, SumTotal } from "@/components/domain/summary-card";
 import { ErrorAlert } from "@/components/feedback/error-alert";
 import { Button } from "@/components/ui/button";
-import type { HotelPricingRow, Pet } from "@/lib/api/types";
+import type { HotelAvailability, Pet } from "@/lib/api/types";
 import { formatMoney } from "@/lib/format";
 import { SIZE_GROUP_LABELS, SPECIES_LABELS } from "@/lib/labels";
 
 // Kết quả kiểm tra chỗ do server trả; web không tự tính.
-export type HotelQuote = { nights: number; estimatedAmount: number };
+export type HotelQuote = Pick<HotelAvailability, "nights" | "estimatedAmount">;
 
 type HotelBookingSummaryProps = {
   pet: Pet;
-  rate: HotelPricingRow | null;
   lateFeePerBlock: number;
   // "T6 16/10, 09:00"; null khi chưa nhập đủ ngày và giờ.
   checkInText: string | null;
@@ -40,7 +39,6 @@ function SummaryRow({ label, value, invalid = false }: SummaryRowProps) {
 
 export function HotelBookingSummary({
   pet,
-  rate,
   lateFeePerBlock,
   checkInText,
   checkOutText,
@@ -52,13 +50,6 @@ export function HotelBookingSummary({
   onRetryPricing,
   lockReason,
 }: HotelBookingSummaryProps) {
-  const formula =
-    quote === null
-      ? ""
-      : rate === null
-        ? `${quote.nights} đêm`
-        : `${quote.nights} × (${formatMoney(rate.pricePerNight)} + ${formatMoney(rate.foodPerNight)})`;
-
   return (
     <SummaryCard
       title="Tạm tính"
@@ -99,25 +90,27 @@ export function HotelBookingSummary({
           invalid={checkOutInvalid}
         />
         <SummaryRow label="Số đêm" value={quote === null ? "—" : String(quote.nights)} />
-        {pricingError && (
-          <div className="flex items-center justify-between gap-2 py-1 text-xs text-danger">
-            <span>Không tải được bảng giá.</span>
-            {onRetryPricing && (
-              <button type="button" onClick={onRetryPricing} className="font-semibold underline hover:no-underline">
-                Thử lại
-              </button>
-            )}
-          </div>
-        )}
-        <SummaryRow label="Chỗ ở / đêm" value={rate === null ? "—" : formatMoney(rate.pricePerNight)} />
-        <SummaryRow label="Thức ăn / đêm" value={rate === null ? "—" : formatMoney(rate.foodPerNight)} />
       </div>
-      {quote !== null && <SumTotal label="Tiền lưu trú" amount={quote.estimatedAmount} note={formula} />}
+      {quote !== null && (
+        <SumTotal
+          label="Tiền lưu trú"
+          amount={quote.estimatedAmount}
+          note={quote.nights > 0
+            ? `${quote.nights} đêm × ${formatMoney(quote.estimatedAmount / quote.nights)}/đêm (gồm chỗ ở và thức ăn)`
+            : "Gồm chỗ ở và thức ăn."}
+        />
+      )}
       <p className="mt-3 text-xs leading-[18px] text-muted">
         Thanh toán tại quầy khi gửi bé. Cửa hàng cân lại bé khi tiếp nhận nên số tiền có thể thay đổi.
-        {lateFeePerBlock > 0 &&
-          ` Đón trễ quá 30 phút tính phí ${formatMoney(lateFeePerBlock)} cho mỗi 60 phút.`}
+        {!pricingError && lateFeePerBlock > 0 &&
+          ` Phí đón trễ là ${formatMoney(lateFeePerBlock)} cho mỗi khối thời gian tính phí.`}
       </p>
+      {pricingError && (
+        <p className="mt-1 text-xs text-muted">
+          Chưa tải được phí đón trễ.{" "}
+          <button type="button" onClick={onRetryPricing} className="font-semibold underline">Thử lại</button>
+        </p>
+      )}
     </SummaryCard>
   );
 }

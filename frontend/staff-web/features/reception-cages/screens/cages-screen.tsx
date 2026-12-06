@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useStoreToday } from "@/lib/use-store-clock";
+
+import { useRouter, useSearchParams } from "next/navigation";
 import { ErrorAlert } from "@/components/feedback/error-alert";
 import { ForbiddenState } from "@/components/feedback/forbidden-state";
 import { PageHeader } from "@/components/layout/page-header";
@@ -12,7 +14,7 @@ import { CageCard } from "@/features/reception-cages/components/cage-card";
 import { CageFiltersBar } from "@/features/reception-cages/components/cage-filters";
 import {
   countCages,
-  DEFAULT_CAGE_FILTERS,
+  readCageFilters,
   describeCageCounts,
   filterCages,
   findReturnAppointmentId,
@@ -24,16 +26,23 @@ import { isForbiddenError } from "@/lib/api/errors";
 import { useInStayAppointments } from "@/lib/queries/appointments";
 import { useCages } from "@/lib/queries/cages";
 import { ROUTES, withQuery } from "@/lib/routes";
-import { getStoreDateKey } from "@/lib/time";
 
 const TITLE = "Tình trạng chuồng";
 const LOADING_TEXT = "Đang tải tình trạng chuồng…";
 
 export function CagesScreen() {
-  const [todayKey] = useState(() => getStoreDateKey(new Date()));
-  const [filters, setFilters] = useState<CageFilters>(DEFAULT_CAGE_FILTERS);
+  const todayKey = useStoreToday();
+  const router = useRouter();
+  const filters = readCageFilters(useSearchParams());
+  function setFilters(next: CageFilters) {
+    router.replace(withQuery(ROUTES.cages, {
+      species: next.species === "all" ? null : next.species,
+      size: next.size === "all" ? null : next.size,
+      state: next.state === "all" ? null : next.state,
+    }), { scroll: false });
+  }
   const cagesQuery = useCages();
-  const cages = cagesQuery.data?.items;
+  const cages = cagesQuery.data;
   const inStayQuery = useInStayAppointments();
 
   if (cages === undefined) {
@@ -74,29 +83,28 @@ export function CagesScreen() {
   }
 
   const visibleCages = filterCages(cages, filters);
-  const inStayRefs: InStayRef[] = (inStayQuery.data?.items ?? []).map(({ appointmentId, petId }) => ({ appointmentId, petId }));
+  const inStayRefs: InStayRef[] = (inStayQuery.data ?? []).map(({ appointmentId, petId }) => ({ appointmentId, petId }));
 
   return (
     <>
       <PageHeader title={TITLE} description={describeCageCounts(countCages(cages))} />
       <CageFiltersBar filters={filters} onChange={setFilters} />
+      {inStayQuery.isError && <div className="mb-3 space-y-2"><ErrorAlert error={inStayQuery.error} />
+        <Button variant="secondary" onClick={() => void inStayQuery.refetch()}>Thử tải lại lịch trả</Button></div>}
       {visibleCages.length === 0 ? (
         <Card>
           <EmptyState icon="grid" title="Không có chuồng phù hợp" description="Thử đổi bộ lọc loài, nhóm kích cỡ hoặc tình trạng." />
         </Card>
       ) : (
         <ul className="grid grid-cols-[repeat(auto-fill,minmax(230px,1fr))] gap-3.5">
-          {visibleCages.map((cage) => (
-            <CageCard
+          {visibleCages.map((cage) => {
+            const appointmentId = isReturnToday(cage, todayKey) ? findReturnAppointmentId(cage, inStayRefs) : null;
+            return <CageCard
               key={cage.cageId}
               cage={cage}
-              returnHref={
-                isReturnToday(cage, todayKey)
-                  ? withQuery(ROUTES.checkOut, { appointmentId: findReturnAppointmentId(cage, inStayRefs) })
-                  : null
-              }
-            />
-          ))}
+              returnHref={appointmentId ? withQuery(ROUTES.checkOut, { appointmentId }) : null}
+            />;
+          })}
         </ul>
       )}
     </>

@@ -8,6 +8,8 @@ import {
   describeWeightOutcome,
   findStayRate,
   getCheckInPanel,
+  getCheckInOpensAt,
+  getCheckInTimeIssue,
   getHotelCheckInGate,
   getRemainingSeconds,
   isConflictError,
@@ -19,6 +21,16 @@ import {
   STAY_UNPAID_LOCK_REASON,
   WEIGHT_STEP_LOCK_REASON,
 } from "../features/reception-check-in/check-in.ts";
+
+test("cửa sổ tiếp nhận chung cho spa và lưu trú mở đúng 60 phút trước giờ hẹn", () => {
+  const start = "2026-12-05T12:10:00+07:00";
+  const opens = Date.parse("2026-12-05T04:10:00Z");
+  for (const item of [{ type: "Spa", slotStart: start }, { type: "Hotel", plannedCheckIn: start }]) {
+    assert.equal(getCheckInOpensAt(item), opens);
+    assert.match(getCheckInTimeIssue(opens, opens - 1), /11:10 ngày 05\/12\/2026/);
+    assert.equal(getCheckInTimeIssue(opens, opens), null);
+  }
+});
 import { createMockCheckInEntries, MOCK_CHECK_IN_IDS } from "../features/reception-check-in/mock-data.ts";
 import {
   MOCK_WEIGHT_INVALID_TRANSITION,
@@ -226,6 +238,8 @@ test("describeStayFormula và describeStayPaid: công thức theo số đêm, ng
   const com = entries.find((entry) => entry.data.appointment.appointmentId === ids.hotelCom).data;
   const gau = entries.find((entry) => entry.data.appointment.appointmentId === ids.hotelGau).data;
   assert.equal(describeStayFormula(com.appointment, com.stay), "2 đêm × (100.000đ + 25.000đ)");
+  const changed = { ...com.stay, rate: { pricePerNight: 135000, foodPerNight: 25000 } };
+  assert.equal(describeStayFormula(com.appointment, changed), null);
   assert.equal(describeStayFormula({ ...com.appointment, plannedCheckOut: undefined }, com.stay), null);
   assert.equal(describeStayPaid(gau.stay.payment), "08/11, tiền mặt");
   assert.equal(describeStayPaid({ ...gau.stay.payment, paidAt: null, method: null }), null);
@@ -236,7 +250,8 @@ test("getHotelCheckInGate: lý do khóa theo thứ tự cân nặng → chờ kh
   assert.deepEqual(getHotelCheckInGate(await mockGetCheckInData(ids.hotelCom)), { ready: false, reason: WEIGHT_STEP_LOCK_REASON });
   await mockCheckWeight(ids.hotelCom, { actualWeightKg: 1.45 });
   assert.deepEqual(getHotelCheckInGate(await mockGetCheckInData(ids.hotelCom)), { ready: false, reason: STAY_UNPAID_LOCK_REASON });
-  assert.deepEqual(getHotelCheckInGate(await mockGetCheckInData(ids.hotelGau)), { ready: true });
+  const paidStay = await mockGetCheckInData(ids.hotelGau);
+  assert.deepEqual(getHotelCheckInGate(paidStay, Date.parse(paidStay.appointment.plannedCheckIn)), { ready: true });
 
   resetMockCheckInStore(new Date());
   await mockCheckWeight(ids.hotelCom, { actualWeightKg: 2.5 });

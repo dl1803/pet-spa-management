@@ -326,3 +326,13 @@ test("sortByTime: trùng mốc giờ thì sắp xếp ổn định theo appointm
   assert.equal(sorted[0].appointment.appointmentId, "a1");
   assert.equal(sorted[1].appointment.appointmentId, "a2");
 });
+
+test("SW-02 hiển thị Thu tiền đúng dòng đã xác minh có khoản spa chưa thanh toán", () => {
+  const base = mockRows[0];
+  const html = (unpaidSpa) => renderToStaticMarkup(React.createElement(ReceptionAppointmentsTable, {
+    rows: [{ ...base, appointment: { ...base.appointment, type: "Spa", status: "Completed" }, unpaidSpa }],
+    dateKey: "2026-11-06",
+  }));
+  assert.match(html(true), /href="\/thanh-toan\?appointmentId=[^"]+"[^>]*>Thu tiền/);
+  assert.doesNotMatch(html(false), /Thu tiền/);
+});

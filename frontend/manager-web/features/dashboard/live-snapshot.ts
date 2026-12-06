@@ -1,5 +1,5 @@
-// MW-02 – Ghép dữ liệu API thật thành DashboardSnapshot (UI-Screens.md). Chỉ ca làm (shifts) và bufferMinutes giữ tạm vì BE chưa có endpoint.
-import type { Appointment, AppointmentDetail, Cage, Payment, Staff } from "@/lib/api/types";
+// MW-02 – Ghép dữ liệu API thật thành DashboardSnapshot (UI-Screens.md).
+import type { Appointment, AppointmentDetail, Cage, Payment, Staff, WorkShift } from "@/lib/api/types";
 import { getStoreDateKey } from "@/lib/time";
 import type { DashboardSnapshot } from "./overview";
 
@@ -7,8 +7,6 @@ import type { DashboardSnapshot } from "./overview";
 export const DASHBOARD_REFRESH_MS = 60_000;
 // Lịch spa/lưu trú/khoản chưa thu trong ngày: một trang tối đa 100 dòng, không phân trang (Frontend-Conventions mục 8).
 export const DASHBOARD_PAGE_SIZE = 100;
-// Booking.BufferMinutes (seed 15, cho phép 15 – 20); hằng ở web vì backend chưa có GET /config.
-export const BUFFER_MINUTES = 15;
 
 // Lọc ở web: giữ lịch spa có giờ bắt đầu thuộc ngày dayKey theo múi giờ cửa hàng.
 export function keepStoreDay(items: Appointment[], dayKey: string): Appointment[] {
@@ -33,6 +31,8 @@ export function needsDetail(appointment: Appointment): boolean {
 export type LiveSnapshotInput = {
   now: string;
   staff: Staff[];
+  shifts: WorkShift[];
+  bufferMinutes: number;
   pendingCounts: { spa: number; hotel: number };
   spaItems: Appointment[];
   spaTodayTotal?: number;
@@ -48,10 +48,9 @@ export function buildLiveSnapshot(input: LiveSnapshotInput): DashboardSnapshot {
   const detailById = new Map(input.details.map((detail) => [detail.appointmentId, detail]));
   return {
     now: input.now,
-    bufferMinutes: BUFFER_MINUTES,
+    bufferMinutes: input.bufferMinutes,
     staff: input.staff,
-    // Chưa có GET /work-shifts nên chưa vẽ ca làm.
-    shifts: [],
+    shifts: input.shifts,
     pendingCounts: input.pendingCounts,
     spaToday: input.spaItems.map((item) => detailById.get(item.appointmentId) ?? item),
     spaTodayTotal: input.spaTodayTotal,

@@ -1,3 +1,4 @@
+import { loadRecentAppointments } from "../features/reception-customers/recent.ts";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import test, { after, before } from "node:test";
@@ -98,7 +99,9 @@ test("lịch lễ tân tải đủ trang theo ngày và giữ mốc trả phòng
   };
 
   const result = await loadReceptionAppointments("2026-11-25");
-  assert.deepEqual(result.map((item) => item.appointmentId), ["midnight", "day-1", "day-2"]);
+  assert.deepEqual(result.map((item) => item.appointmentId), [
+    "midnight", ...Array.from({ length: 98 }, (_, i) => `done-${i}`), "day-1", "day-2",
+  ]);
   assert.deepEqual(requests.map(({ query }) => query).sort((a, b) =>
     a.date.localeCompare(b.date) || Number(a.page) - Number(b.page)), [
     { date: "2026-11-24", type: "Hotel", page: "1", pageSize: "100" },
@@ -155,4 +158,25 @@ test("appointmentKeys: all, list, detail có đúng cấu trúc", () => {
 
 test("IN_STAY_LIST_PARAMS có đúng tham số lọc lịch Đang lưu trú", () => {
   assert.deepEqual(IN_STAY_LIST_PARAMS, { type: "Hotel", status: "InStay", pageSize: 100 });
+});
+
+
+test("SW-04 lấy năm lịch mới nhất của đúng khách ở nhiều pet, kể cả trang cuối chỉ có một dòng", async () => {
+  requests.length = 0;
+  const rows = (petId, count, startDay) => Array.from({ length: count }, (_, i) => ({
+    appointmentId: `${petId}-${i}`, customerId: "owner", petId,
+    createdAt: new Date(Date.UTC(2026, 10, startDay + i)).toISOString(),
+  }));
+  const byPet = { a: rows("a", 21, 1), b: rows("b", 2, 20) };
+  byPet.b.push({ appointmentId: "other", customerId: "another-owner", createdAt: "2026-12-05T00:00:00Z" });
+  nextResponse = (params) => {
+    const petId = params.get("petId");
+    const page = Number(params.get("page"));
+    const pageSize = Number(params.get("pageSize"));
+    const all = byPet[petId];
+    return { status: 200, body: { page, pageSize, total: all.length, items: all.slice((page - 1) * pageSize, page * pageSize) } };
+  };
+  const recent = await loadRecentAppointments("owner", ["a", "b"]);
+  assert.deepEqual(recent.map((item) => item.appointmentId), ["b-1", "a-20", "b-0", "a-19", "a-18"]);
+  assert.deepEqual(requests.filter(({ query }) => query.petId === "a").map(({ query }) => query.page), ["1", "5", "4"]);
 });

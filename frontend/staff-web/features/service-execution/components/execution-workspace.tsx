@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { Alert } from "@/components/feedback/alert";
 import { useToast } from "@/components/feedback/toast";
+import { Button } from "@/components/ui/button";
 import { ExecutionHeader } from "@/features/service-execution/components/execution-header";
 import { AfterPhotoCard, BeforePhotoCard } from "@/features/service-execution/components/photo-cards";
 import { PetProfileNote } from "@/features/service-execution/components/pet-profile-note";
@@ -27,6 +29,8 @@ import { useCompleteAppointment, useMarkServiceDone, useStartAppointment, useUpl
 type ExecutionWorkspaceProps = {
   // Dữ liệu mới nhất của lịch (từ truy vấn); mỗi thao tác ghi xong thì truy vấn được làm mới và `data` đổi theo.
   data: ExecutionData;
+  photoListFailed: boolean;
+  onRetryPhotos: () => void;
   todayKey: string;
   // Gọi sau khi hoàn tất lịch thành công; màn cha chuyển sang Lịch sử công việc.
   onCompleted: () => void;
@@ -41,7 +45,7 @@ type UploadState = { kind: PhotoKind; percent: number };
 type UploadFailure = { kind: PhotoKind; message: string };
 
 // SW-11 Thực hiện dịch vụ – UI-Screens.md. Mỗi thao tác gọi API thật; lý do khóa nút tính ở web, backend vẫn kiểm tra lại (409).
-export function ExecutionWorkspace({ data, todayKey, onCompleted }: ExecutionWorkspaceProps) {
+export function ExecutionWorkspace({ data, photoListFailed, onRetryPhotos, todayKey, onCompleted }: ExecutionWorkspaceProps) {
   const { showSuccess } = useToast();
   const startMutation = useStartAppointment();
   const markMutation = useMarkServiceDone();
@@ -143,6 +147,18 @@ export function ExecutionWorkspace({ data, todayKey, onCompleted }: ExecutionWor
       <PetProfileNote pet={pet} />
       <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] items-start gap-6 max-[1180px]:grid-cols-1">
         <div className="grid grid-cols-2 items-start gap-4 max-[640px]:grid-cols-1">
+          {photos === undefined && (
+            <div className="col-span-full">
+              {photoListFailed ? (
+                <Alert tone="warn" icon="image" role="alert">
+                  <p>Không tải được danh sách ảnh chăm sóc của lịch này.</p>
+                  <div className="mt-2">
+                    <Button variant="secondary" size="sm" onClick={onRetryPhotos}>Thử tải lại ảnh</Button>
+                  </div>
+                </Alert>
+              ) : <p role="status" className="text-sm text-muted">Đang tải danh sách ảnh chăm sóc…</p>}
+            </div>
+          )}
           <BeforePhotoCard
             photo={pickLatestPhoto(photos, "Before")}
             hasValidBeforePhoto={appointment.hasValidBeforePhoto}

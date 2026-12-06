@@ -1,19 +1,17 @@
-import { useQueries } from "@tanstack/react-query";
 import Link from "next/link";
 import { PaymentBadge } from "@/components/domain/payment-badge";
 import { StatusBadge } from "@/components/domain/status-badge";
-import { listCages } from "@/lib/api/endpoints/cages";
 import type { Appointment } from "@/lib/api/types";
 import { formatAppointmentCode, formatDate, formatNameList, formatTime, formatTimeRange } from "@/lib/format";
 import { APPOINTMENT_TYPE_LABELS, PAYMENT_KIND_LABELS } from "@/lib/labels";
 import { useAppointment } from "@/lib/queries/appointments";
-import { CAGE_PAGE_SIZE, cageKeys, useCages } from "@/lib/queries/cages";
+import { useAppointmentCageCodes } from "@/lib/queries/cages";
 import { useAppointmentPayments } from "@/lib/queries/payments";
 import { ROUTES, withQuery } from "@/lib/routes";
 import { CANCEL_REASON_LABELS, mayHaveAppointmentPayments, needsAppointmentDetail } from "../list";
 
 const HEADERS = ["Mã lịch", "Thú cưng / Khách hàng", "Thời gian", "Nhân viên / Chuồng", "Trạng thái", "Thanh toán", "Thao tác"];
-const ACTION_CELL = "px-4 py-3 text-right max-[640px]:sticky max-[640px]:right-0 max-[640px]:border-l max-[640px]:border-line-soft";
+const ACTION_CELL = "px-4 py-3 text-right max-[640px]:sticky max-[640px]:right-0 max-[640px]:border-l max-[640px]:z-10 max-[640px]:border-control max-[640px]:shadow-[-4px_0_6px_-4px_var(--color-muted)]";
 
 function AppointmentTime({ appointment }: { appointment: Appointment }) {
   if (appointment.type === "Spa") {
@@ -53,7 +51,7 @@ function AppointmentRow({ appointment, cageCode, listSearch }: { appointment: Ap
     : withQuery(ROUTES.appointmentDetail(appointmentId), { list: listSearch });
 
   function assignmentLabel() {
-    if (type === "Hotel") return appointment.cageId ? cageCode ?? "Đã gán chuồng" : "Chưa gán";
+    if (type === "Hotel") return cageCode ?? (appointment.cageId ? "Đã gán chuồng" : "Chưa gán");
     if (pending) return "Chưa phân công";
     if (detailEnabled && detailQuery.isError) return "Không tải được";
     if (!detail?.staff) return detailEnabled && detailQuery.isPending ? "Đang tải…" : "–";
@@ -110,19 +108,8 @@ function AppointmentRow({ appointment, cageCode, listSearch }: { appointment: Ap
 }
 
 export function AppointmentsTable({ rows, listSearch }: { rows: Appointment[]; listSearch?: string }) {
-  const cages = useCages({ enabled: rows.some((row) => row.type === "Hotel" && row.cageId) });
-  const cageCodes = new Map(cages.data?.items.map((cage) => [cage.cageId, cage.code]));
-  const needsMoreCages = cages.data && rows.some((row) => row.cageId && !cageCodes.has(row.cageId));
-  const extraPageCount = needsMoreCages ? Math.ceil(cages.data.total / cages.data.pageSize) - 1 : 0;
-  const extraPages = useQueries({
-    queries: Array.from({ length: extraPageCount }, (_, index) => {
-      const params = { page: index + 2, pageSize: CAGE_PAGE_SIZE };
-      return { queryKey: cageKeys.list(params), queryFn: () => listCages(params) };
-    }),
-  });
-  for (const page of extraPages) {
-    for (const cage of page.data?.items ?? []) cageCodes.set(cage.cageId, cage.code);
-  }
+  const missingCodes = rows.flatMap((row) => row.cageId && !row.cageCode ? [row.cageId] : []);
+  const { codes } = useAppointmentCageCodes(missingCodes);
 
   return (
     <>
@@ -141,7 +128,7 @@ export function AppointmentsTable({ rows, listSearch }: { rows: Appointment[]; l
           </thead>
           <tbody>
             {rows.map((row) => (
-              <AppointmentRow key={row.appointmentId} appointment={row} cageCode={row.cageId ? cageCodes.get(row.cageId) : undefined} listSearch={listSearch} />
+              <AppointmentRow key={row.appointmentId} appointment={row} cageCode={row.cageCode ?? (row.cageId ? codes.get(row.cageId) : undefined)} listSearch={listSearch} />
             ))}
           </tbody>
         </table>

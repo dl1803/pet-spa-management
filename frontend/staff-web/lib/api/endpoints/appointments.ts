@@ -1,3 +1,4 @@
+import { collectPages } from "@/lib/api/pagination";
 import { apiClient } from "@/lib/api/client";
 import type {
   ActualWeightRequest,
@@ -44,11 +45,12 @@ export async function createHotelAppointment(request: HotelBookingRequest) {
   return data;
 }
 
-// Chỉ khai báo tham số màn đang dùng; openapi còn `petId`. `date` (YYYY-MM-DD, ngày theo múi giờ cửa hàng) do backend lọc.
+// Bộ lọc ngày áp dụng theo múi giờ cửa hàng.
 export type ListAppointmentsParams = {
   type?: AppointmentType;
   status?: AppointmentStatus;
   date?: string;
+  petId?: string;
   page?: number;
   pageSize?: number;
 };
@@ -57,6 +59,10 @@ export type ListAppointmentsParams = {
 export async function listAppointments(params: ListAppointmentsParams) {
   const { data } = await apiClient.get<AppointmentPage>("/appointments", { params });
   return data;
+}
+
+export function listAllAppointments(params: Omit<ListAppointmentsParams, "page">) {
+  return collectPages((page) => listAppointments({ ...params, page, pageSize: 100 }), (item) => item.appointmentId);
 }
 
 // GET /appointments/{id} (getAppointment): Nhân viên spa chỉ xem lịch được phân công; 403 nếu ngoài phạm vi, 404 nếu không có.

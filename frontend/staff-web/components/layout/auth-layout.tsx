@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { PetAvatar } from "@/components/domain/pet-avatar";
+import { PetGlyph } from "@/components/domain/pet-avatar";
 import { PawLogo } from "@/components/icons";
 import type { Species } from "@/lib/api/types";
 import { onDarkMutedTextClass } from "./header-styles";
@@ -26,12 +26,12 @@ export function AuthLayout({ heading, description, species, children }: AuthLayo
             <small className={`block text-[11px] font-medium leading-[14px] ${onDarkMutedTextClass}`}>Web nhân viên</small>
           </span>
         </div>
-        <p className="relative mt-auto max-w-[16ch] text-balance font-display text-[clamp(32px,3.2vw,47px)] leading-[1.14] font-semibold tracking-[-0.045em]">{heading}</p>
+        <p className="relative mt-auto max-w-[16ch] text-balance font-display text-[clamp(32px,3.2vw,47px)] leading-[1.14] font-bold tracking-[-0.045em]">{heading}</p>
         <p className="relative mt-4 max-w-[44ch] text-[15px] leading-relaxed text-on-dark">{description}</p>
-        <div className="relative mt-8 flex gap-3">
+        <div aria-hidden="true" className="relative mt-8 flex gap-3">
           {species.map((item) => (
-            <span key={item} className="rounded-panel border border-ink/10">
-              <PetAvatar species={item} size="xl" />
+            <span key={item} className="grid size-24 place-items-center">
+              <PetGlyph species={item} className="size-20" />
             </span>
           ))}
         </div>

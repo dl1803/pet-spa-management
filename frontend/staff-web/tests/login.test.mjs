@@ -49,5 +49,6 @@ test("AuthLayout: tiêu đề, mô tả, hai ảnh thú cưng và nội dung for
   assert.match(html, /Bắt đầu ca làm việc\./);
   assert.doesNotMatch(html, /<h2\b/);
   assert.match(html, /NỘI DUNG/);
-  assert.equal((html.match(/bg-sp-/g) ?? []).length, 2);
+  assert.equal((html.match(/viewBox="0 0 48 48"/g) ?? []).length, 2);
+  assert.doesNotMatch(html, /bg-sp-/);
 });

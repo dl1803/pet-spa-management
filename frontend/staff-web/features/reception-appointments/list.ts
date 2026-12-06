@@ -1,8 +1,7 @@
-import { listAppointments, type ListAppointmentsParams } from "@/lib/api/endpoints/appointments";
+import { listAllAppointments } from "@/lib/api/endpoints/appointments";
 import type {
   Appointment,
   AppointmentDetail,
-  AppointmentStatus,
   Pet,
   Species,
 } from "@/lib/api/types";
@@ -15,6 +14,7 @@ export type ReceptionAppointmentRow = {
   species: Species | null;
   breed: string | null;
   cageCode: string | null;
+  unpaidSpa?: boolean;
 };
 
 export type AppointmentFilter = "all" | "waiting" | "inStore" | "hotel" | "pending";
@@ -122,30 +122,19 @@ export const RECEPTION_LIST_PAGE_SIZE = 100;
 // Làm mới danh sách 60 giây một lần.
 export const RECEPTION_LIST_REFETCH_MS = 60_000;
 
-const RECEPTION_LISTED_STATUSES = new Set<AppointmentStatus>(["Pending", "Confirmed", "Received", "InProgress", "InStay"]);
-
-async function loadDatePages(params: ListAppointmentsParams): Promise<Appointment[]> {
-  const items: Appointment[] = [];
-  for (let page = 1; ; page++) {
-    const result = await listAppointments({ ...params, page, pageSize: RECEPTION_LIST_PAGE_SIZE });
-    items.push(...result.items);
-    if (result.items.length === 0 || result.page * result.pageSize >= result.total) return items;
-  }
-}
-
 export async function loadReceptionAppointments(dateKey: string): Promise<Appointment[]> {
   const previousDate = addDaysToDateKey(dateKey, -1);
   const [today, previousStays] = await Promise.all([
-    loadDatePages({ date: dateKey }),
+    listAllAppointments({ date: dateKey }),
     // API lọc khoảng lưu trú nửa mở, nên lịch trả đúng 00:00 thuộc kết quả ngày trước.
-    previousDate >= RECEPTION_MIN_DATE ? loadDatePages({ date: previousDate, type: "Hotel" }) : [],
+    previousDate >= RECEPTION_MIN_DATE ? listAllAppointments({ date: previousDate, type: "Hotel" }) : [],
   ]);
   const byId = new Map<string, Appointment>();
   for (const appointment of [...previousStays, ...today]) {
     byId.set(appointment.appointmentId, appointment);
   }
   return [...byId.values()].filter(
-    (appointment) => RECEPTION_LISTED_STATUSES.has(appointment.status) && belongsToDate(appointment, dateKey),
+    (appointment) => belongsToDate(appointment, dateKey),
   );
 }
 
@@ -161,6 +150,7 @@ export function buildReceptionRows(
   pets: ReadonlyMap<string, Pet>,
   details: ReadonlyMap<string, AppointmentDetail>,
   cageCodes: ReadonlyMap<string, string>,
+  unpaidSpaIds: ReadonlySet<string> = new Set(),
 ): ReceptionAppointmentRow[] {
   return appointments.map((appointment) => {
     const pet = pets.get(appointment.petId);
@@ -169,7 +159,8 @@ export function buildReceptionRows(
       appointment: staff === undefined ? appointment : { ...appointment, staff },
       species: pet?.species ?? null,
       breed: pet?.breed ?? null,
-      cageCode: appointment.cageId ? cageCodes.get(appointment.cageId) ?? null : null,
+      cageCode: appointment.cageCode ?? (appointment.cageId ? cageCodes.get(appointment.cageId) ?? null : null),
+      unpaidSpa: unpaidSpaIds.has(appointment.appointmentId),
     };
   });
 }

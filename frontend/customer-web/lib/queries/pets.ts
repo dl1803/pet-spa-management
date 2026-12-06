@@ -20,7 +20,16 @@ export const petKeys = {
 export function usePets() {
   return useQuery({
     queryKey: petKeys.list(),
-    queryFn: () => listPets({ page: 1, pageSize: PETS_PAGE_SIZE }),
+    queryFn: async () => {
+      let result = await listPets({ page: 1, pageSize: PETS_PAGE_SIZE });
+      const first = result;
+      const byId = new Map(result.items.map((pet) => [pet.petId, pet]));
+      for (let page = 2; result.items.length && (page - 1) * PETS_PAGE_SIZE < result.total; page++) {
+        result = await listPets({ page, pageSize: PETS_PAGE_SIZE });
+        for (const pet of result.items) byId.set(pet.petId, pet);
+      }
+      return { ...first, items: [...byId.values()], total: result.total };
+    },
   });
 }
 

@@ -17,7 +17,7 @@ export function AppointmentDetailHeader({ appointment, petName, species }: Appoi
   const title = appointment.type === "Hotel" ? `Lịch lưu trú của ${petName}` : `Lịch spa của ${petName}`;
   const meta = [
     `Mã ${formatAppointmentCode(appointment.appointmentId)}`,
-    appointment.type === "Spa" ? describeSchedule(appointment) : null,
+    describeSchedule(appointment),
   ]
     .filter(Boolean)
     .join(". ");

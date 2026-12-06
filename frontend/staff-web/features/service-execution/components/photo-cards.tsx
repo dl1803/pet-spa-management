@@ -7,7 +7,7 @@ import { isBeforePhotoValid } from "@/features/service-execution/execution";
 import type { Photo } from "@/lib/api/types";
 
 type PhotoCardProps = {
-  photo: Photo | null;
+  photo: Photo | null | undefined;
   petName: string;
   todayKey: string;
   canUpload: boolean;
@@ -28,7 +28,7 @@ export function BeforePhotoCard({ photo, petName, todayKey, canUpload, onUpload,
     <div className={highlighted ? "rounded-2xl ring-2 ring-danger" : undefined}>
       <Card>
         <CardHeader title="Ảnh trước chăm sóc">
-          {valid ? <Tag tone="ok">Hợp lệ</Tag> : <Tag tone="lock">Chưa hợp lệ</Tag>}
+          {valid !== undefined && <Tag tone={valid ? "ok" : "lock"}>{valid ? "Hợp lệ" : "Chưa hợp lệ"}</Tag>}
         </CardHeader>
         <CardBody>
           <div className="flex flex-col gap-3">
@@ -44,12 +44,12 @@ export function BeforePhotoCard({ photo, petName, todayKey, canUpload, onUpload,
               </>
             ) : (
               <>
-                <Alert tone={valid ? "info" : "warn"} icon="image" className="px-3 py-2.5 text-[13px] leading-[18px]">
+                {photo === null && <Alert tone={valid ? "info" : "warn"} icon="image" className="px-3 py-2.5 text-[13px] leading-[18px]">
                   {valid
                     ? "Thú cưng có ảnh trước chăm sóc còn hạn từ lịch trước."
                     : "Lịch này chưa có ảnh trước chăm sóc."}
                   {canUpload && !valid && " Cần chụp ảnh mới."}
-                </Alert>
+                </Alert>}
                 {canUpload && (
                   <PhotoUpload title="Chụp hoặc chọn ảnh trước chăm sóc" inputId="before-photo" onSelect={onUpload} disabled={disabled} />
                 )}

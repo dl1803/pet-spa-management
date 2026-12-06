@@ -41,14 +41,14 @@ export function validateSpaDate(value: string): string | null {
   return null;
 }
 
-export function validateSpaTime(value: string): string | null {
+export function validateSpaTime(value: string, slotTimes = SLOT_TIMES): string | null {
   if (!value || value.trim() === "") return RESCHEDULE_MESSAGES.timeRequired;
-  if (!SLOT_TIMES.includes(value)) return RESCHEDULE_MESSAGES.slotTimeInvalid;
+  if (!slotTimes.includes(value)) return RESCHEDULE_MESSAGES.slotTimeInvalid;
   return null;
 }
 
 export function validateSpaSlotInFuture(date: string, time: string): string | null {
-  if (date && time && SLOT_TIMES.includes(time)) {
+  if (date && /^([01]\d|2[0-3]):[0-5]\d$/.test(time)) {
     const dateTime = buildStoreDateTime(date, time);
     if (Date.parse(dateTime) <= Date.now()) {
       return RESCHEDULE_MESSAGES.inPast;

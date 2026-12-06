@@ -66,7 +66,7 @@ export function PaymentsWorkspace({ data, appointmentId, todayKey, onPaymentReco
       if (isNotFound || (failure.status === 409 && failure.code !== "AMOUNT_MISMATCH")) {
         await queryClient.invalidateQueries({ queryKey: COUNTER_PAYMENTS_QUERY_KEY });
       }
-      const latest = queryClient.getQueryData<CounterPaymentsData>(counterPaymentsKey(appointmentId));
+      const latest = queryClient.getQueryData<CounterPaymentsData>(counterPaymentsKey(appointmentId, todayKey));
       if (isNotFound || selected?.payment.paymentId !== paymentId || latest?.rows.every((row) => row.payment.paymentId !== paymentId)) {
         showError(failure);
       }

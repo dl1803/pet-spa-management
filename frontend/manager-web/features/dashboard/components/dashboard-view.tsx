@@ -7,7 +7,10 @@ import { StaffTimeline } from "@/features/dashboard/components/staff-timeline";
 import { buildAttentionItems, describeUpdatedAt, listOccupiedCages, type DashboardSnapshot } from "@/features/dashboard/overview";
 import { ROUTES } from "@/lib/routes";
 
-export function DashboardView({ snapshot }: { snapshot: DashboardSnapshot }) {
+import type { DashboardIssues } from "../use-dashboard-snapshot";
+import { SectionFeedback } from "./section-feedback";
+
+export function DashboardView({ snapshot, issues = {} }: { snapshot: DashboardSnapshot; issues?: DashboardIssues }) {
   return (
     <div className="flex flex-col gap-5">
       <header className="flex flex-wrap items-center justify-between gap-3">
@@ -19,12 +22,12 @@ export function DashboardView({ snapshot }: { snapshot: DashboardSnapshot }) {
           Tất cả lịch hẹn
         </Link>
       </header>
-      <KpiSummary snapshot={snapshot} />
+      <KpiSummary snapshot={snapshot} issues={issues} />
       <div className="grid grid-cols-[minmax(0,1fr)_340px] items-start gap-5 max-[1100px]:grid-cols-1">
-        <StaffTimeline snapshot={snapshot} />
+        {issues.timeline ? <SectionFeedback label="Tiến độ spa theo nhân viên" issue={issues.timeline} /> : <StaffTimeline snapshot={snapshot} />}
         <div className="flex flex-col gap-5">
-          <AttentionList items={buildAttentionItems(snapshot)} />
-          <OccupiedCages cages={listOccupiedCages(snapshot)} />
+          {issues.attention ? <SectionFeedback label="Cần chú ý" issue={issues.attention} /> : <AttentionList items={buildAttentionItems(snapshot)} />}
+          {issues.occupied ? <SectionFeedback label="Chuồng đang chứa" issue={issues.occupied} /> : <OccupiedCages cages={listOccupiedCages(snapshot)} />}
         </div>
       </div>
     </div>

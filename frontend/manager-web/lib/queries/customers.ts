@@ -1,3 +1,4 @@
+import { readAllPages } from "@/lib/pagination";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { listCustomers, unlockBooking, type ListCustomersParams } from "@/lib/api/endpoints/customers";
 
@@ -14,7 +15,7 @@ export const LOCKED_CUSTOMERS_PARAMS: ListCustomersParams = { page: 1, pageSize:
 export function useLockedCustomers() {
   return useQuery({
     queryKey: customerKeys.locked(LOCKED_CUSTOMERS_PARAMS),
-    queryFn: () => listCustomers(LOCKED_CUSTOMERS_PARAMS),
+    queryFn: () => readAllPages((page) => listCustomers({ ...LOCKED_CUSTOMERS_PARAMS, page })),
   });
 }
 

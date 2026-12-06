@@ -12,7 +12,6 @@ import {
   CHECK_OUT_NOT_AFTER_MESSAGE,
   describeAvailable,
   EMPTY_STAY_VALUES,
-  findPricingRow,
   getStay,
   getStayKey,
   isCheckOutNotAfter,
@@ -24,7 +23,7 @@ import {
 import type { Pet } from "@/lib/api/types";
 import { formatAppointmentCode, formatDayAndTime } from "@/lib/format";
 import { useCreateHotelAppointment } from "@/lib/queries/appointments";
-import { useHotelAvailability, useHotelPricing } from "@/lib/queries/hotel";
+import { useHotelAvailability } from "@/lib/queries/hotel";
 import { ROUTES, withQuery } from "@/lib/routes";
 import { getStoreDateKey } from "@/lib/time";
 import type { ServingCustomer } from "@/lib/serving-customer";
@@ -76,7 +75,6 @@ export function HotelBookingPanel({ customer, pets, pet, onPetSelect }: HotelBoo
     settledStay === null ? null : { petId: pet.petId, from: settledStay.from, to: settledStay.to },
   );
   const availability = availabilityQuery.data;
-  const pricingQuery = useHotelPricing();
 
   const { mutate, isPending, error: submitError, reset: resetSubmit } = useCreateHotelAppointment();
 
@@ -91,7 +89,7 @@ export function HotelBookingPanel({ customer, pets, pet, onPetSelect }: HotelBoo
   if (stay !== null) {
     if (isNoCapacity) {
       notice = { kind: "full" };
-    } else if (settledStay === null || availabilityQuery.isFetching) {
+    } else if (settledStay === null || availabilityQuery.fetchStatus !== "idle" || availabilityQuery.isPlaceholderData) {
       notice = { kind: "checking" };
     } else if (availabilityQuery.error !== null) {
       notice = { kind: "error", error: availabilityQuery.error, onRetry: () => void availabilityQuery.refetch() };
@@ -102,7 +100,6 @@ export function HotelBookingPanel({ customer, pets, pet, onPetSelect }: HotelBoo
     }
   }
 
-  const rate = findPricingRow(pricingQuery.data?.pricing ?? [], pet) ?? null;
   const quote =
     availability && (notice.kind === "available" || notice.kind === "full")
       ? { nights: availability.nights, estimatedAmount: availability.estimatedAmount }
@@ -111,6 +108,7 @@ export function HotelBookingPanel({ customer, pets, pet, onPetSelect }: HotelBoo
     ? "Đang kiểm tra chỗ…"
     : notice.kind === "full"
       ? NO_CAPACITY_REASON
+      : notice.kind === "error" ? "Chưa kiểm tra được chỗ trống, vui lòng thử lại."
       : isCheckOutNotAfter(values) ? CHECK_OUT_NOT_AFTER_MESSAGE : null;
 
   function revalidateCheckOutDate() {
@@ -118,7 +116,7 @@ export function HotelBookingPanel({ customer, pets, pet, onPetSelect }: HotelBoo
   }
 
   function onSubmit() {
-    if (isPending || stay === null || notice.kind === "checking" || notice.kind === "full") return;
+    if (isPending || stay === null || notice.kind !== "available") return;
     mutate(toHotelBookingRequest(customer.customerId, pet.petId, stay), {
       onSuccess: (created) => {
         showSuccess(`Đã tạo lịch lưu trú ${formatAppointmentCode(created.appointmentId)}, đang chờ quản lý xác nhận`);
@@ -151,7 +149,6 @@ export function HotelBookingPanel({ customer, pets, pet, onPetSelect }: HotelBoo
             checkOutDate && checkOutTime ? formatDayAndTime(buildStoreDateTime(checkOutDate, checkOutTime)) : null
           }
           quote={quote}
-          rate={rate}
           lockReason={lockReason}
           isSubmitting={isPending}
           submitError={generalError}

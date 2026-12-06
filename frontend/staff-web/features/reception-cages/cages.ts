@@ -25,6 +25,15 @@ export const STATE_FILTERS: { value: StateFilter; label: string }[] = [
   { value: "occupied", label: "Đang chứa" },
 ];
 
+export function readCageFilters(params: Pick<URLSearchParams, "get">): CageFilters {
+  const size = params.get("size");
+  return {
+    species: SPECIES_FILTERS.find((filter) => filter.value === params.get("species"))?.value ?? "all",
+    state: STATE_FILTERS.find((filter) => filter.value === params.get("state"))?.value ?? "all",
+    size: size === "Small" || size === "Medium" || size === "Large" ? size : "all",
+  };
+}
+
 // Lịch lưu trú đang ở trạng thái InStay, dùng để tìm lịch của thú cưng đang ở trong chuồng.
 export type InStayRef = { appointmentId: string; petId: string };
 

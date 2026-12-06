@@ -77,7 +77,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 type="button"
                 aria-label="Đóng"
                 onClick={() => dismiss(toast.id)}
-                className="-mr-1 grid size-7 shrink-0 cursor-pointer place-items-center rounded-lg text-[#CFE0E3] hover:bg-white/10 hover:text-white"
+                className="-mr-1 grid size-11 shrink-0 cursor-pointer place-items-center rounded-lg text-[#CFE0E3] hover:bg-white/10 hover:text-white"
               >
                 <Icon name="x" className="size-4" />
               </button>

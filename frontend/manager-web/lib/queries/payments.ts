@@ -42,11 +42,14 @@ export function usePayments(params: ListPaymentsParams) {
   });
 }
 
-export function useAppointmentPayments(appointmentId: string, enabled: boolean) {
+export function useAppointmentPayments(appointmentId: string, enabled: boolean, poll = false) {
   return useQuery({
     queryKey: paymentKeys.appointment(appointmentId),
     queryFn: () => listAppointmentPayments(appointmentId),
     enabled,
+    staleTime: poll ? 15_000 : 0,
+    refetchInterval: poll ? 30_000 : false,
+    refetchIntervalInBackground: false,
   });
 }
 

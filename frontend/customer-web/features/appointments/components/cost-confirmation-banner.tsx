@@ -15,7 +15,7 @@ type CountdownProps = {
 };
 
 // Đếm ngược theo hạn của backend. Về 0 chỉ kích hoạt tải lại dữ liệu, không tự hủy lịch ở web.
-function Countdown({ expiresAt, onExpire }: CountdownProps) {
+export function CostCountdown({ expiresAt, onExpire }: CountdownProps) {
   const [nowMs, setNowMs] = useState(() => Date.now());
   const remaining = getRemainingSeconds(expiresAt, nowMs);
   const isExpired = remaining === 0;
@@ -89,7 +89,7 @@ export function CostConfirmationBanner({
             <h2 id={titleId} className="text-[16px] leading-6">
               Cần bạn xác nhận chi phí mới
             </h2>
-            <Countdown key={confirmation.expiresAt} expiresAt={confirmation.expiresAt} onExpire={onExpire} />
+            <CostCountdown key={confirmation.expiresAt} expiresAt={confirmation.expiresAt} onExpire={onExpire} />
           </div>
           <p className="mt-1 leading-[22px]">
             {petName} nặng <b className="font-semibold">{formatWeight(confirmation.actualWeightKg)}</b> khi cân tại cửa hàng

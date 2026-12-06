@@ -18,8 +18,9 @@ const HOTEL_ID = "5f1c2a9b-7e44-4c0a-9d21-0a1b2c3d4e88";
 
 const http = (status, code, detail) => new ApiError({ kind: "http", status, code, title: "Lỗi", detail });
 
-function renderDetail(appointmentId, { appointment, pet, error, photos, photosError, listSearch } = {}) {
+function renderDetail(appointmentId, { appointment, pet, error, photos, photosError, payments, listSearch } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retryOnMount: false } } });
+  client.setQueryData(["config"], { settings: { "Booking.HoldMinutes": 15 } });
   if (appointment !== undefined) {
     client.setQueryData(appointmentKeys.detail(appointmentId), appointment);
   }
@@ -29,6 +30,7 @@ function renderDetail(appointmentId, { appointment, pet, error, photos, photosEr
   if (photos !== undefined) {
     client.setQueryData(appointmentKeys.photos(appointmentId), photos);
   }
+  if (payments !== undefined) client.setQueryData(["payments", "appointment", appointmentId], payments);
   if (error !== undefined) {
     const query = client.getQueryCache().build(client, { queryKey: appointmentKeys.detail(appointmentId) });
     query.setState({ ...query.state, status: "error", fetchStatus: "idle", error, errorUpdatedAt: Date.now() });
@@ -112,6 +114,12 @@ test("lịch lưu trú thật có tiêu đề, mô tả có Nhận và Trả", (
   assert.ok(html.includes("Lịch lưu trú của Lu Lu"));
   assert.ok(html.includes("Đã xác nhận"));
   assert.ok(html.includes("Nhận 26/11/2026 09:00") && html.includes("Trả 28/11/2026 12:00"));
+  const completed = renderDetail(HOTEL_ID, {
+    appointment: { ...appointment, status: "Completed", cageCode: "QA-05", actualWeightKg: 5,
+      actualCheckOut: "2026-11-28T09:12:00+07:00" }, pet,
+    payments: [{ paymentId: "p1", kind: "Stay", amount: 120000, status: "Paid", method: "Cash", paidAt: "2026-11-26T09:15:00+07:00" }],
+  });
+  for (const expected of ["QA-05", "09:12", "5,0 kg", "120.000đ", "Tiền mặt", "09:15", "Tạo lịch"]) assert.ok(completed.includes(expected), expected);
 });
 
 test("chưa có dữ liệu: báo đang tải lịch hẹn với role status và aria-busy", () => {
@@ -294,10 +302,47 @@ test("lịch spa thật chưa có dữ liệu ảnh hoặc ảnh lỗi: chưa hi
   assert.ok(!failed.includes("Cập nhật trạng thái"));
 });
 
-test("lịch lưu trú thật không hiển thị thẻ Cập nhật trạng thái", () => {
+test("lịch lưu trú thật hiện đối chiếu cân nặng khi chưa cân", () => {
   const html = renderDetail(HOTEL_ID, {
     appointment: { ...SAMPLE_SPA_APPOINTMENT, appointmentId: HOTEL_ID, type: "Hotel", status: "Confirmed" },
     pet: SAMPLE_SPA_PET,
   });
-  assert.ok(!html.includes("Cập nhật trạng thái"));
+  assert.ok(html.includes("Cập nhật trạng thái") && html.includes("Đối chiếu cân nặng"));
+});
+
+test("Tiếp nhận, thu tiền, trả muộn dùng đúng bước trong lịch lưu trú", () => {
+  const visit = { ...SAMPLE_SPA_APPOINTMENT, appointmentId: HOTEL_ID, type: "Hotel", plannedCheckIn: new Date().toISOString(), actualWeightKg: 7 };
+  const stay = { paymentId: "p1", appointmentId: HOTEL_ID, kind: "Stay", amount: 150000, status: "Unpaid" };
+  const render = (status, payments) => renderDetail(HOTEL_ID, { appointment: { ...visit, status }, payments });
+  const unpaid = render("Confirmed", [stay]);
+  assert.ok(unpaid.includes("Cần thu tiền lưu trú trước khi tiếp nhận.") && unpaid.includes(">Ghi nhận</button>"));
+  const confirmed = render("Confirmed", [{ ...stay, status: "Paid" }]);
+  assert.match(confirmed, /<button(?![^>]* disabled="")[^>]*>Tiếp nhận<\/button>/);
+  const inStay = render("InStay", [{ ...stay, kind: "LateFee" }]);
+  assert.ok(inStay.includes("Ghi nhận khoản phí trả muộn") && inStay.includes("Ghi nhận trả thú cưng"));
+  const done = render("Completed", [{ ...stay, status: "Paid" }]);
+  assert.ok(!done.includes("Ghi nhận trả thú cưng"));
+});
+
+test("Ảnh hợp lệ của thú cưng từ lịch trước do server xác nhận cho phép bắt đầu", () => {
+  const html = renderDetail(SPA_ID, { appointment: { ...spaAppointment("Received"), hasValidBeforePhoto: true }, photos: [] });
+  assert.match(html, /<button(?![^>]* disabled="")[^>]*>Bắt đầu thực hiện<\/button>/);
+  const expired = renderDetail(SPA_ID, { appointment: { ...spaAppointment("Received"), hasValidBeforePhoto: false },
+    photos: [{ photoId:"old", kind:"Before", uploadedAt:"2020-01-01T00:00:00Z", url:"/old.jpg" }] });
+  assert.ok(expired.includes("Cần ảnh trước chăm sóc hợp lệ."));
+});
+
+test("Tiếp nhận giới hạn -60 phút và hạn giữ chỗ; đối chiếu cân lưu trú trước giờ vẫn mở", async () => {
+  const { checkInHold } = await import("../features/appointments/check-in-window.ts");
+  const start = Date.parse("2026-12-09T09:00:00+07:00");
+  for (const appointment of [{ type: "Spa", slotStart: new Date(start).toISOString() }, { type: "Hotel", plannedCheckIn: new Date(start).toISOString() }]) {
+    assert.match(checkInHold(appointment, start - 3600001, 20), /08:00/);
+    assert.equal(checkInHold(appointment, start - 3600000, 20), null);
+    assert.equal(checkInHold(appointment, start + 1200000, 20), null);
+    assert.match(checkInHold(appointment, start + 1200001, 20), /quá thời gian/);
+    assert.match(checkInHold(appointment, start, undefined), /Cần tải/);
+  }
+  const ahead = { ...SAMPLE_SPA_APPOINTMENT, type:"Hotel", appointmentId:HOTEL_ID, status:"Confirmed", plannedCheckIn:"2090-01-01T09:00:00+07:00" };
+  const first = renderDetail(HOTEL_ID, { appointment:ahead });
+  assert.ok(first.includes("Đối chiếu cân nặng") && !first.includes("Có thể tiếp nhận từ"));
 });

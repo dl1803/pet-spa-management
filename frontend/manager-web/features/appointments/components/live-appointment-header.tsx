@@ -46,7 +46,7 @@ export function LiveAppointmentHeader({ appointment }: { appointment: Appointmen
 
   return (
     <>
-      <header className="flex items-center gap-4">
+      <header className="flex flex-wrap items-center gap-4">
         {pet && <PetAvatar species={pet.species} />}
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2.5">
@@ -58,7 +58,7 @@ export function LiveAppointmentHeader({ appointment }: { appointment: Appointmen
           <p className="mt-1 text-muted">{description}</p>
         </div>
         {(canReschedule || canCancel) && (
-          <div className="ml-auto flex shrink-0 gap-2.5">
+          <div className="flex flex-wrap gap-2.5 sm:ml-auto">
             {canReschedule && (
               <Button variant="secondary" onClick={() => setActiveModal("reschedule")}>
                 Đổi lịch

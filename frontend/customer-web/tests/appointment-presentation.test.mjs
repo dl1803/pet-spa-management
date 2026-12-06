@@ -13,7 +13,22 @@ const { ToastProvider } = await import("../components/feedback/toast.tsx");
 const { AppointmentDetailScreen } = await import("../features/appointments/screens/appointment-detail-screen.tsx");
 const { AppointmentsScreen } = await import("../features/appointments/screens/appointments-screen.tsx");
 const { HistoryCard } = await import("../features/history/components/history-card.tsx");
+const { HotelBookingSummary } = await import("../features/booking/components/hotel-booking-summary.tsx");
+const { NotificationItem } = await import("../components/domain/notification-item.tsx");
+const { HomeScreen } = await import("../features/home/screens/home-screen.tsx");
+const { AppointmentDetailsCard } = await import("../features/appointments/components/appointment-details-card.tsx");
+const { AppointmentTicket } = await import("../components/domain/appointment-ticket.tsx");
+const { PaymentResultAlert } = await import("../features/appointments/components/payment-result-alert.tsx");
+const { getPaymentResultState, PAYMENT_RESULT_MAX_CHECKS } = await import("../lib/payments.ts");
+const { getPetFormReturnPath, ROUTES, withQuery } = await import("../lib/routes.ts");
+const { hotelKeys } = await import("../lib/queries/hotel.ts");
+const { serviceKeys } = await import("../lib/queries/services.ts");
+const { meKeys } = await import("../lib/queries/me.ts");
+const { RegisterScreen } = await import("../features/auth/screens/register-screen.tsx");
+const { validateRegisterPassword, getRegisterPasswordError } = await import("../features/auth/forms.ts");
+const { ApiError } = await import("../lib/api/errors.ts");
 const { appointmentKeys } = await import("../lib/queries/appointments.ts");
+const { useAppointmentPayments } = await import("../lib/queries/payments.ts");
 const { notificationKeys } = await import("../lib/queries/notifications.ts");
 const { isBookableSpaSlot, markPastSpaSlots } = await import("../lib/queries/spa-slots.ts");
 
@@ -73,6 +88,81 @@ test("an early hotel checkout keeps planned nights and actual checkout distingui
   assert.match(html, /Nhận dự kiến[^<]*17:30[^<]*trả dự kiến[^<]*17:30/);
   assert.match(html, /Trả thực tế[^<]*16:47/);
   assert.match(html, /1 đêm tính phí theo lịch/);
+});
+
+test("home shows both booking paths, account name and current hotel prices without inventing a missing row", () => {
+  const html = render(h(HomeScreen), hotel, [], [
+    [meKeys.all, { fullName: "Mai An" }],
+    [hotelKeys.pricing, { pricing: [{ species: "Rabbit", sizeGroup: "Small", pricePerNight: 32000, foodPerNight: 7000 }], lateFeePerBlock: 9000 }],
+  ]);
+  for (const text of ["Mai An", "Giá lưu trú mỗi đêm", "32.000đ", "7.000đ", "39.000đ", "9.000đ", "Nhóm kích cỡ dự kiến", "Trước khi đặt lịch"])
+    assert.ok(html.includes(text), text);
+  assert.match(html, /href="\/dat-lich\/spa"/);
+  assert.match(html, /href="\/dat-lich\/luu-tru"/);
+  assert.match(render(h(HomeScreen), hotel, [], [[hotelKeys.pricing, { pricing: [], lateFeePerBlock: 0 }]]), /Chưa có giá lưu trú/);
+});
+
+test("new pets may return to either booking flow, with the actual created pet", () => {
+  for (const path of [ROUTES.spaBooking, ROUTES.hotelBooking]) {
+    assert.equal(withQuery(getPetFormReturnPath(path), { petId: "new-1" }), path + "?petId=new-1");
+  }
+  for (const other of [null, "/ho-so", "https://example.com", "//example.com"]) assert.equal(getPetFormReturnPath(other), ROUTES.pets);
+});
+
+test("appointment ticket shows an actionable current cost request and assigned service from detail", () => {
+  const appointment = { ...hotel, type: "Spa", status: "Received", slotStart: hotel.createdAt,
+    services: [{ serviceId: "bath", name: "Tắm", isDone: false }], staff: [{ fullName: "An" }],
+    pendingCostConfirmation: { expiresAt: "2099-01-01T00:00:00+07:00" } };
+  const ticket = (row) => render(h(AppointmentTicket, { appointment: row, petName: "Miu", species: "Cat", todayKey: "2026-12-01" }), row);
+  assert.match(ticket(appointment), /Nhân viên An/);
+  assert.match(ticket(appointment), /Cần bạn xác nhận chi phí mới/);
+  assert.doesNotMatch(ticket({ ...appointment, pendingCostConfirmation: { expiresAt: hotel.createdAt } }), /Cần bạn xác nhận chi phí mới/);
+});
+
+test("detail uses the assigned cage code and separates current catalog estimates from historical service lines", () => {
+  const data = [[serviceKeys.list(), [{ serviceId: "bath", pricing: [{ species: "Cat", sizeGroup: "Medium", price: 35000, durationMinutes: 25 }] }]]];
+  const spa = { ...hotel, type: "Spa", status: "Received", sizeGroup: "Medium", services: [{ serviceId: "bath", name: "Tắm", isDone: false }] };
+  const current = render(h(AppointmentDetailsCard, { appointment: spa, species: "Cat" }), spa, [], data);
+  assert.match(current, /35\.000đ/);
+  assert.match(current, /25 phút/);
+  const old = { ...spa, status: "Completed" };
+  const history = render(h(AppointmentDetailsCard, { appointment: old, species: "Cat" }), old, [], data);
+  assert.match(history, /tại thời điểm đặt/);
+  assert.doesNotMatch(history, /35\.000đ/);
+  assert.match(render(h(AppointmentDetailsCard, { appointment: { ...hotel, cageCode: "CAT-09" } })), /CAT-09/);
+  const missing = render(h(AppointmentDetailsCard, { appointment: hotel }));
+  assert.match(missing, /Chưa có thông tin mã chuồng/);
+  assert.doesNotMatch(missing, /internal-id/);
+});
+
+test("completed history includes actual payments and preserves an unpaid late fee", () => {
+  const html = render(h(HistoryCard, { appointment: hotel }), hotel, [
+    { paymentId: "stay", kind: "Stay", status: "Paid", amount: 250000, method: "Cash" },
+    { paymentId: "fee", kind: "LateFee", status: "Unpaid", amount: 18000 },
+  ]);
+  for (const value of ["Tiền lưu trú", "250.000đ", "Đã thanh toán", "Tiền mặt", "Phí trả muộn", "18.000đ", "Chưa thanh toán"])
+    assert.ok(html.includes(value), value);
+});
+
+test("payment return stops after five successful reads and makes no claim about the bank debit", () => {
+  const unpaid = { status: "Unpaid" };
+  assert.equal(getPaymentResultState(unpaid, PAYMENT_RESULT_MAX_CHECKS - 1), "checking");
+  assert.equal(getPaymentResultState(unpaid, PAYMENT_RESULT_MAX_CHECKS), "failed");
+  assert.equal(getPaymentResultState({ status: "Paid" }, 1), "success");
+  const html = render(h(PaymentResultAlert, { state: "failed", payment: undefined }));
+  assert.match(html, /kiểm tra giao dịch/);
+  assert.doesNotMatch(html, /chưa bị trừ tiền|Thử lại/);
+});
+
+test("a second gateway attempt begins its own verification even when detail and the first attempt were cached", () => {
+  function PollCount({ refCode }) {
+    const query = useAppointmentPayments(hotel.appointmentId, { enabled: true, isPolling: true, returnRef: refCode });
+    return h("output", null, query.checkCount);
+  }
+  const key = [...appointmentKeys.payments(hotel.appointmentId), "gateway-return", "first"];
+  const oldResults = Array.from({ length: 5 }, () => [key, [{ kind: "Spa", status: "Unpaid" }]]);
+  assert.match(render(h(PollCount, { refCode: "first" }), hotel, [], oldResults), /<output>5<\/output>/);
+  assert.match(render(h(PollCount, { refCode: "second" }), hotel, [], oldResults), /<output>0<\/output>/);
 });
 
 test("hotel detail shows the recorded checkout and paid stay without a spa payment action or internal cage ID", () => {
@@ -145,4 +235,66 @@ test("customer shell puts a skip link before the header with a keyboard-focusabl
 test("appointment list offers an explicit refresh while keeping the list visible", () => {
   const html = render(h(AppointmentsScreen));
   assert.match(html, /<button[^>]*>Cập nhật lịch<\/button>/);
+});
+
+test("hotel estimate displays a combined nightly rate from the same availability quote as the total", () => {
+  const props = {
+    pet: { species: "Dog", sizeGroup: "Medium", name: "Milo" }, lateFeePerBlock: 50000,
+    checkInText: null, checkOutText: null, checkOutInvalid: false, submitError: null, lockReason: null,
+    rate: { pricePerNight: 100000, foodPerNight: 20000 },
+  };
+  for (const [total, nightly] of [[310000, "155.000đ"], [240000, "120.000đ"]]) {
+    const html = render(h(HotelBookingSummary, { ...props, quote: { nights: 2, estimatedAmount: total } }));
+    assert.ok(html.includes(`2 đêm × ${nightly}`));
+    assert.ok(html.includes(total.toLocaleString("vi-VN") + "đ"));
+    assert.doesNotMatch(html, /100\.000đ|20\.000đ \+|Thức ăn \/ đêm/);
+  }
+  const loading = render(h(HotelBookingSummary, { ...props, quote: null }));
+  assert.doesNotMatch(loading, /100\.000đ|Tiền lưu trú/);
+});
+
+test("cost notifications link to the appointment regardless of their read state", () => {
+  for (const isRead of [false, true]) {
+    const html = render(h(NotificationItem, {
+      todayKey: "2026-12-01", notification: { notificationId: "notice-1", appointmentId: hotel.appointmentId,
+        type: "CostConfirmation", message: "Cửa hàng đã gửi yêu cầu.", createdAt: hotel.createdAt, isRead },
+    }));
+    assert.match(html, /href="\/lich-hen\/hotel-1"/);
+    assert.match(html, /Xem lịch hẹn/);
+    assert.doesNotMatch(html, /Xem và xác nhận/);
+  }
+});
+
+test("registration explains password requirements and only maps password-specific server errors to that field", () => {
+  const html = render(h(RegisterScreen));
+  assert.match(html, /aria-describedby="register-password-hint"/);
+  assert.match(html, /id="register-password-hint"[^>]*>[^<]*6 ký tự/);
+  for (const invalid of ["", "Aa1!", "abcd1!", "ABCD1!", "Abcde!", "Abcde1"]) {
+    assert.equal(typeof validateRegisterPassword(invalid), "string");
+  }
+  assert.equal(validateRegisterPassword("Abcd1!"), true);
+  const detail = "Mật khẩu chưa đạt yêu cầu: tối thiểu 6 ký tự, gồm chữ hoa, chữ thường, chữ số và ký tự đặc biệt.";
+  const serverError = (detail, status = 400) => new ApiError({ kind: "http", status, code: "VALIDATION_ERROR", detail });
+  assert.ok(getRegisterPasswordError(serverError(detail)));
+  assert.equal(getRegisterPasswordError(serverError("Email không đúng định dạng.")), null);
+  assert.equal(getRegisterPasswordError(serverError(detail, 500)), null);
+});
+
+test("home highlights an in-store pet first, links live cost requests and hides the card without eligible appointments", () => {
+  const later = { ...hotel, appointmentId: "later", petName: "Milo", status: "Confirmed",
+    plannedCheckIn: "2099-01-01T09:00:00+07:00", plannedCheckOut: "2099-01-02T09:00:00+07:00" };
+  const current = { ...hotel, status: "InStay", pendingCostConfirmation: { expiresAt: "2099-01-01T09:00:00+07:00" } };
+  const list = (items) => [[appointmentKeys.list({}), items]];
+  const active = render(h(HomeScreen), current, [], list([later, current]));
+  assert.match(active, /Miu đang ở cửa hàng/);
+  assert.match(active, /Cần bạn xác nhận chi phí mới/);
+  assert.match(active, /role="timer"/);
+  assert.match(active, /Xem và xác nhận/);
+  const old = { ...hotel, status: "Pending", plannedCheckIn: "2000-01-01T09:00:00+07:00" };
+  const upcoming = render(h(HomeScreen), later, [], list([old, later]));
+  assert.match(upcoming, /Milo/);
+  assert.doesNotMatch(upcoming, /đang ở cửa hàng|Xem và xác nhận/);
+  const empty = render(h(HomeScreen), hotel, [], list([hotel, old, { ...later, status: "Cancelled" }]));
+  assert.doesNotMatch(empty, /Xem lịch hẹn|Xem và xác nhận|Milo|Miu/);
+  assert.match(empty, /Danh mục dịch vụ spa/);
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useForm, useWatch } from "react-hook-form";
 import { ErrorAlert } from "@/components/feedback/error-alert";
 import { useToast } from "@/components/feedback/toast";
@@ -27,10 +27,10 @@ import {
   validatePetWeight,
   type PetFormValues,
 } from "@/features/pets/forms";
-import type { Pet, Species } from "@/lib/api/types";
+import type { Pet, PetSizeResult, Species } from "@/lib/api/types";
 import { TEMPERAMENT_LABELS } from "@/lib/labels";
 import { useCreatePet, useUpdatePet } from "@/lib/queries/pets";
-import { ROUTES } from "@/lib/routes";
+import { getPetFormReturnPath, ROUTES, withQuery } from "@/lib/routes";
 import { estimateSize } from "@/lib/size-estimate";
 
 const LAYOUT_CLASS = "grid grid-cols-[minmax(0,1fr)_360px] items-start gap-6 max-[1180px]:grid-cols-1";
@@ -44,6 +44,8 @@ type PetFormProps = {
 // Tạo / sửa hồ sơ thú cưng. Không gửi sizeGroup (backend xác định).
 export function PetForm({ pet }: PetFormProps) {
   const router = useRouter();
+  const returnTo = useSearchParams().get("returnTo");
+  const destination = pet ? ROUTES.pets : getPetFormReturnPath(returnTo);
   const { showSuccess } = useToast();
   const createPet = useCreatePet();
   const updatePet = useUpdatePet();
@@ -53,6 +55,7 @@ export function PetForm({ pet }: PetFormProps) {
     control: formControl,
     setValue,
     clearErrors,
+    reset,
     formState: { errors },
   } = useForm<PetFormValues>({
     mode: "onTouched",
@@ -86,9 +89,10 @@ export function PetForm({ pet }: PetFormProps) {
     if (request === null) return;
 
     const options = {
-      onSuccess: () => {
+      onSuccess: (result: PetSizeResult) => {
         showSuccess(PET_SAVED_MESSAGE);
-        router.replace(ROUTES.pets);
+        if (!pet) reset(PET_FORM_DEFAULT_VALUES);
+        router.replace(destination === ROUTES.pets ? destination : withQuery(destination, { petId: result.petId }));
       },
     };
     if (pet) updatePet.mutate({ petId: pet.petId, request }, options);
@@ -197,7 +201,7 @@ export function PetForm({ pet }: PetFormProps) {
             </div>
           </CardBody>
           <CardFooter className="items-center justify-between">
-            <ButtonLink href={ROUTES.pets} variant="ghost">
+            <ButtonLink href={destination} variant="ghost">
               Hủy bỏ
             </ButtonLink>
             <Button type="submit" loading={isPending}>

@@ -272,6 +272,7 @@ export type Appointment = {
   plannedCheckOut?: string | null;
   actualCheckOut?: string | null;
   cageId?: string | null;
+  cageCode?: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -315,6 +316,7 @@ export type AppointmentDetail = Appointment & {
   services?: AppointmentServiceItem[];
   staff?: AppointmentStaffItem[];
   pendingCostConfirmation?: CostConfirmation | null;
+  hasValidBeforePhoto?: boolean | null;
 };
 
 // Lý do hủy mà Quản lý được chọn (openapi ManagerCancelReason).

@@ -291,6 +291,7 @@ function SpaChangeFormBody({ appointment, pets, services }: SpaChangeFormBodyPro
                     className="flex flex-col gap-2"
                   >
                     <legend className="sr-only">Dịch vụ</legend>
+                    {applicable.length === 0 && <p className="text-sm text-muted">Chưa có dịch vụ cho loài và nhóm kích cỡ của bé. Bạn có thể chọn thú cưng khác.</p>}
                     {applicable.map(({ service, pricing }, index) => (
                       <ServiceOption
                         key={service.serviceId}

@@ -31,7 +31,7 @@ import { RejectCostDialog } from "@/features/appointments/components/reject-cost
 import type { Payment } from "@/lib/api/types";
 import { isChangeWindowClosedError, isCostConfirmationGoneError } from "@/lib/appointments";
 import { formatAppointmentCode } from "@/lib/format";
-import { findSpaPayment, getPaymentResultState, ONLINE_PAYMENT_GATEWAY, rememberPaymentAppointment } from "@/lib/payments";
+import { findSpaPayment, GATEWAY_TXN_REF_PARAM, getPaymentResultState, ONLINE_PAYMENT_GATEWAY, rememberPaymentAppointment } from "@/lib/payments";
 import { getPhotoSectionMode } from "@/lib/photos";
 import {
   useAppointment,
@@ -74,7 +74,7 @@ export function AppointmentDetailScreen() {
   const searchParams = useSearchParams();
   const { showSuccess } = useToast();
 
-  const { data: appointment, error, isFetching, refetch } = useAppointment(id);
+  const { data: appointment, error, isFetching, refetch } = useAppointment(id, true);
   const { data: pet } = usePet(appointment?.petId ?? null);
   const cancel = useCancelAppointment();
   const respond = useRespondCostConfirmation();
@@ -85,6 +85,7 @@ export function AppointmentDetailScreen() {
   const payments = useAppointmentPayments(id, {
     enabled: isCompletedSpa || isHotel,
     isPolling: isCompletedSpa && isPaymentReturn,
+    returnRef: searchParams.get(GATEWAY_TXN_REF_PARAM),
   });
   const checkCount = payments.checkCount;
   const spaPayment = findSpaPayment(payments.data);
@@ -105,6 +106,7 @@ export function AppointmentDetailScreen() {
   const [isWindowClosedByCancel, setIsWindowClosedByCancel] = useState(false);
   const [isRejectDialogOpen, setIsRejectDialogOpen] = useState(false);
   const [isCostConfirmationGone, setIsCostConfirmationGone] = useState(false);
+  const [expiredDeadline, setExpiredDeadline] = useState<string | null>(null);
   const [dialogPayment, setDialogPayment] = useState<Payment | null>(null);
   const breadcrumbRef = useRef<HTMLAnchorElement>(null);
 
@@ -175,9 +177,10 @@ export function AppointmentDetailScreen() {
 
   function respondToCost(accept: boolean) {
     if (respond.isPending || appointment === undefined) return;
-    if (pendingCost === null) {
+    if (pendingCost === null || Date.parse(pendingCost.expiresAt) <= Date.now()) {
       setIsRejectDialogOpen(false);
       setIsCostConfirmationGone(true);
+      void refetch();
       return;
     }
     const { newAmount } = pendingCost;
@@ -236,26 +239,31 @@ export function AppointmentDetailScreen() {
     content = (
       <div className="flex flex-col gap-4">
         {resultState !== null && (
-          <PaymentResultAlert state={resultState} payment={spaPayment} onRetry={openPaymentDialog} />
+          <PaymentResultAlert state={resultState} payment={spaPayment} onRetry={spaPayment?.status === "Unpaid" ? openPaymentDialog : undefined} />
         )}
-        {isCostConfirmationGone && <Alert tone="danger">{COST_CONFIRMATION_EXPIRED_MESSAGE}</Alert>}
+        {(isCostConfirmationGone || (pendingCost && pendingCost.expiresAt === expiredDeadline)) &&
+          <Alert tone="danger">{COST_CONFIRMATION_EXPIRED_MESSAGE}</Alert>}
         <AppointmentDetailHeader appointment={appointment} petName={petName} species={pet?.species ?? null} />
-        {pendingCost !== null && (
+        {pendingCost !== null && pendingCost.expiresAt !== expiredDeadline && (
           <CostConfirmationBanner
             confirmation={pendingCost}
             petName={petName}
             currentWeightKg={pet?.weightKg ?? null}
-            currentSizeGroup={pet?.sizeGroup ?? appointment.sizeGroup}
+            currentSizeGroup={appointment.sizeGroup}
             isResponding={respond.isPending}
             isAccepting={respond.isPending && respond.variables?.accept === true}
             error={isRejectDialogOpen || isCostConfirmationGone ? null : respond.error}
             onAccept={() => respondToCost(true)}
             onReject={openRejectDialog}
-            onExpire={() => void refetch()}
+            onExpire={() => {
+              setExpiredDeadline(pendingCost.expiresAt);
+              setIsRejectDialogOpen(false);
+              void refetch();
+            }}
           />
         )}
         <AppointmentProgressCard appointment={appointment} />
-        <AppointmentDetailsCard appointment={appointment} />
+        <AppointmentDetailsCard appointment={appointment} species={pet?.species} />
         {photoMode !== "hidden" && (
           <AppointmentPhotosCard
             isAwaiting={photoMode === "awaiting"}

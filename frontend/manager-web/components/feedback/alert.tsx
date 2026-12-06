@@ -39,7 +39,7 @@ export function Alert({
     >
       <Icon name={icon ?? style.defaultIcon} className={`mt-px size-[18px] ${style.icon}`} />
       <div className="min-w-0 break-words">
-        {title && <div className="font-semibold">{title}</div>}
+        {title && <div className="font-bold">{title}</div>}
         {children}
       </div>
     </div>

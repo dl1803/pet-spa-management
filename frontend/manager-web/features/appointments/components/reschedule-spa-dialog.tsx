@@ -16,7 +16,7 @@ import type { AppointmentDetail } from "@/lib/api/types";
 import { formatAppointmentCode, formatTime } from "@/lib/format";
 import { useUpdateAppointment } from "@/lib/queries/appointments";
 import { useStaffList } from "@/lib/queries/staff";
-import { SLOT_TIMES } from "@/lib/slot-times";
+import { useSlotTimes } from "@/lib/queries/config";
 import { getStoreDateKey } from "@/lib/time";
 import {
   RESCHEDULE_MESSAGES,
@@ -46,6 +46,7 @@ export function RescheduleSpaDialog({ appointment, onClose, fallbackFocusRef }: 
   const submitting = useRef(false);
   const { showSuccess, showError } = useToast();
   const updateMutation = useUpdateAppointment();
+  const { config, slots: slotTimes } = useSlotTimes();
 
   const [alertMessage, setAlertMessage] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<unknown>(null);
@@ -141,6 +142,8 @@ export function RescheduleSpaDialog({ appointment, onClose, fallbackFocusRef }: 
             {alertMessage && <Alert tone="danger">{alertMessage}</Alert>}
             <ErrorAlert error={submitError} />
 
+            {config.isPending && <p role="status">Đang tải mốc giờ theo cấu hình…</p>}
+            {config.isError && <div><ErrorAlert error={config.error} /><Button variant="secondary" onClick={() => void config.refetch()}>Thử tải lại mốc giờ</Button></div>}
             <div className="grid grid-cols-2 items-start gap-4 max-[640px]:grid-cols-1">
               <Field id={dateId} label="Ngày" required error={errors.date?.message}>
                 <Input
@@ -175,7 +178,7 @@ export function RescheduleSpaDialog({ appointment, onClose, fallbackFocusRef }: 
                   aria-describedby={describedBy(timeId, { hasHint: true, hasError: Boolean(errors.time) })}
                   {...register("time", {
                     validate: (val) => {
-                      const err = validateSpaTime(val);
+                      const err = validateSpaTime(val, slotTimes);
                       if (err) return err;
                       const date = getValues("date");
                       return validateSpaSlotInFuture(date, val) ?? true;
@@ -185,7 +188,7 @@ export function RescheduleSpaDialog({ appointment, onClose, fallbackFocusRef }: 
                   <option value="" disabled>
                     Chọn mốc giờ
                   </option>
-                  {SLOT_TIMES.map((slot) => {
+                  {slotTimes.map((slot) => {
                     const isCurrent = slot === currentTime;
                     return (
                       <option key={slot} value={slot}>
@@ -249,7 +252,7 @@ export function RescheduleSpaDialog({ appointment, onClose, fallbackFocusRef }: 
             </Button>
             <Button
               type="submit"
-              disabled={isSubmitting || isConfirmingOutOfShift || (isConfirmed && isStaffPending)}
+              disabled={!slotTimes.length || isSubmitting || isConfirmingOutOfShift || (isConfirmed && isStaffPending)}
               aria-busy={isSubmitting || isConfirmingOutOfShift ? "true" : undefined}
             >
               {isSubmitting || isConfirmingOutOfShift ? "Đang lưu…" : "Lưu thay đổi"}

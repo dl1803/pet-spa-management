@@ -55,11 +55,11 @@ test("StaffTimeline: ngoài khung giờ biểu đồ thì không vẽ vạch hi�
   assert.ok(!html.includes("Hiện tại,"));
 });
 
-test("AttentionList: mục có liên kết là <a>, mục chưa có trang đích là chữ; rỗng thì có câu thông báo", () => {
+test("AttentionList: mọi mục đều liên kết tới lịch cụ thể; rỗng thì có câu thông báo", () => {
   const html = render(AttentionList, { items: buildAttentionItems(MOCK_DASHBOARD) });
   assert.ok(html.includes("Cần chú ý") && html.includes("Bông chờ khách xác nhận chi phí"));
   assert.equal(count(html, /<li>/g), 3);
-  assert.equal(count(html, /<a /g), 1);
+  assert.equal(count(html, /<a /g), 3);
   assert.ok(render(AttentionList, { items: [] }).includes("Hiện không có việc cần chú ý."));
 });
 

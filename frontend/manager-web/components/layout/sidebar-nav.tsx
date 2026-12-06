@@ -12,19 +12,18 @@ type NavItem = {
   href: string;
   label: string;
   icon: IconName;
-  available?: boolean;
 };
 
 const NAV_ITEMS: NavItem[] = [
-  { href: ROUTES.dashboard, label: "Tổng quan", icon: "dashboard", available: true },
-  { href: ROUTES.appointments, label: "Lịch hẹn", icon: "list", available: true },
-  { href: ROUTES.pending, label: "Chờ xác nhận", icon: "clipboard", available: true },
-  { href: ROUTES.services, label: "Dịch vụ", icon: "scissors", available: true },
-  { href: ROUTES.cages, label: "Chuồng & giá", icon: "grid", available: true },
-  { href: ROUTES.staff, label: "Nhân viên", icon: "users", available: true },
+  { href: ROUTES.dashboard, label: "Tổng quan", icon: "dashboard" },
+  { href: ROUTES.appointments, label: "Lịch hẹn", icon: "list" },
+  { href: ROUTES.pending, label: "Chờ xác nhận", icon: "clipboard" },
+  { href: ROUTES.services, label: "Dịch vụ", icon: "scissors" },
+  { href: ROUTES.cages, label: "Chuồng & giá", icon: "grid" },
+  { href: ROUTES.staff, label: "Nhân viên", icon: "users" },
   { href: ROUTES.workShifts, label: "Lịch làm việc", icon: "calendar" },
-  { href: ROUTES.lockedCustomers, label: "Khách bị khóa", icon: "lock", available: true },
-  { href: ROUTES.payments, label: "Thanh toán", icon: "wallet", available: true },
+  { href: ROUTES.lockedCustomers, label: "Khách bị khóa", icon: "lock" },
+  { href: ROUTES.payments, label: "Thanh toán", icon: "wallet" },
   { href: ROUTES.config, label: "Cấu hình", icon: "sliders" },
 ];
 
@@ -78,7 +77,6 @@ export function SidebarNav({ pathname, pendingCount }: SidebarNavProps) {
         aria-label="Menu quản lý"
         className="relative flex min-w-0 flex-1 flex-col gap-0.5 overflow-y-auto px-3 pb-3 pt-1 max-[980px]:flex-row max-[980px]:overflow-x-auto max-[980px]:p-2"
       >
-        <p id="navigation-unavailable" className="sr-only">Chức năng chưa khả dụng.</p>
         {NAV_ITEMS.map((item) => {
           const active = pathname === item.href || (
             item.href !== ROUTES.dashboard && pathname?.startsWith(`${item.href}/`)
@@ -98,22 +96,6 @@ export function SidebarNav({ pathname, pendingCount }: SidebarNavProps) {
               )}
             </>
           );
-
-          // Chỉ bật liên kết khi trang đích tồn tại để menu không dẫn tới 404.
-          if (!item.available) {
-            return (
-              <span
-                key={item.href}
-                role="link"
-                aria-disabled="true"
-                aria-describedby="navigation-unavailable"
-                title="Chức năng chưa khả dụng"
-                className={`${itemClass} cursor-not-allowed font-medium text-on-dark-muted`}
-              >
-                {content}
-              </span>
-            );
-          }
 
           return (
             <Link

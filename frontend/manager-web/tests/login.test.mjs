@@ -52,7 +52,8 @@ test("AuthLayout: tiêu đề, mô tả, ba ảnh thú cưng và nội dung form
   assert.match(html, /Tiêu đề/);
   assert.doesNotMatch(html, /<h[12]\b/);
   assert.match(html, /NỘI DUNG/);
-  assert.equal((html.match(/bg-sp-/g) ?? []).length, 3);
+  assert.equal((html.match(/viewBox="0 0 48 48"/g) ?? []).length, 3);
+  assert.doesNotMatch(html, /bg-sp-/);
 });
 
 test("Input: prefixIcon thêm biểu tượng và chừa chỗ; không có prefixIcon/suffix thì giữ nguyên", () => {

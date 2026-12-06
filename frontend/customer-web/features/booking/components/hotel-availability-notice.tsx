@@ -3,7 +3,7 @@ import { ErrorAlert } from "@/components/feedback/error-alert";
 import { Icon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { NO_CAPACITY_MESSAGE, NO_CAPACITY_TITLE } from "@/features/booking/forms";
-import { STORE_HOTLINE } from "@/lib/store-info";
+import { STORE_CONTACT } from "@/lib/store-info";
 
 export type HotelAvailabilityNoticeState =
   | { kind: "idle" }
@@ -47,8 +47,7 @@ export function HotelAvailabilityNotice({ notice, onRetry }: HotelAvailabilityNo
       )}
       {notice.kind === "locked" && (
         <Alert tone="danger" icon="lock" role={null} title="Tài khoản tạm thời không thể tự đặt lịch">
-          Bạn đã vắng mặt quá 3 lần trong 30 ngày gần đây. Vui lòng liên hệ cửa hàng qua hotline{" "}
-          <strong>{STORE_HOTLINE}</strong> để được hỗ trợ đặt lịch.
+          Vui lòng liên hệ {STORE_CONTACT} để được hỗ trợ đặt lịch.
         </Alert>
       )}
       {notice.kind === "error" && (

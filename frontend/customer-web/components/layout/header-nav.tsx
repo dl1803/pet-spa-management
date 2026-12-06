@@ -76,7 +76,7 @@ export function HeaderNav({ pathname }: { pathname: string | null }) {
           aria-current={isUnder(pathname, ROUTES.appointments) ? "page" : undefined}
           className={`${navItemClass} ${isUnder(pathname, ROUTES.appointments) ? navItemActiveClass : ""}`}
         >
-          <Icon name="calendar" />
+          <Icon name="note" />
           <NavLabel>Lịch hẹn</NavLabel>
         </Link>
       </nav>

@@ -1,5 +1,5 @@
 import { toApiError } from "@/lib/api/errors";
-import type { HotelBookingRequest, HotelPricingRow, Pet, PricingRow, Service, SpaBookingRequest } from "@/lib/api/types";
+import type { HotelBookingRequest, Pet, PricingRow, Service, SpaBookingRequest } from "@/lib/api/types";
 import { formatDate, formatNameList, formatShortDate } from "@/lib/format";
 import { SIZE_GROUP_LABELS, SPECIES_LABELS } from "@/lib/labels";
 import { addDaysToDateKey, buildStoreDateTime, getStoreDateKey } from "@/lib/time";
@@ -198,10 +198,6 @@ export function getStayKey(stay: HotelStay | null) {
 // Request chỉ gồm petId, plannedCheckIn, plannedCheckOut; không gửi giá, số đêm, trạng thái.
 export function toHotelBookingRequest(petId: string, stay: HotelStay): HotelBookingRequest {
   return { petId, plannedCheckIn: stay.from, plannedCheckOut: stay.to };
-}
-
-export function findHotelPricingRow(rows: HotelPricingRow[], pet: Pet): HotelPricingRow | null {
-  return rows.find((row) => row.species === pet.species && row.sizeGroup === pet.sizeGroup) ?? null;
 }
 
 // Liệt kê ngày của các đêm; rút gọn khi nhiều hơn 7 đêm.

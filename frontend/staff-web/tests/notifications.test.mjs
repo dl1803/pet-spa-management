@@ -20,10 +20,11 @@ test("dữ liệu mô phỏng: 3 thông báo phân công và 1 thông báo hủy
   assert.ok(MOCK_NOTIFICATIONS.every((item) => item.message.length <= 500 && item.appointmentId));
 });
 
-test("phân công chưa đọc: tiêu đề có mã lịch, chấm chưa đọc, có nút bên trong phần tử bọc, thời gian trong ngày chỉ có giờ", () => {
+test("phân công chưa đọc: tiêu đề có mã lịch, chấm chưa đọc, cả dòng mở lịch hẹn, thời gian trong ngày chỉ có giờ", () => {
   const html = render(MOCK_NOTIFICATIONS[0]);
   assert.match(html, /^<div[^>]*tabindex="-1"/);
-  assert.match(html, /<button type="button"/);
+  assert.match(html, /<a[^>]+href="\/lich-hen\/[^"]+"[^>]*>[\s\S]*Bạn được phân công lịch[\s\S]*<\/a>/);
+  assert.doesNotMatch(html, /<button/);
   assert.match(html, /Bạn được phân công lịch LH-1041A0B2/);
   assert.match(html, /\(chưa đọc\)/);
   assert.match(html, /Xíu, chó Chihuahua\. Thứ tư 07\/10, 09:00 – 10:20\. Tắm &amp; sấy lông, Vệ sinh tai &amp; cắt móng\./);
@@ -53,7 +54,10 @@ test("thiếu appointmentId vẫn có tiêu đề; loại ngoài phạm vi nhân
   assert.match(render({ ...base, type: "Cancelled" }), /Lịch hẹn đã hủy/);
   assert.match(render({ ...base, type: "PaymentRecorded", appointmentId: null }), />Thông báo</);
   assert.doesNotMatch(render({ ...base, type: "ConfirmedAssigned", appointmentId: null }), /Xem lịch hẹn/);
-  assert.match(render(MOCK_NOTIFICATIONS[0]), /<a[^>]*href="\/lich-hen\/1041a0b2-0000-4000-8000-000000000001"[^>]*>Xem lịch hẹn<\/a>/);
+  assert.match(render(MOCK_NOTIFICATIONS[0]), /<a[^>]*href="\/lich-hen\/1041a0b2-0000-4000-8000-000000000001"[^>]*>[\s\S]*Bạn được phân công lịch/);
+  const unlinked = render({ ...base, type: "Cancelled", isRead: false });
+  assert.match(unlinked, /<button type="button"/);
+  assert.doesNotMatch(unlinked, /<a\s/);
 });
 
 test("nội dung thông báo được escape", () => {

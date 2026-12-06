@@ -32,7 +32,7 @@ export function PhotoPlaceholder({ title, hint }: { title: string; hint: string 
         <span aria-hidden="true" className="grid size-10 place-items-center rounded-xl bg-white text-muted">
           <Icon name="image" />
         </span>
-        <div className="font-semibold">{title}</div>
+        <div className="font-bold">{title}</div>
         <div className="text-[13px] leading-[18px] text-muted">{hint}</div>
       </div>
     </div>

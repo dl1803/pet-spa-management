@@ -10,20 +10,23 @@ type AppointmentPaymentsOptions = {
   enabled: boolean;
   // true khi vừa quay về từ cổng: hỏi lại định kỳ đến khi khoản Spa Đã thanh toán hoặc đủ số lần.
   isPolling: boolean;
+  returnRef?: string | null;
 };
 
 // GET /appointments/{appointmentId}/payments.
-export function useAppointmentPayments(appointmentId: string, { enabled, isPolling }: AppointmentPaymentsOptions) {
+export function useAppointmentPayments(appointmentId: string, { enabled, isPolling, returnRef }: AppointmentPaymentsOptions) {
   const queryClient = useQueryClient();
-  const queryKey = appointmentKeys.payments(appointmentId);
+  const paymentsKey = appointmentKeys.payments(appointmentId);
+  const queryKey = isPolling ? [...paymentsKey, "gateway-return", returnRef ?? null] : paymentsKey;
 
   const query = useQuery({
     queryKey,
     queryFn: () => listAppointmentPayments(appointmentId),
     enabled,
+    gcTime: isPolling ? 0 : undefined,
     refetchInterval: (q) => {
-      if (!isPolling || findSpaPayment(q.state.data)?.status === "Paid") return false;
-      return q.state.dataUpdateCount > PAYMENT_RESULT_MAX_CHECKS ? false : PAYMENT_RESULT_INTERVAL_MS;
+      if (!isPolling || q.state.status === "error" || findSpaPayment(q.state.data)?.status === "Paid") return false;
+      return q.state.dataUpdateCount >= PAYMENT_RESULT_MAX_CHECKS ? false : PAYMENT_RESULT_INTERVAL_MS;
     },
   });
 
@@ -33,13 +36,6 @@ export function useAppointmentPayments(appointmentId: string, { enabled, isPolli
     ...query,
     checkCount,
   };
-}
-
-// Số lần đã tải khoản thanh toán thành công; dùng để biết khi nào thôi chờ kết quả của cổng.
-// Màn gọi cùng lúc useAppointmentPayments nên được tính lại mỗi lần truy vấn cập nhật.
-export function usePaymentCheckCount(appointmentId: string) {
-  const queryClient = useQueryClient();
-  return queryClient.getQueryState(appointmentKeys.payments(appointmentId))?.dataUpdateCount ?? 0;
 }
 
 export type PayOnlineVariables = {

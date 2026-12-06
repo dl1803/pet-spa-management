@@ -7,6 +7,7 @@ import {
   RECEPTION_LIST_REFETCH_MS,
 } from "@/features/reception-appointments/list";
 import { getAppointment } from "@/lib/api/endpoints/appointments";
+import { listAppointmentPayments } from "@/lib/api/endpoints/payments";
 import { getPet } from "@/lib/api/endpoints/pets";
 import { isForbiddenError } from "@/lib/api/errors";
 import type { AppointmentDetail, Pet } from "@/lib/api/types";
@@ -25,7 +26,7 @@ export function useReceptionAppointments(dateKey: string) {
     refetchInterval: RECEPTION_LIST_REFETCH_MS,
   });
   const dayAppointments = list.data ?? [];
-  const cageCodes = useCageCodes(dayAppointments.map(({ cageId }) => cageId));
+  const cageCodes = useCageCodes(dayAppointments.map(({ cageId, cageCode }) => cageCode ? null : cageId));
 
   const petIds = [...new Set(dayAppointments.map((appointment) => appointment.petId))];
   const petQueries = useQueries({
@@ -42,6 +43,16 @@ export function useReceptionAppointments(dateKey: string) {
     })),
   });
 
+  const completed = dayAppointments.filter((item) => item.type === "Spa" && item.status === "Completed");
+  const paymentQueries = useQueries({
+    queries: completed.map(({ appointmentId }) => ({
+      queryKey: appointmentKeys.payments(appointmentId),
+      queryFn: () => listAppointmentPayments(appointmentId),
+    })),
+  });
+  const unpaid = new Set(completed.flatMap(({ appointmentId }, index) =>
+    paymentQueries[index].data?.some((item) => item.kind === "Spa" && item.status === "Unpaid") ? [appointmentId] : []));
+
   const pets = new Map<string, Pet>();
   petQueries.forEach((query, index) => {
     if (query.data) pets.set(petIds[index], query.data);
@@ -52,7 +63,7 @@ export function useReceptionAppointments(dateKey: string) {
   });
 
   return {
-    rows: buildReceptionRows(dayAppointments, pets, details, cageCodes),
+    rows: buildReceptionRows(dayAppointments, pets, details, cageCodes, unpaid),
     hasData: list.data !== undefined,
     isPending: list.isPending,
     isFetching: list.isFetching,

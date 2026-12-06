@@ -12,7 +12,7 @@ import { petKeys } from "@/lib/queries/pets";
 export function useInStayReturns(todayKey: string) {
   const listQuery = useInStayAppointments();
   const cagesQuery = useCages();
-  const appointments = (listQuery.data?.items ?? []).filter((appointment) => isReturningOn(appointment, todayKey));
+  const appointments = (listQuery.data ?? []).filter((appointment) => isReturningOn(appointment, todayKey));
   const petIds = [...new Set(appointments.map((appointment) => appointment.petId))];
   const petQueries = useQueries({
     queries: petIds.map((petId) => ({ queryKey: petKeys.detail(petId), queryFn: () => getPet(petId) })),
@@ -28,7 +28,7 @@ export function useInStayReturns(todayKey: string) {
     items = selectTodayReturns(
       appointments.flatMap((appointment) => {
         const pet = pets.get(appointment.petId);
-        return pet ? [{ appointment, pet, cage: findCheckOutCage(cagesQuery.data?.items, appointment.cageId) }] : [];
+        return pet ? [{ appointment, pet, cage: findCheckOutCage(cagesQuery.data, appointment.cageId) }] : [];
       }),
       todayKey,
     );

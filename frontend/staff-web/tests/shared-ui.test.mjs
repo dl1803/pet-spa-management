@@ -12,7 +12,6 @@ import { Input, Textarea } from "../components/ui/input.tsx";
 import { SegmentedControl } from "../components/ui/segmented-control.tsx";
 import { Tag } from "../components/ui/tag.tsx";
 import { PAYMENT_KIND_LABELS, PAYMENT_METHOD_LABELS, PAYMENT_STATUS_LABELS } from "../lib/labels.ts";
-import { STORE_BANK } from "../lib/store-info.ts";
 
 const render = (element) => renderToStaticMarkup(element);
 
@@ -154,11 +153,9 @@ test("SegmentedControl: nút đang chọn có aria-pressed, mỗi nút cao tối
   assert.match(html, /max-sm:min-w-0/);
 });
 
-test("nhãn thanh toán và thông tin ngân hàng cửa hàng", () => {
+test("nhãn loại khoản, trạng thái và phương thức thanh toán", () => {
   assert.deepEqual(PAYMENT_KIND_LABELS, { Spa: "Khoản spa", Stay: "Tiền lưu trú", LateFee: "Phí trả muộn" });
   assert.deepEqual(PAYMENT_STATUS_LABELS, { Unpaid: "Chưa thanh toán", Paid: "Đã thanh toán" });
   assert.deepEqual(PAYMENT_METHOD_LABELS, { Cash: "Tiền mặt", BankQR: "Chuyển khoản QR", Online: "Trực tuyến" });
-  assert.equal(STORE_BANK.bankName, "Vietcombank");
-  assert.equal(STORE_BANK.accountNumber, "0071 0006 86868");
 });
 

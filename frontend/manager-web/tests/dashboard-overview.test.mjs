@@ -138,7 +138,7 @@ test("summarizeKpis: nhận/trả ngày khác hôm nay không được đếm", 
   assert.equal(summarizeKpis(with_({ hotelAppointments: moved })).cages.caption, "Nhận hôm nay 0, trả hôm nay 0");
 });
 
-test("buildAttentionItems: 3 mục theo thứ tự chi phí → nhận → trả; chỉ lịch spa có liên kết", () => {
+test("buildAttentionItems: 3 mục theo thứ tự chi phí → nhận → trả; cả spa và lưu trú liên kết chi tiết", () => {
   const items = buildAttentionItems(MOCK_DASHBOARD);
   assert.deepEqual(items.map((item) => item.kind), ["CostConfirmation", "CheckIn", "CheckOut"]);
   assert.equal(items[0].title, "Bông chờ khách xác nhận chi phí");
@@ -148,8 +148,8 @@ test("buildAttentionItems: 3 mục theo thứ tự chi phí → nhận → trả
   assert.equal(items[1].detail, "LH-5F1C0402, chuồng C1. Chưa thu tiền lưu trú.");
   assert.equal(items[2].title, "Tuyết trả lúc 18:00");
   assert.equal(items[2].detail, "LH-5F1C03EB, chuồng B1.");
-  assert.equal(items[1].href, null);
-  assert.equal(items[2].href, null);
+  assert.equal(items[1].href, "/lich-hen/5f1c0402-7e44-4c0a-9d21-0a1b2c3d4e00");
+  assert.equal(items[2].href, "/lich-hen/5f1c03eb-7e44-4c0a-9d21-0a1b2c3d4e00");
 });
 
 test("buildAttentionItems: nhận hôm nay đã thu tiền thì không cần chú ý; yêu cầu chi phí đã xử lý thì không hiện", () => {

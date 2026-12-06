@@ -94,8 +94,8 @@
 }
 
 @theme inline {
-  --font-display: var(--font-lora), Georgia, "Times New Roman", serif;
-  --font-sans: var(--font-be-vietnam-pro), system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "SF Pro Display", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --font-sans: "SF Pro Text", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif;
 }
 
 @layer base {
@@ -107,6 +107,7 @@
   }
 
   h1 {
+    font-family: var(--font-display);
     font-size: 32px;
     line-height: 1.26;
     font-weight: 700;
@@ -122,7 +123,11 @@
   h3 {
     font-size: 15px;
     line-height: 1.44;
-    font-weight: 600;
+    font-weight: 700;
+  }
+
+  h4, h5, h6, [role="heading"] {
+    font-weight: 700;
   }
 
   :focus-visible {

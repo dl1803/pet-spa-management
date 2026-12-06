@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useRef, useState, type FormEvent, type RefObject } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { Alert } from "@/components/feedback/alert";
 import { ErrorAlert } from "@/components/feedback/error-alert";
 import { useToast } from "@/components/feedback/toast";
@@ -14,7 +14,10 @@ import { formatAppointmentCode } from "@/lib/format";
 import { useUpdateAppointment } from "@/lib/queries/appointments";
 import { useCages } from "@/lib/queries/cages";
 import { usePet } from "@/lib/queries/pets";
-import { getStoreDateKey } from "@/lib/time";
+import { useQuery } from "@tanstack/react-query";
+import { getHotelAvailability } from "@/lib/api/endpoints/appointments";
+import { formatMoney } from "@/lib/format";
+import { buildStoreDateTime, getStoreDateKey } from "@/lib/time";
 import {
   buildHotelUpdateRequest,
   createHotelRescheduleValues,
@@ -55,7 +58,7 @@ export function RescheduleHotelDialog({ appointment, onClose, fallbackFocusRef }
     (cage) =>
       cage.isActive &&
       cage.sizeGroup === appointment.sizeGroup &&
-      (species === undefined || cage.species === species),
+      cage.species === species,
   );
   const currentCage = appointment.cageId
     ? allCages.find((cage) => cage.cageId === appointment.cageId) ?? null
@@ -70,12 +73,22 @@ export function RescheduleHotelDialog({ appointment, onClose, fallbackFocusRef }
 
   const {
     register,
+    control,
     handleSubmit,
     getValues,
     formState: { errors, isSubmitting },
   } = useForm<HotelRescheduleValues>({
     defaultValues: createHotelRescheduleValues(appointment),
     mode: "onTouched",
+  });
+
+  const [fromDate, fromTime, toDate, toTime] = useWatch({ control, name: ["checkInDate", "checkInTime", "checkOutDate", "checkOutTime"] });
+  const from = buildStoreDateTime(fromDate, fromTime);
+  const to = buildStoreDateTime(toDate, toTime);
+  const availability = useQuery({
+    queryKey: ["hotel-availability", appointment.petId, from, to],
+    queryFn: () => getHotelAvailability(appointment.petId, from, to),
+    enabled: !!fromDate && !!fromTime && !!toTime && toDate > fromDate,
   });
 
   async function submit(values: HotelRescheduleValues) {
@@ -205,6 +218,12 @@ export function RescheduleHotelDialog({ appointment, onClose, fallbackFocusRef }
             </Field>
           </div>
 
+          {availability.isFetching && <p role="status">Đang kiểm tra chỗ lưu trú…</p>}
+          {availability.data && <Alert tone={availability.data.available ? "info" : "warn"}>
+            {availability.data.available ? "Còn chuồng phù hợp." : "Không còn chuồng trống ngoài các chỗ đã giữ. Khi lưu, máy chủ kiểm tra lại chuồng của lịch này."}
+            {" "}{availability.data.nights} đêm · Tạm tính {formatMoney(availability.data.estimatedAmount)}.
+          </Alert>}
+          {availability.isError && <div><ErrorAlert error={availability.error} /><Button variant="secondary" onClick={() => void availability.refetch()}>Kiểm tra lại còn chỗ</Button></div>}
           {isConfirmed && (
             <div className="flex flex-col gap-2">
               {cagesQuery.isPending && (

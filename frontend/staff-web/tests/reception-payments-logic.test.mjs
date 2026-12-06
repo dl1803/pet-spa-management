@@ -85,9 +85,11 @@ test("cách tính tiền lưu trú: lịch, nhóm áp dụng, số đêm × (gi�
   assert.deepEqual(buildBreakdown(cashStay), [
     { label: "Lịch hẹn", value: "Đã xác nhận, chờ tiếp nhận" },
     { label: "Nhóm áp dụng", value: "Thỏ, nhóm Nhỏ (đã đối chiếu 1,45 kg)" },
-    { label: "Cách tính", value: "2 đêm × (100.000đ + 25.000đ)" },
+    { label: "Theo bảng giá hiện tại", value: "2 đêm × (100.000đ + 25.000đ)" },
   ]);
   assert.equal(buildBreakdown(secondStay)[2].value, "2 đêm × (150.000đ + 70.000đ)");
+  const changed = { ...cashStay, hotelRate: { pricePerNight: 135000, foodPerNight: 25000 } };
+  assert.equal(buildBreakdown(changed).length, 2);
 });
 
 test("cách tính tiền lưu trú: thiếu bảng giá hoặc cân nặng thì bỏ dòng, không suy ra số liệu", () => {

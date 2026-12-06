@@ -1,5 +1,5 @@
 import type { CounterPaymentRow, CounterPaymentsData, HotelRate, PricedService } from "@/features/reception-payments/payment";
-import { getAppointment, listAppointments, type ListAppointmentsParams } from "@/lib/api/endpoints/appointments";
+import { getAppointment, listAllAppointments, type ListAppointmentsParams } from "@/lib/api/endpoints/appointments";
 import { getHotelPricing } from "@/lib/api/endpoints/hotel";
 import { listAppointmentPayments } from "@/lib/api/endpoints/payments";
 import { getPet } from "@/lib/api/endpoints/pets";
@@ -71,8 +71,8 @@ async function optional<T>(request: Promise<T>): Promise<T | null> {
 export async function loadCounterPayments(confirmerName: string, appointmentId?: string | null): Promise<CounterPaymentsData> {
   const requested = appointmentId ? await getAppointment(appointmentId) : null;
   const appointments = requested ? [requested] : (
-    await Promise.all(buildDueListParams(getStoreDateKey(new Date())).map((params) => listAppointments(params)))
-  ).flatMap((page) => page.items);
+    await Promise.all(buildDueListParams(getStoreDateKey(new Date())).map((params) => listAllAppointments(params)))
+  ).flat();
 
   const paymentLists = await Promise.all(appointments.map((appointment) => listAppointmentPayments(appointment.appointmentId)));
   const due = appointments.flatMap((appointment, index) =>

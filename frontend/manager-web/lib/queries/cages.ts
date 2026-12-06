@@ -1,4 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { readAllPages } from "@/lib/pagination";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createCage, listCages, setCageStatus, updateCage, type ListCagesParams } from "@/lib/api/endpoints/cages";
 import type { CageCreateRequest, CageUpdateRequest } from "@/lib/api/types";
 import { useRefreshAppointments } from "@/lib/queries/appointments";
@@ -20,11 +21,35 @@ export function useCages(options?: {
 }) {
   return useQuery({
     queryKey: cageKeys.list(CAGE_LIST_PARAMS),
-    queryFn: () => listCages(CAGE_LIST_PARAMS),
+    queryFn: () => readAllPages((page) => listCages({ ...CAGE_LIST_PARAMS, page })),
     enabled: options?.enabled,
     refetchInterval: options?.refetchInterval,
     refetchIntervalInBackground: options?.refetchIntervalInBackground,
   });
+}
+
+// Các phiên bản API cũ chỉ trả cageId trên lịch hẹn.
+export function useAppointmentCageCodes(ids: string[]) {
+  const first = useCages({ enabled: ids.length > 0 });
+  const codes = new Map(first.data?.items.map((cage) => [cage.cageId, cage.code]));
+  const remaining = first.data && first.data.items.length < first.data.total && ids.some((id) => !codes.has(id))
+    ? Math.max(0, Math.ceil(first.data.total / first.data.pageSize) - 1) : 0;
+  const otherPages = useQueries({
+    queries: Array.from({ length: remaining }, (_, index) => {
+      const params = { page: index + 2, pageSize: CAGE_PAGE_SIZE };
+      return { queryKey: cageKeys.list(params), queryFn: () => listCages(params) };
+    }),
+  });
+  for (const page of otherPages) {
+    for (const cage of page.data?.items ?? []) codes.set(cage.cageId, cage.code);
+  }
+  const pages = [first, ...otherPages];
+  return {
+    codes,
+    isPending: ids.length > 0 && pages.some((page) => page.isPending),
+    isError: pages.some((page) => page.isError),
+    retry: () => Promise.all(pages.filter((page) => page.isError).map((page) => page.refetch())),
+  };
 }
 
 // Làm mới danh sách chuồng và lịch hẹn liên quan (đề xuất, tổng quan) từ server kể cả khi lỗi 404/409

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { AppointmentErrorState } from "@/components/domain/appointment-error-state";
 import { AppointmentTicket } from "@/components/domain/appointment-ticket";
@@ -18,7 +18,6 @@ import { Tabs } from "@/components/ui/tabs";
 import {
   APPOINTMENT_TABS,
   APPOINTMENTS_PAGE_SIZE,
-  describeAppointment,
   filterAppointments,
   paginate,
   parsePage,
@@ -53,7 +52,6 @@ function AppointmentsSkeleton() {
 }
 
 export function AppointmentsScreen() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const { showSuccess } = useToast();
   const [now] = useState(() => new Date());
@@ -79,13 +77,14 @@ export function AppointmentsScreen() {
       : sortByStart(filterAppointments(appointments, tab, type), tab === "upcoming" ? "asc" : "desc");
   const { page, items } = paginate(sorted, parsePage(searchParams.get("page")), APPOINTMENTS_PAGE_SIZE);
 
-  function navigate(next: { tab: AppointmentTab; type: AppointmentType | null; page?: number }) {
+  function navigate(next: { tab?: AppointmentTab; type?: AppointmentType | null; page?: number }) {
+    const current = new URLSearchParams(window.location.search);
     const href = withQuery(ROUTES.appointments, {
-      tab: next.tab,
-      type: next.type,
+      tab: next.tab ?? parseTab(current.get("tab")),
+      type: next.type === undefined ? parseType(current.get("type")) : next.type,
       page: next.page && next.page > 1 ? next.page : null,
     });
-    router.replace(href, { scroll: false });
+    window.history.replaceState(null, "", href);
   }
 
   async function refreshAppointments() {
@@ -119,17 +118,17 @@ export function AppointmentsScreen() {
         label="Nhóm trạng thái lịch hẹn"
         items={tabItems}
         value={tab}
-        onChange={(value) => navigate({ tab: value, type })}
+        onChange={(value) => navigate({ tab: value })}
       />
 
       <div role="group" aria-label="Lọc theo loại lịch" className="mb-4 flex flex-wrap gap-2">
-        <FilterChip active={type === null} onClick={() => navigate({ tab, type: null })}>
+        <FilterChip active={type === null} onClick={() => navigate({ type: null })}>
           Tất cả
         </FilterChip>
-        <FilterChip active={type === "Spa"} icon="droplet" onClick={() => navigate({ tab, type: "Spa" })}>
+        <FilterChip active={type === "Spa"} icon="droplet" onClick={() => navigate({ type: "Spa" })}>
           {APPOINTMENT_TYPE_LABELS.Spa}
         </FilterChip>
-        <FilterChip active={type === "Hotel"} icon="bed" onClick={() => navigate({ tab, type: "Hotel" })}>
+        <FilterChip active={type === "Hotel"} icon="bed" onClick={() => navigate({ type: "Hotel" })}>
           {APPOINTMENT_TYPE_LABELS.Hotel}
         </FilterChip>
       </div>
@@ -169,7 +168,6 @@ export function AppointmentsScreen() {
                       appointment={appointment}
                       petName={pet?.name ?? appointment.petName ?? "—"}
                       species={pet?.species ?? null}
-                      description={describeAppointment(appointment)}
                       todayKey={todayKey}
                     />
                   </Link>
@@ -182,7 +180,7 @@ export function AppointmentsScreen() {
           page={page}
           pageSize={APPOINTMENTS_PAGE_SIZE}
           total={sorted.length}
-          onPageChange={(next) => navigate({ tab, type, page: next })}
+          onPageChange={(next) => navigate({ page: next })}
         />
       </div>
     </>

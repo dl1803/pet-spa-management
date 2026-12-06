@@ -11,7 +11,7 @@ import type {
   Species,
   WeightCheck,
 } from "@/lib/api/types";
-import { formatMoney, formatShortDate } from "@/lib/format";
+import { formatCurrentStayRate, formatDate, formatMoney, formatShortDate, formatTime } from "@/lib/format";
 import { PAYMENT_METHOD_LABELS, SIZE_GROUP_LABELS, SPECIES_LABELS } from "@/lib/labels";
 import { countNights } from "@/lib/time";
 import { formatKg, formatWeightDifference } from "@/features/reception-check-in/weight";
@@ -138,6 +138,19 @@ export const STAY_MISSING_LOCK_REASON = "Lịch này chưa có khoản tiền l�
 
 export type HotelCheckInGate = { ready: true } | { ready: false; reason: string };
 
+export function getCheckInOpensAt(appointment: AppointmentDetail): number | null {
+  const scheduled = appointment.type === "Spa" ? appointment.slotStart : appointment.plannedCheckIn;
+  const startsAt = scheduled ? Date.parse(scheduled) : NaN;
+  return Number.isFinite(startsAt) ? startsAt - 60 * 60_000 : null;
+}
+
+export function getCheckInTimeIssue(opensAt: number | null, nowMs = Date.now()): string | null {
+  if (opensAt === null) return "Chưa xác định được giờ tiếp nhận dự kiến của lịch.";
+  if (nowMs >= opensAt) return null;
+  const time = new Date(opensAt).toISOString();
+  return `Có thể tiếp nhận từ ${formatTime(time)} ngày ${formatDate(time)} (sớm nhất 60 phút trước giờ hẹn).`;
+}
+
 export function getHotelCageIssue({ appointment, pet, cage }: CheckInData): string | null {
   if (!appointment.cageId) return "Lịch chưa được gán chuồng.";
   if (!cage || cage.cageId !== appointment.cageId) return "Chưa xác minh được chuồng đã gán cho lịch này.";
@@ -152,7 +165,7 @@ export function getHotelCageIssue({ appointment, pet, cage }: CheckInData): stri
 }
 
 // Điều kiện bật nút "Xác nhận tiếp nhận" của lịch lưu trú; lý do hiển thị là điều kiện đầu tiên chưa đạt.
-export function getHotelCheckInGate(data: CheckInData): HotelCheckInGate {
+export function getHotelCheckInGate(data: CheckInData, nowMs = Date.now()): HotelCheckInGate {
   if (data.appointment.type !== "Hotel") return { ready: false, reason: NOT_CHECK_IN_STEP_MESSAGE };
   const panel = getCheckInPanel(data.appointment);
   if (panel.kind === "unavailable") return { ready: false, reason: NOT_CHECK_IN_STEP_MESSAGE };
@@ -162,6 +175,8 @@ export function getHotelCheckInGate(data: CheckInData): HotelCheckInGate {
   if (cageIssue) return { ready: false, reason: cageIssue };
   if (data.stay === null) return { ready: false, reason: STAY_MISSING_LOCK_REASON };
   if (data.stay.payment.status !== "Paid") return { ready: false, reason: STAY_UNPAID_LOCK_REASON };
+  const timeIssue = getCheckInTimeIssue(getCheckInOpensAt(data.appointment), nowMs);
+  if (timeIssue) return { ready: false, reason: timeIssue };
   return { ready: true };
 }
 
@@ -170,8 +185,7 @@ export function describeStayFormula(appointment: AppointmentDetail, stay: StayCh
   if (!appointment.plannedCheckIn || !appointment.plannedCheckOut) return null;
   if (stay.rate === null) return null;
   const nights = countNights(appointment.plannedCheckIn, appointment.plannedCheckOut);
-  const { pricePerNight, foodPerNight } = stay.rate;
-  return `${nights} đêm × (${formatMoney(pricePerNight)} + ${formatMoney(foodPerNight)})`;
+  return formatCurrentStayRate(nights, stay.rate, stay.payment.amount);
 }
 
 // "08/11, tiền mặt"; null khi khoản chưa có ngày thu lẫn phương thức.

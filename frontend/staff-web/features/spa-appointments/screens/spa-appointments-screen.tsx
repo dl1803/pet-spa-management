@@ -1,8 +1,9 @@
 "use client";
 
+import { useStoreToday } from "@/lib/use-store-clock";
+
 // SW-02 Lịch hẹn (Nhân viên spa, vùng 4 đến 6) – UI-Screens.md
 
-import { useEffect, useState } from "react";
 import { ErrorAlert } from "@/components/feedback/error-alert";
 import { ForbiddenState } from "@/components/feedback/forbidden-state";
 import { PageHeader } from "@/components/layout/page-header";
@@ -17,34 +18,17 @@ import {
 } from "@/features/spa-appointments/list";
 import { isForbiddenError } from "@/lib/api/errors";
 import { formatLongDate } from "@/lib/format";
-import { useAppointments } from "@/lib/queries/appointments";
-import { buildStoreDateTime, getStoreDateKey } from "@/lib/time";
+import { useAllAppointments } from "@/lib/queries/appointments";
+import { buildStoreDateTime } from "@/lib/time";
 
 export function SpaAppointmentsScreen() {
-  const [todayKey, setTodayKey] = useState(() => getStoreDateKey(new Date()));
+  const todayKey = useStoreToday();
+  const assignedToday = useAllAppointments(buildSpaListParams(todayKey), { refetchInterval: SPA_LIST_REFETCH_MS });
+  const confirmed = useAllAppointments({ type: "Spa", status: "Confirmed" }, { refetchInterval: SPA_LIST_REFETCH_MS });
 
-  // Cập nhật lại todayKey khi qua nửa đêm (sau 00:00) theo chu kỳ làm mới để tránh stale date state
-  useEffect(() => {
-    const timer = setInterval(() => {
-      const currentKey = getStoreDateKey(new Date());
-      setTodayKey((prev) => (prev !== currentKey ? currentKey : prev));
-    }, SPA_LIST_REFETCH_MS);
-    return () => clearInterval(timer);
-  }, []);
-
-  const confirmed = useAppointments(buildSpaListParams("Confirmed"), {
-    refetchInterval: SPA_LIST_REFETCH_MS,
-  });
-  const received = useAppointments(buildSpaListParams("Received"), {
-    refetchInterval: SPA_LIST_REFETCH_MS,
-  });
-  const inProgress = useAppointments(buildSpaListParams("InProgress"), {
-    refetchInterval: SPA_LIST_REFETCH_MS,
-  });
-
-  const queries = [confirmed, received, inProgress];
+  const queries = [confirmed, assignedToday];
   const isForbidden = queries.some((query) => isForbiddenError(query.error));
-  const hasAnyData = queries.some((query) => query.data !== undefined);
+  const hasAnyData = assignedToday.data !== undefined;
   const error = queries.find((query) => query.error)?.error;
 
   if (isForbidden) {
@@ -69,7 +53,7 @@ export function SpaAppointmentsScreen() {
         (() => {
           const successfulLists = queries
             .filter((query) => query.data !== undefined)
-            .map((query) => query.data!.items);
+            .map((query) => query.data!);
           const groups = groupSpaAppointments(successfulLists, todayKey);
 
           return (

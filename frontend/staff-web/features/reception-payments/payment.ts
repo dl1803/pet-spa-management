@@ -1,11 +1,11 @@
 import type { AppointmentDetail, Payment, PaymentKind, Species } from "@/lib/api/types";
-import { formatAppointmentCode, formatDayAndTime, formatMoney, formatShortDate, formatTime } from "@/lib/format";
+import { formatAppointmentCode, formatCurrentStayRate, formatDayAndTime, formatMoney, formatShortDate, formatTime } from "@/lib/format";
 import { APPOINTMENT_STATUS_LABELS, PAYMENT_KIND_LABELS, SIZE_GROUP_LABELS, SPECIES_LABELS } from "@/lib/labels";
 import { ROUTES, withQuery } from "@/lib/routes";
 import { countNights, getStoreDateKey } from "@/lib/time";
 
 export const COUNTER_PAYMENTS_QUERY_KEY = ["counter-payments"] as const;
-export const counterPaymentsKey = (appointmentId: string | null) => [...COUNTER_PAYMENTS_QUERY_KEY, appointmentId] as const;
+export const counterPaymentsKey = (appointmentId: string | null, day: string) => [...COUNTER_PAYMENTS_QUERY_KEY, appointmentId, appointmentId ? null : day] as const;
 
 export const NO_PAYMENTS_MESSAGE = "Không có khoản cần thu.";
 
@@ -133,11 +133,8 @@ export function buildBreakdown(row: CounterPaymentRow): BreakdownLine[] {
     lines.push({ label: "Nhóm áp dụng", value: describeAppliedGroup(row) });
     if (row.hotelRate && appointment.plannedCheckIn && appointment.plannedCheckOut) {
       const nights = countNights(appointment.plannedCheckIn, appointment.plannedCheckOut);
-      const { pricePerNight, foodPerNight } = row.hotelRate;
-      lines.push({
-        label: "Cách tính",
-        value: `${nights} đêm × (${formatMoney(pricePerNight)} + ${formatMoney(foodPerNight)})`,
-      });
+      const formula = formatCurrentStayRate(nights, row.hotelRate, payment.amount);
+      if (formula !== null) lines.push({ label: "Theo bảng giá hiện tại", value: formula });
     }
   }
 

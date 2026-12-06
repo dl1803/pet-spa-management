@@ -6,7 +6,7 @@ import { ROUTES } from "@/lib/routes";
 import { getStoreDateKey } from "@/lib/time";
 
 // Dữ liệu một lần tải của MW-02. Mỗi trường là kết quả của một lời gọi API ghi ở UI-Screens MW-02;
-// ca làm chưa có API (GET /work-shifts), thời gian dọn dẹp lấy từ hằng do chưa có GET /config.
+// Ca làm và thời gian dọn dẹp đọc từ cấu hình hiện hành.
 export type DashboardSnapshot = {
   // Thời điểm tải dữ liệu gần nhất (ISO 8601); mọi “hôm nay”, “hiện tại” đều tính từ đây, không đọc đồng hồ máy.
   now: string;
@@ -137,13 +137,13 @@ export function buildTimelineRows(snapshot: DashboardSnapshot): TimelineRow[] {
       .map((shift) => toTimelineSpan(shift.shiftStart, shift.shiftEnd, dayKey))
       .filter((span): span is TimelineSpan => span !== null),
     blocks: tracked
-      .filter((appointment) => appointment.status !== "Pending" && appointment.staff?.some((item) => item.staffId === member.staffId))
+      .filter((appointment) => appointment.status !== "Pending" && appointment.staff?.some((item) => item.isHolding && item.staffId === member.staffId))
       .map((appointment) => toBlock(appointment, snapshot.bufferMinutes, dayKey))
       .filter((block): block is TimelineBlock => block !== null),
   }));
 
   const unassigned = tracked
-    .filter((appointment) => appointment.status === "Pending" || !appointment.staff?.some((item) => rowStaffIds.has(item.staffId)))
+    .filter((appointment) => appointment.status === "Pending" || !appointment.staff?.some((item) => item.isHolding && rowStaffIds.has(item.staffId)))
     .map((appointment) => toBlock(appointment, snapshot.bufferMinutes, dayKey))
     .filter((block): block is TimelineBlock => block !== null);
 
@@ -220,7 +220,6 @@ export type AttentionItem = {
   kind: "CostConfirmation" | "CheckIn" | "CheckOut";
   title: string;
   detail: string;
-  // Chỉ lịch spa có trang chi tiết (MW-05); lịch lưu trú chưa có nên không có liên kết.
   href: string | null;
 };
 
@@ -255,7 +254,7 @@ export function buildAttentionItems(snapshot: DashboardSnapshot): AttentionItem[
       kind: "CheckIn",
       title: `${appointment.petName ?? "Thú cưng"} nhận lúc ${formatTime(appointment.plannedCheckIn as string)}`,
       detail: `${formatAppointmentCode(appointment.appointmentId)}${describeCage(appointment, cageCodes)}. Chưa thu tiền lưu trú.`,
-      href: null,
+      href: ROUTES.appointmentDetail(appointment.appointmentId),
     }));
 
   const checkOutItems = snapshot.hotelAppointments
@@ -265,7 +264,7 @@ export function buildAttentionItems(snapshot: DashboardSnapshot): AttentionItem[
       kind: "CheckOut",
       title: `${appointment.petName ?? "Thú cưng"} trả lúc ${formatTime(appointment.plannedCheckOut as string)}`,
       detail: `${formatAppointmentCode(appointment.appointmentId)}${describeCage(appointment, cageCodes)}.`,
-      href: null,
+      href: ROUTES.appointmentDetail(appointment.appointmentId),
     }));
 
   return [...costItems, ...checkInItems, ...checkOutItems];

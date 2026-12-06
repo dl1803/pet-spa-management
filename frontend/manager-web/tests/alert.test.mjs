@@ -12,7 +12,7 @@ test("danger giữ nguyên: role alert, biểu tượng x-circle mặc định, 
   assert.ok(html.includes('data-tone="danger"'));
   assert.ok(html.includes("border-danger-line") && html.includes("bg-danger-50") && html.includes("text-danger"));
   assert.ok(html.includes("m15 9-6 6M9 9l6 6"));
-  assert.ok(!html.includes("font-semibold"));
+  assert.ok(!html.includes("font-bold"));
 });
 
 test("info: nền info, không có role alert, dùng biểu tượng được truyền vào, có tiêu đề", () => {
@@ -20,7 +20,7 @@ test("info: nền info, không có role alert, dùng biểu tượng được tr
   assert.ok(html.includes('data-tone="info"'));
   assert.ok(!html.includes('role="alert"'));
   assert.ok(html.includes("border-info-line") && html.includes("bg-info-50") && html.includes("text-info"));
-  assert.ok(html.includes('<div class="font-semibold">Tiêu đề</div>'));
+  assert.ok(html.includes('<div class="font-bold">Tiêu đề</div>'));
   assert.ok(!html.includes("m15 9-6 6M9 9l6 6"));
 });
 

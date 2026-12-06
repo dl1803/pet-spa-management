@@ -32,7 +32,8 @@ test("cần 2 người: nhóm ô kiểm, nhãn viết tắt và số lịch hi�
   assert.equal((html.match(/type="checkbox"/g) ?? []).length, 3);
   assert.equal((html.match(/checked=""/g) ?? []).length, 2);
   assert.ok(html.includes(">LT<") && html.includes(">NH<") && html.includes(">TQ<"));
-  assert.equal((html.match(/lịch \/ 30 ngày/g) ?? []).length, 2);
+  assert.equal((html.match(/>lịch được phân công gần đây</g) ?? []).length, 2);
+  assert.ok(html.includes(">5</b>") && html.includes(">6</b>"));
 });
 
 test("chọn thiếu hoặc thừa người thì báo cần đúng số người và gắn aria-describedby", () => {

@@ -54,7 +54,8 @@ export function describeAppointment(appointment: AppointmentDetail): string {
     const { plannedCheckIn, plannedCheckOut } = appointment;
     if (!plannedCheckIn || !plannedCheckOut) return "";
     const nights = countNights(plannedCheckIn, plannedCheckOut);
-    return `${nights} đêm: nhận ${formatTime(plannedCheckIn)} ${formatWeekday(plannedCheckIn)}, trả ${formatTime(plannedCheckOut)} ${formatWeekday(plannedCheckOut)}.`;
+    const cage = appointment.cageCode ? ` Chuồng ${appointment.cageCode}.` : "";
+    return `${nights} đêm: nhận ${formatTime(plannedCheckIn)} ${formatWeekday(plannedCheckIn)}, trả ${formatTime(plannedCheckOut)} ${formatWeekday(plannedCheckOut)}.${cage}`;
   }
   const serviceNames = (appointment.services ?? []).flatMap((service) => (service.name ? [service.name] : []));
   const staffNames = (appointment.staff ?? []).flatMap((member) => (member.fullName ? [member.fullName] : []));

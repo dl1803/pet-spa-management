@@ -43,11 +43,10 @@ const PET = {
   isActive: true,
 };
 
-test("1. buildSpaListParams: trả đúng params cho status", () => {
-  assert.deepEqual(buildSpaListParams("Received"), {
+test("1. buildSpaListParams: yêu cầu toàn bộ lịch được phân trong ngày cửa hàng", () => {
+  assert.deepEqual(buildSpaListParams(TODAY), {
     type: "Spa",
-    status: "Received",
-    page: 1,
+    date: TODAY,
     pageSize: 100,
   });
 });
@@ -98,7 +97,7 @@ test("5. groupSpaAppointments: lọc đúng trạng thái hôm nay và ngày sau
     [[confirmed, received, inProgress, completed, cancelled, pending, tomorrowReceived, tomorrowConfirmed]],
     TODAY,
   );
-  assert.deepEqual(groups.today.map((a) => a.appointmentId), ["a1", "a2", "a3"]);
+  assert.deepEqual(groups.today.map((a) => a.appointmentId), ["a1", "a2", "a3", "a4", "a5", "a6"]);
   assert.deepEqual(groups.upcoming.map((a) => a.appointmentId), ["a8"]);
 });
 

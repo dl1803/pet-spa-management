@@ -7,8 +7,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { HistoryPhotos } from "@/features/history/components/history-photos";
 import { getErrorMessage } from "@/lib/api/errors";
 import type { Appointment, AppointmentDetail } from "@/lib/api/types";
-import { formatAppointmentCode, formatDate, formatShortDate, formatTime, formatTimeRange } from "@/lib/format";
+import { formatAppointmentCode, formatDate, formatMoney, formatShortDate, formatTime, formatTimeRange } from "@/lib/format";
+import { PAYMENT_KIND_LABELS, PAYMENT_METHOD_LABELS, PAYMENT_STATUS_LABELS } from "@/lib/labels";
 import { useAppointment, useAppointmentPhotos } from "@/lib/queries/appointments";
+import { useAppointmentPayments } from "@/lib/queries/payments";
 import { countNights } from "@/lib/time";
 
 type HistoryView = {
@@ -54,6 +56,7 @@ export function HistoryCard({ appointment }: HistoryCardProps) {
   const view = getHistoryView(detail.data ?? appointment);
   // Ảnh nhỏ Trước/Sau chỉ có ở lịch spa; cũng tải khi thẻ hiện ra.
   const photos = useAppointmentPhotos(appointment.appointmentId, { enabled: appointment.type === "Spa" });
+  const payments = useAppointmentPayments(appointment.appointmentId, { enabled: true, isPolling: false });
 
   return (
     <Card>
@@ -69,7 +72,7 @@ export function HistoryCard({ appointment }: HistoryCardProps) {
               <span className="text-xs text-muted">{formatAppointmentCode(appointment.appointmentId)}</span>
               <StatusBadge status={appointment.status} />
             </div>
-            {view.title && <div className="mt-1 font-semibold">{view.title}</div>}
+            {view.title && <div className="mt-1 font-bold">{view.title}</div>}
             {detail.isLoading && <Skeleton className="mt-2 h-4 w-48 rounded-[10px]" />}
             {detail.error !== null && (
               <div className="mt-1 flex items-center gap-2 text-xs leading-5 text-muted">
@@ -84,6 +87,17 @@ export function HistoryCard({ appointment }: HistoryCardProps) {
               </div>
             )}
             {view.note && <div className="mt-1 text-xs leading-5 text-muted">{view.note}</div>}
+            {payments.isPending && <Skeleton className="mt-2 h-4 w-40" />}
+            {payments.isError && <div className="mt-1 text-sm text-muted">
+              Chưa tải được khoản thanh toán.{" "}
+              <button type="button" className="underline" onClick={() => void payments.refetch()}>Thử lại</button>
+            </div>}
+            {payments.data?.map((payment) => (
+              <p className="mt-1 text-sm text-muted" key={payment.paymentId}>
+                {PAYMENT_KIND_LABELS[payment.kind]} · {formatMoney(payment.amount)} · {PAYMENT_STATUS_LABELS[payment.status]}
+                {payment.status === "Paid" && payment.method && ` · ${PAYMENT_METHOD_LABELS[payment.method]}`}
+              </p>
+            ))}
           </div>
           {appointment.type === "Spa" && (
             <HistoryPhotos

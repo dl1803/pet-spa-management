@@ -1,3 +1,5 @@
+import { getAppointment } from "@/lib/api/endpoints/appointments";
+import { listAppointmentPayments } from "@/lib/api/endpoints/payments";
 import type { AppointmentDetail, Payment } from "@/lib/api/types";
 
 export function isUnpaidStay(payment: Payment) {
@@ -16,4 +18,16 @@ export function collectionHold(payment: Payment, appointment: AppointmentDetail)
   }
   const dueStatus = { Spa: "Completed", Stay: "Confirmed", LateFee: "InStay" } as const;
   return appointment.status === dueStatus[payment.kind] ? null : "Lịch không còn ở bước thu khoản này.";
+}
+
+export async function checkCounterPayment(selected: Payment): Promise<string | null> {
+  const [appointment, payments] = await Promise.all([
+    getAppointment(selected.appointmentId),
+    listAppointmentPayments(selected.appointmentId),
+  ]);
+  const hold = collectionHold(selected, appointment);
+  if (hold) return hold;
+  const current = payments.find((payment) => payment.paymentId === selected.paymentId);
+  return current?.status === "Unpaid" && current.amount === selected.amount ? null
+    : "Khoản thanh toán đã thay đổi. Vui lòng kiểm tra lại trước khi thu.";
 }

@@ -54,13 +54,16 @@ export function describeNoStep(status: AppointmentStatus): string {
 export function getStatusLockReasons(step: SpaStatusStep, appointment: AppointmentDetail, photos: Photo[]): string[] {
   if (step.action === "start") {
     const reasons: string[] = [];
-    if (pickPhoto(photos, "Before") === null) reasons.push(STATUS_MESSAGES.beforePhotoRequired);
+    if (!(appointment.hasValidBeforePhoto ?? (pickPhoto(photos, "Before") !== null))) reasons.push(STATUS_MESSAGES.beforePhotoRequired);
     if (appointment.pendingCostConfirmation?.status === "Pending") reasons.push(STATUS_MESSAGES.costConfirmationPending);
     return reasons;
   }
   const services = appointment.services ?? [];
   const allDone = services.length > 0 && services.every((service) => service.isDone);
-  return allDone && pickPhoto(photos, "After") !== null ? [] : [STATUS_MESSAGES.completionRequired];
+  const reasons: string[] = [];
+  if (!allDone || !pickPhoto(photos, "After")) reasons.push(STATUS_MESSAGES.completionRequired);
+  if (appointment.pendingCostConfirmation?.status === "Pending") reasons.push(STATUS_MESSAGES.costConfirmationPending);
+  return reasons;
 }
 
 export function buildStatusSuccessMessage(step: SpaStatusStep, appointment: AppointmentDetail): string {

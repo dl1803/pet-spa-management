@@ -1,4 +1,5 @@
-import { skipToken, useQueries, useQuery } from "@tanstack/react-query";
+import { skipToken, useQuery } from "@tanstack/react-query";
+import { collectPages } from "@/lib/api/pagination";
 import { CAGE_PAGE_SIZE, getAssignedCage, listCages, type ListCagesParams } from "@/lib/api/endpoints/cages";
 
 export { CAGE_PAGE_SIZE };
@@ -22,25 +23,13 @@ export function useAssignedCage(id: string | null) {
 // enabled = false thì không tải (màn chỉ cần chuồng khi lịch có cageId).
 export function useCages(options?: { enabled?: boolean }) {
   return useQuery({
-    queryKey: cageKeys.list(CAGE_LIST_PARAMS),
-    queryFn: () => listCages(CAGE_LIST_PARAMS),
+    queryKey: [...cageKeys.all, "all-pages"],
+    queryFn: () => collectPages((page) => listCages({ page, pageSize: CAGE_PAGE_SIZE }), (cage) => cage.cageId),
     enabled: options?.enabled,
   });
 }
 
 export function useCageCodes(cageIds: readonly (string | null | undefined)[]) {
-  const firstPage = useCages({ enabled: cageIds.some(Boolean) }).data;
-  const codes = new Map(firstPage?.items.map(({ cageId, code }) => [cageId, code]));
-  const needsMore = firstPage && cageIds.some((id) => id && !codes.has(id));
-  const remaining = needsMore ? Math.ceil(firstPage.total / firstPage.pageSize) - 1 : 0;
-  const pages = useQueries({
-    queries: Array.from({ length: remaining }, (_, index) => {
-      const params = { page: index + 2, pageSize: CAGE_PAGE_SIZE };
-      return { queryKey: cageKeys.list(params), queryFn: () => listCages(params) };
-    }),
-  });
-  for (const page of pages) {
-    for (const { cageId, code } of page.data?.items ?? []) codes.set(cageId, code);
-  }
-  return codes;
+  const cages = useCages({ enabled: cageIds.some(Boolean) }).data;
+  return new Map(cages?.map(({ cageId, code }) => [cageId, code]));
 }

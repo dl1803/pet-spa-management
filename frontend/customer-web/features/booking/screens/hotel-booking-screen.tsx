@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { Alert } from "@/components/feedback/alert";
 import { ErrorAlert } from "@/components/feedback/error-alert";
@@ -25,7 +25,6 @@ import {
   CHECK_OUT_NOT_AFTER_MESSAGE,
   describeAvailable,
   EMPTY_HOTEL_STAY_VALUES,
-  findHotelPricingRow,
   getInitialPetId,
   getStay,
   getStayKey,
@@ -41,7 +40,7 @@ import { formatDayAndTime } from "@/lib/format";
 import { useCreateHotelAppointment } from "@/lib/queries/appointments";
 import { useHotelAvailability, useHotelPricing } from "@/lib/queries/hotel";
 import { usePets } from "@/lib/queries/pets";
-import { ROUTES } from "@/lib/routes";
+import { ROUTES, withQuery } from "@/lib/routes";
 import { buildStoreDateTime, getStoreDateKey } from "@/lib/time";
 
 const DESCRIPTION = "Bé ở chuồng riêng hợp loài và kích cỡ, có thức ăn do cửa hàng chuẩn bị. Lưu trú không kèm dịch vụ spa.";
@@ -116,6 +115,8 @@ function HotelBookingForm({ pets }: HotelBookingFormProps) {
   const searchParams = useSearchParams();
   const { showSuccess } = useToast();
   const [todayKey] = useState(() => getStoreDateKey(new Date()));
+  const requestedPet = searchParams.get("petId");
+  const previousRequest = useRef<string | null>(null);
   const [isBookingLocked, setIsBookingLocked] = useState(false);
 
   const {
@@ -135,6 +136,18 @@ function HotelBookingForm({ pets }: HotelBookingFormProps) {
       ...EMPTY_HOTEL_STAY_VALUES,
     },
   });
+
+  // Next.js giữ form khi sang màn thêm hồ sơ. Đồng bộ petId mới khi khách quay về.
+  useEffect(() => {
+    if (!requestedPet) {
+      previousRequest.current = null;
+      return;
+    }
+    if (previousRequest.current === requestedPet || !pets.some((item) => item.petId === requestedPet)) return;
+    previousRequest.current = requestedPet;
+    if (getValues("petId") === requestedPet) return;
+    setValue("petId", requestedPet);
+  }, [getValues, pets, requestedPet, setValue]);
 
   const petId = useWatch({ control, name: "petId" });
   const checkInDate = useWatch({ control, name: "checkInDate" });
@@ -187,7 +200,7 @@ function HotelBookingForm({ pets }: HotelBookingFormProps) {
             title="Chưa có thú cưng"
             description="Thêm hồ sơ cho bé để xem giá đúng nhóm kích cỡ và bắt đầu đặt lịch."
             action={
-              <ButtonLink href={ROUTES.petCreate} variant="secondary">
+              <ButtonLink href={withQuery(ROUTES.petCreate, { returnTo: ROUTES.hotelBooking })} variant="secondary">
                 <Icon name="plus" />
                 Thêm thú cưng
               </ButtonLink>
@@ -236,7 +249,6 @@ function HotelBookingForm({ pets }: HotelBookingFormProps) {
       ? { nights: availability.nights, estimatedAmount: availability.estimatedAmount }
       : null;
 
-  const rate = pricingQuery.data ? findHotelPricingRow(pricingQuery.data.pricing, pet) : null;
   const lateFeePerBlock = pricingQuery.data?.lateFeePerBlock ?? 0;
 
   const lockReason = isBookingLocked
@@ -279,7 +291,7 @@ function HotelBookingForm({ pets }: HotelBookingFormProps) {
           <div className="flex flex-col gap-4">
             <Card>
               <CardHeader title="Chọn thú cưng">
-                <LinkButton href={ROUTES.petCreate}>
+                <LinkButton href={withQuery(ROUTES.petCreate, { returnTo: ROUTES.hotelBooking })}>
                   <Icon name="plus" className="size-3.5" />
                   Thêm thú cưng
                 </LinkButton>
@@ -300,7 +312,7 @@ function HotelBookingForm({ pets }: HotelBookingFormProps) {
 
             <Alert tone="neutral" icon="info">
               Muốn tắm hoặc cắt tỉa cho bé trong thời gian lưu trú? Hãy{" "}
-              <Link href={ROUTES.spaBooking} className="font-semibold text-lagoon hover:text-lagoon-700">
+              <Link href={withQuery(ROUTES.spaBooking, { petId })} className="font-semibold text-lagoon hover:text-lagoon-700">
                 đặt lịch spa riêng
               </Link>
               .
@@ -309,7 +321,6 @@ function HotelBookingForm({ pets }: HotelBookingFormProps) {
 
           <HotelBookingSummary
             pet={pet}
-            rate={rate}
             lateFeePerBlock={lateFeePerBlock}
             checkInText={toDayAndTime(checkInDate, checkInTime)}
             checkOutText={toDayAndTime(checkOutDate, checkOutTime)}
