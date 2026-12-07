@@ -3,6 +3,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
+import { useHydrated } from "@/lib/auth/use-hydrated";
 import { Alert } from "@/components/feedback/alert";
 import { ErrorAlert } from "@/components/feedback/error-alert";
 import { AuthLayout } from "@/components/layout/auth-layout";
@@ -29,6 +30,7 @@ import { useSession } from "@/lib/auth/session-context";
 import { validatePasswordRequired } from "@/lib/validation";
 
 export function LoginScreen() {
+  const hydrated = useHydrated();
   const router = useRouter();
   const searchParams = useSearchParams();
   const { signIn } = useSession();
@@ -56,10 +58,9 @@ export function LoginScreen() {
   return (
     <AuthLayout
       heading="Bắt đầu ca làm việc."
-      description="Lễ tân tiếp nhận, thu tiền, trả bé. Nhân viên spa xem lịch được phân công, chụp ảnh và cập nhật tiến độ. Mỗi người chỉ thấy đúng phần việc của mình."
-      species={["Dog", "Rabbit"]}
+      description="Dùng tài khoản lễ tân hoặc nhân viên spa do cửa hàng cấp."
     >
-      <h1 className="text-[26px] leading-[34px]">Đăng nhập</h1>
+      <h1>Đăng nhập nhân viên</h1>
       <p className="mt-1 text-muted">Tài khoản do quản lý cửa hàng cấp.</p>
 
       {sessionExpired && error === null && (
@@ -76,37 +77,39 @@ export function LoginScreen() {
           <ErrorAlert error={error} className="mt-4" />
         ))}
 
-      <form onSubmit={handleSubmit(onSubmit)} noValidate className="mt-6 flex flex-col gap-4">
-        <Field id="login-phone" label="Số điện thoại" error={errors.phone?.message}>
-          {(control) => (
-            <Input
-              {...control}
-              prefixIcon="phone"
-              type="tel"
-              inputMode="tel"
-              autoComplete="username"
-              {...register("phone", { validate: validateLoginPhone })}
-            />
-          )}
-        </Field>
+      <form method="post" onSubmit={handleSubmit(onSubmit)} noValidate className="mt-6">
+        <fieldset disabled={!hydrated} className="flex min-w-0 flex-col gap-4">
+          <Field id="login-phone" label="Số điện thoại" error={errors.phone?.message}>
+            {(control) => (
+              <Input
+                {...control}
+                prefixIcon="phone"
+                type="tel"
+                inputMode="tel"
+                autoComplete="username"
+                {...register("phone", { validate: validateLoginPhone })}
+              />
+            )}
+          </Field>
 
-        <Field id="login-password" label="Mật khẩu" error={errors.password?.message}>
-          {(control) => (
-            <Input
-              {...control}
-              prefixIcon="key"
-              type="password"
-              autoComplete="current-password"
-              {...register("password", { validate: validatePasswordRequired })}
-            />
-          )}
-        </Field>
+          <Field id="login-password" label="Mật khẩu" error={errors.password?.message}>
+            {(control) => (
+              <Input
+                {...control}
+                prefixIcon="key"
+                type="password"
+                autoComplete="current-password"
+                {...register("password", { validate: validatePasswordRequired })}
+              />
+            )}
+          </Field>
 
-        <Button type="submit" size="lg" block loading={isPending}>
-          Đăng nhập
-        </Button>
+          <Button type="submit" size="lg" block loading={isPending}>
+            Đăng nhập
+          </Button>
 
-        <p className="text-center text-xs text-muted">Không đăng nhập được? Liên hệ quản lý cửa hàng.</p>
+          <p className="text-center text-xs text-muted">Không đăng nhập được? Liên hệ quản lý cửa hàng.</p>
+        </fieldset>
       </form>
     </AuthLayout>
   );

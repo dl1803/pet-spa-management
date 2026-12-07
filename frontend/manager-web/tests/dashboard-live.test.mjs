@@ -4,7 +4,6 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
-  BUFFER_MINUTES,
   buildLiveSnapshot,
   DASHBOARD_PAGE_SIZE,
   keepHotelStoreDay,
@@ -16,7 +15,7 @@ import { DashboardScreen } from "../features/dashboard/screens/dashboard-screen.
 import { ApiError } from "../lib/api/errors.ts";
 import { appointmentKeys } from "../lib/queries/appointments.ts";
 import { cageKeys } from "../lib/queries/cages.ts";
-import { paymentKeys } from "../lib/queries/payments.ts";
+import { confirmedStayKey, paymentKeys } from "../lib/queries/payments.ts";
 import { STAFF_PAGE_SIZE, staffKeys } from "../lib/queries/staff.ts";
 
 const DAY_KEY = "2026-11-27";
@@ -104,7 +103,7 @@ test("keepHotelStoreDay: giữ lịch nhận hoặc trả đúng ngày cửa hà
   assert.deepEqual(keepHotelStoreDay(items, DAY_KEY).map((x) => x.appointmentId), ["h-in", "h-out"]);
 });
 
-test("buildLiveSnapshot: ghép chi tiết nhân viên, dữ liệu chuồng/lưu trú/thanh toán thật, chỉ shifts rỗng", () => {
+test("buildLiveSnapshot: ghép chi tiết nhân viên, dữ liệu chuồng/lưu trú/thanh toán thật, ca làm và thời gian dọn dẹp thật", () => {
   const detailA1 = {
     ...A1,
     staff: [{ staffId: STAFF_HANH.staffId, fullName: STAFF_HANH.fullName, isHolding: true }],
@@ -112,6 +111,8 @@ test("buildLiveSnapshot: ghép chi tiết nhân viên, dữ liệu chuồng/lưu
   const snapshot = buildLiveSnapshot({
     now: "2026-11-27T10:15:00+07:00",
     staff: [STAFF_HANH, STAFF_QUYEN, STAFF_AN],
+    shifts: MOCK_DASHBOARD.shifts,
+    bufferMinutes: 19,
     pendingCounts: { spa: 2, hotel: 1 },
     spaItems: [A1, A3],
     details: [detailA1],
@@ -120,8 +121,8 @@ test("buildLiveSnapshot: ghép chi tiết nhân viên, dữ liệu chuồng/lưu
     unpaidPayments: MOCK_DASHBOARD.unpaidPayments,
   });
 
-  assert.equal(snapshot.bufferMinutes, BUFFER_MINUTES);
-  assert.deepEqual(snapshot.shifts, []);
+  assert.equal(snapshot.bufferMinutes, 19);
+  assert.deepEqual(snapshot.shifts, MOCK_DASHBOARD.shifts);
   assert.equal(snapshot.spaToday[0], detailA1);
   assert.equal(snapshot.spaToday[1], A3);
   assert.equal(snapshot.hotelAppointments, MOCK_DASHBOARD.hotelAppointments);
@@ -163,7 +164,7 @@ test("DashboardScreen lỗi: 500 hiện role alert và Thử lại; 403 hiện k
   assert.ok(html403.includes("Bạn không có quyền xem trang này"));
 });
 
-test("DashboardScreen thành công: vẽ tiến độ spa, số liệu và giữ khối mô phỏng", () => {
+test("DashboardScreen thành công: vẽ tiến độ spa, số liệu và ca làm thật", () => {
   const detailA1 = {
     ...A1,
     staff: [{ staffId: STAFF_HANH.staffId, fullName: STAFF_HANH.fullName, isHolding: true }],
@@ -176,7 +177,7 @@ test("DashboardScreen thành công: vẽ tiến độ spa, số liệu và giữ
   const html = renderScreen((client) => {
     client.setQueryData(
       appointmentKeys.dashboardSpaToday,
-      { dateKey: DAY_KEY, items: [A1, A2, A3, A4] },
+      { dateKey: DAY_KEY, total: 4, items: [A1, A2, A3, A4] },
       { updatedAt: UPDATED_AT },
     );
     client.setQueryData(
@@ -214,6 +215,10 @@ test("DashboardScreen thành công: vẽ tiến độ spa, số liệu và giữ
       },
       { updatedAt: UPDATED_AT },
     );
+    client.setQueryData(["config"], { settings: { "Booking.BufferMinutes": 19 } }, { updatedAt: UPDATED_AT });
+    client.setQueryData(["work-shifts", "day", DAY_KEY], [{ shiftId: "s1", staffId: STAFF_HANH.staffId,
+      shiftStart: DAY_KEY + "T09:00:00+07:00", shiftEnd: DAY_KEY + "T17:00:00+07:00" }], { updatedAt: UPDATED_AT });
+    client.setQueryData(confirmedStayKey, new Set(MOCK_DASHBOARD.hotelAppointments.filter(a => a.status === "Confirmed").map(a => a.appointmentId)), { updatedAt: UPDATED_AT });
     client.setQueryData(appointmentKeys.detail(A1.appointmentId), detailA1, { updatedAt: UPDATED_AT });
     client.setQueryData(appointmentKeys.detail(A2.appointmentId), detailA2, { updatedAt: UPDATED_AT });
   });
@@ -223,6 +228,18 @@ test("DashboardScreen thành công: vẽ tiến độ spa, số liệu và giữ
   assert.ok(html.includes("Chưa phân công"));
   assert.ok(html.includes("Spa 2, lưu trú 1. Cần bạn xử lý"));
   assert.ok(html.includes("1 đang làm, 0 đã tiếp nhận, 1 chờ đến"));
-  assert.ok(!html.includes("data-shift"));
+  assert.ok(html.includes("Lịch spa hôm nay: 4"));
+  assert.ok(html.includes("data-shift") && html.includes("Dọn dẹp 19 phút"));
   assert.ok(html.includes("Chuồng đang chứa") && html.includes("3 / 11") && html.includes("Xem tất cả"));
+});
+
+test("Lỗi ca làm chỉ ảnh hưởng biểu đồ, vẫn xem được số lịch đang chờ", () => {
+  const markup = renderScreen((client) => {
+    for (const type of ["Spa","Hotel"]) client.setQueryData(appointmentKeys.dashboardPendingCount(type), { items: [], total: 2 });
+    const key = ["work-shifts", "day", new Intl.DateTimeFormat("en-CA", {timeZone: "Asia/Ho_Chi_Minh"}).format(new Date())];
+    const shift = client.getQueryCache().build(client, { queryKey: key });
+    shift.setState({ ...shift.state, status: "error", error: http(500, "INTERNAL_ERROR", "error") });
+  });
+  assert.ok(markup.includes("Spa 2, lưu trú 2"));
+  assert.ok(markup.includes("Thử lại"));
 });

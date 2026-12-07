@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { PetAvatar } from "@/components/domain/pet-avatar";
+import { PetGlyph } from "@/components/domain/pet-avatar";
 import { PawLogo } from "@/components/icons";
 import type { Species } from "@/lib/api/types";
 
@@ -14,33 +14,32 @@ type AuthLayoutProps = {
 export function AuthLayout({ heading, description, species, children }: AuthLayoutProps) {
   return (
     <main className="grid min-h-screen flex-1 grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] max-[980px]:grid-cols-1">
-      <div className="relative flex flex-col overflow-hidden bg-lagoon px-14 py-12 text-white max-[980px]:hidden">
-        <span aria-hidden="true" className="pointer-events-none absolute -right-20 -top-20 size-[360px] rounded-full bg-white/[0.06]" />
-        <span aria-hidden="true" className="pointer-events-none absolute right-[60px] top-[120px] size-40 rounded-full bg-apricot/[0.18]" />
+      <div className="relative flex flex-col overflow-hidden bg-oat px-[clamp(32px,4vw,64px)] py-12 text-ink max-[980px]:hidden">
+        <span aria-hidden="true" className="pointer-events-none absolute top-[14%] right-[9%] h-[min(36%,330px)] w-[51%] rounded-panel bg-hero bg-[url(/petspa-portrait.webp)] bg-cover bg-[center_38%] max-[1100px]:right-[7%]" />
         <div className="relative flex items-center gap-2.5 whitespace-nowrap text-base font-bold">
-          <span className="relative grid size-[34px] shrink-0 place-items-center rounded-[11px] bg-white after:absolute after:-right-[3px] after:-top-[3px] after:size-[11px] after:rounded-full after:border-2 after:border-lagoon after:bg-apricot after:content-['']">
-            <PawLogo className="size-5 fill-lagoon" />
+          <span className="grid size-[34px] shrink-0 place-items-center rounded-control bg-lagoon">
+            <PawLogo className="size-5 fill-white" />
           </span>
           <span>
             Spa thú cưng
-            <small className="block text-[11px] font-medium leading-[14px] text-[#A9D9DC]">
+            <small className="block text-[11px] font-medium leading-[14px] text-muted">
               Chăm sóc và lưu trú cho chó, mèo, thỏ, chuột lang
             </small>
           </span>
         </div>
-        <h2 className="relative mt-auto max-w-[460px] text-[34px] font-bold leading-[42px] tracking-[-0.02em]">
+        <h2 className="relative mt-auto max-w-[16ch] text-balance font-display text-[clamp(32px,3.2vw,47px)] leading-[1.14] font-bold tracking-[-0.045em]">
           {heading}
         </h2>
-        <p className="relative mt-3.5 max-w-[420px] text-[15px] leading-6 text-[#C9E9EB]">{description}</p>
-        <div className="relative mt-8 flex gap-3">
+        <p className="relative mt-4 max-w-[44ch] text-[15px] leading-relaxed text-muted">{description}</p>
+        <div aria-hidden="true" className="relative mt-8 flex gap-3 text-lagoon">
           {species.map((item) => (
-            <span key={item} className="rounded-[22px] shadow-[0_0_0_4px_rgba(255,255,255,0.12)]">
-              <PetAvatar species={item} size="lg" />
+            <span key={item} className="grid size-[72px] place-items-center">
+              <PetGlyph species={item} className="size-12" />
             </span>
           ))}
         </div>
       </div>
-      <div className="flex items-center justify-center bg-white px-8 py-12 max-[640px]:px-4">
+      <div className="flex items-center justify-center bg-white px-8 py-12 max-[640px]:px-5">
         <div className="w-full max-w-[400px]">{children}</div>
       </div>
     </main>

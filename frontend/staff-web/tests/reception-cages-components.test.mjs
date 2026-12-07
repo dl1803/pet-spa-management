@@ -15,7 +15,7 @@ const byCode = (code) => cages.find((cage) => cage.code === code);
 const RETURN_HREF = "/tra-thu-cung?appointmentId=a1000000-0000-4000-8000-000000000008";
 
 test("CageCard chuồng trống: mã, nhãn Trống, loài và nhóm, nền kẻ sọc, không có thú cưng", () => {
-  const html = render(h(CageCard, { cage: byCode("A1"), returnHref: null }));
+  const html = render(h(CageCard, { cage: byCode("A1"), returnHref: null, returnTiming: null }));
   assert.match(html, /^<li /);
   assert.match(html, />A1<\/span>/);
   assert.match(html, />Trống<\/span>/);
@@ -25,35 +25,44 @@ test("CageCard chuồng trống: mã, nhãn Trống, loài và nhóm, nền kẻ
 });
 
 test("CageCard đang chứa, chưa đến hạn trả: tên, loài và chủ, giờ trả dự kiến kèm ngày, không có nút", () => {
-  const html = render(h(CageCard, { cage: byCode("A2"), returnHref: null }));
+  const html = render(h(CageCard, { cage: byCode("A2"), returnHref: null, returnTiming: null }));
   assert.match(html, />Đang chứa<\/span>/);
   assert.match(html, />Bơ<\/div>/);
   assert.match(html, /Chó\. Chủ: Trương Hoài Nam/);
   assert.match(html, /Trả dự kiến 17:00, 09\/11/);
   assert.match(html, /border-\[#A6D3D7\]/);
   assert.doesNotMatch(html, /border-apricot|<a |Trả hôm nay/);
-  const guineaPig = render(h(CageCard, { cage: byCode("D2"), returnHref: null }));
+  const guineaPig = render(h(CageCard, { cage: byCode("D2"), returnHref: null, returnTiming: null }));
   assert.match(guineaPig, /Chuột lang\. Chủ: Lý Thảo/);
   assert.match(guineaPig, /Trả dự kiến 10:00, 11\/11/);
 });
 
 test("CageCard trả trong hôm nay: viền cam, giờ trả, nút Trả thú cưng dẫn tới lịch của thú cưng", () => {
-  const html = render(h(CageCard, { cage: byCode("B1"), returnHref: RETURN_HREF }));
+  const html = render(h(CageCard, { cage: byCode("B1"), returnHref: RETURN_HREF, returnTiming: "today" }));
   assert.match(html, /border-apricot/);
   assert.match(html, /Trả hôm nay 18:00/);
   assert.match(html, new RegExp(`<a (?=[^>]*href="${RETURN_HREF.replace("?", "\\?")}")(?=[^>]*aria-label="Trả thú cưng Tuyết")[^>]*>Trả thú cưng</a>`));
   assert.doesNotMatch(html, /Trả dự kiến/);
-  const withoutAppointment = render(h(CageCard, { cage: byCode("B1"), returnHref: "/tra-thu-cung" }));
-  assert.match(withoutAppointment, /href="\/tra-thu-cung"/);
+  const withoutAppointment = render(h(CageCard, { cage: byCode("B1"), returnHref: null, returnTiming: "today" }));
+  assert.match(withoutAppointment, /href="\/tra-thu-cung"[^>]*>Xem lịch đến hạn trả<\/a>/);
+  assert.match(withoutAppointment, /Trả hôm nay 18:00/);
+  assert.doesNotMatch(withoutAppointment, /aria-label="Trả thú cưng Tuyết"/);
+});
+
+test("CageCard quá ngày: hiện hạn trả và giữ liên kết trả thú cưng", () => {
+  const html = render(h(CageCard, { cage: byCode("B1"), returnHref: RETURN_HREF, returnTiming: "overdue" }));
+  assert.match(html, /Quá ngày trả/);
+  assert.doesNotMatch(html, /Trả hôm nay/);
+  assert.ok(html.includes(RETURN_HREF));
 });
 
 test("CageCard ngừng sử dụng: nhãn, nền xám, ghi chú không tính vào sức chứa, không có thú cưng", () => {
-  const html = render(h(CageCard, { cage: byCode("A4"), returnHref: null }));
+  const html = render(h(CageCard, { cage: byCode("A4"), returnHref: null, returnTiming: null }));
   assert.match(html, />Ngừng sử dụng<\/span>/);
   assert.match(html, /bg-\[#F1F4F5\]/);
   assert.match(html, /Không tính vào sức chứa/);
   assert.doesNotMatch(html, /Chủ:|<a /);
-  const inactiveWithOccupant = render(h(CageCard, { cage: { ...byCode("A4"), occupant: byCode("B1").occupant }, returnHref: null }));
+  const inactiveWithOccupant = render(h(CageCard, { cage: { ...byCode("A4"), occupant: byCode("B1").occupant }, returnHref: null, returnTiming: null }));
   assert.doesNotMatch(inactiveWithOccupant, /Chủ:/);
 });
 

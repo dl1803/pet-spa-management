@@ -7,7 +7,7 @@ export function AppointmentTypeLabel({ type, nights }: { type: AppointmentType; 
   const label = APPOINTMENT_TYPE_LABELS[type];
   return (
     <span className="inline-flex items-center gap-1.5 text-[13px] font-medium">
-      <Icon name={type === "Spa" ? "droplet" : "bed"} className={`size-3.5 ${type === "Spa" ? "text-lagoon" : "text-[#6A5BC4]"}`} />
+      <Icon name={type === "Spa" ? "droplet" : "bed"} className={`size-3.5 ${type === "Spa" ? "text-lagoon" : "text-st-received"}`} />
       {nights === undefined ? label : `${label}, ${nights} đêm`}
     </span>
   );

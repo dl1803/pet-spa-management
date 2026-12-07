@@ -2,6 +2,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime.js";
+import { PathParamsContext, SearchParamsContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime.js";
+import { StaffAppointmentDetailScreen } from "../features/appointments/screens/staff-appointment-detail-screen.tsx";
+import { appointmentKeys } from "../lib/queries/appointments.ts";
+import { petKeys } from "../lib/queries/pets.ts";
 import { ApiError } from "../lib/api/errors.ts";
 import { AppointmentDetailHeader } from "../features/spa-appointments/components/appointment-detail-header.tsx";
 import { PetProfileCard } from "../features/spa-appointments/components/pet-profile-card.tsx";
@@ -187,4 +193,28 @@ test("PetProfileCard: render đúng theo trạng thái pet, pending, error", () 
   );
   assert.ok(errorHtml.includes('role="alert"'));
   assert.ok(errorHtml.includes("Có lỗi xảy ra, vui lòng thử lại sau."));
+});
+
+test("SW-03 hiển thị dịch vụ, vòng đời, khách, phân công và khoản tiền cho NVS; thu tiền/sửa hồ sơ dành cho LT", () => {
+  const record = { ...appointment("Completed"), customerName: "Chủ của Mít",
+    staff: [{ staffId: "s1", fullName: "Mai Spa" }], services: [{ serviceId: "sv", name: "Gội lông", isDone: true }] };
+  const client = new QueryClient();
+  client.setQueryData(appointmentKeys.detail(record.appointmentId), record);
+  client.setQueryData(petKeys.detail(record.petId), PET);
+  client.setQueryData(appointmentKeys.payments(record.appointmentId), [{
+    paymentId: "pay", appointmentId: record.appointmentId, kind: "Spa", amount: 80000, status: "Unpaid",
+  }]);
+  const h = React.createElement;
+  const renderRole = (receptionist) => renderToStaticMarkup(
+    h(QueryClientProvider, { client }, h(AppRouterContext.Provider, { value: {} },
+      h(PathParamsContext.Provider, { value: { appointmentId: record.appointmentId } },
+        h(SearchParamsContext.Provider, { value: new URLSearchParams() }, h(StaffAppointmentDetailScreen, { receptionist }))))));
+  const staff = renderRole(false);
+  for (const label of ["Chủ của Mít", "Mai Spa", "Gội lông", "Trạng thái lịch hẹn", "Khoản spa", "Chỉ xem"]) {
+    assert.ok(staff.includes(label), label);
+  }
+  assert.doesNotMatch(staff, /Thu tiền tại quầy|Sửa hồ sơ/);
+  const reception = renderRole(true);
+  assert.match(reception, /Thu tiền tại quầy/);
+  assert.match(reception, /Sửa hồ sơ/);
 });

@@ -16,7 +16,7 @@ export function FilterChip({ active, onClick, icon, count, children }: FilterChi
       type="button"
       aria-pressed={active}
       onClick={onClick}
-      className={`inline-flex h-[34px] cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-[13px] font-medium ${
+      className={`inline-flex h-[34px] cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-label border px-3.5 text-[13px] font-medium ${
         active ? "border-ink bg-ink text-white" : "border-line bg-white text-ink hover:border-[#A9C6CB]"
       }`}
     >

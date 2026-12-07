@@ -36,13 +36,17 @@ function setError(client, queryKey, error) {
   query.setState({ ...query.state, status: "error", fetchStatus: "idle", error, errorUpdatedAt: Date.now() });
 }
 
-function renderView({ page, listError, pets = {}, petErrors = {}, suggestions = {}, type = "all", requestedId = null } = {}) {
+function renderView({ page, listError, pets = {}, petErrors = {}, suggestions = {}, linkedAppointment, type = "all", requestedId = null } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retryOnMount: false } } });
   if (page !== undefined) client.setQueryData(appointmentKeys.list(PENDING_PARAMS), page);
   if (listError !== undefined) setError(client, appointmentKeys.list(PENDING_PARAMS), listError);
+  if (linkedAppointment) client.setQueryData(appointmentKeys.detail(linkedAppointment.appointmentId), linkedAppointment);
   for (const [petId, pet] of Object.entries(pets)) client.setQueryData(petKeys.detail(petId), pet);
   for (const [petId, error] of Object.entries(petErrors)) setError(client, petKeys.detail(petId), error);
-  for (const [appointmentId, data] of Object.entries(suggestions)) client.setQueryData(appointmentKeys.suggestions(appointmentId), data);
+  for (const [appointmentId, data] of Object.entries(suggestions)) {
+    const appointment = [mochi, may].find((item) => item.appointmentId === appointmentId);
+    client.setQueryData(appointmentKeys.suggestions(appointmentId, appointment.updatedAt), data);
+  }
   return renderToStaticMarkup(
     React.createElement(
       QueryClientProvider,
@@ -114,6 +118,14 @@ test("lịch spa đang chọn: hiện vùng nhân viên từ đề xuất thật
   assert.ok(html.includes("Xác nhận lịch hẹn"));
 });
 
+test("lịch đổi giờ lấy đề xuất theo phiên bản mới và không tái dùng đề xuất cũ", () => {
+  const moved = { ...mochi, slotStart: "2026-10-06T15:00:00+07:00", updatedAt: "2026-10-05T08:30:00+07:00" };
+  const html = renderView({ page: pageOf([moved]), suggestions: { [MOCHI_ID]: mochiSuggestions } });
+  assert.ok(html.includes("15:00 – 16:00"));
+  assert.ok(html.includes("Đang tải đề xuất nhân viên…"));
+  assert.ok(!html.includes("Lê Minh Tâm"));
+});
+
 test("lịch lưu trú đang chọn: hiện vùng chuồng từ đề xuất thật và hai nút xác nhận, từ chối", () => {
   const cage = { cageId: "c3", code: "B3", species: "Cat", sizeGroup: "Medium", isActive: true };
   const html = renderView({ page: pageOf([may]), requestedId: MAY_ID, suggestions: { [MAY_ID]: { cage } } });
@@ -171,6 +183,12 @@ test("hồ sơ thú cưng đang tải, lỗi 404 hoặc đã bị gỡ: không c
 test("tổng số lịch lớn hơn số lịch đã tải: có cảnh báo, không giả vờ đã hiển thị đủ", () => {
   const html = renderView({ page: pageOf([mochi], 73), pets: { "p-mochi": mochiPet } });
   assert.ok(html.includes("Có 73 lịch chờ xác nhận, đang hiển thị 1 lịch đầu tiên."));
+});
+
+test("liên kết MW-03 chọn đúng lịch chờ nằm ngoài trang đầu", () => {
+  const html = renderView({ page: pageOf([mochi], 51), requestedId: MAY_ID, linkedAppointment: may });
+  assert.ok(html.includes("Xác nhận lịch lưu trú") || html.includes("Đang tải đề xuất chuồng"));
+  assert.ok(!html.includes("Số nhân viên cần"));
 });
 
 test("danh sách phiếu: mỗi lịch một nút, chỉ lịch đang chọn có aria-current", () => {

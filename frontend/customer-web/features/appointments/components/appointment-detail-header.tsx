@@ -15,7 +15,10 @@ type AppointmentDetailHeaderProps = {
 
 export function AppointmentDetailHeader({ appointment, petName, species }: AppointmentDetailHeaderProps) {
   const title = appointment.type === "Hotel" ? `Lịch lưu trú của ${petName}` : `Lịch spa của ${petName}`;
-  const meta = [`Mã ${formatAppointmentCode(appointment.appointmentId)}`, describeSchedule(appointment)]
+  const meta = [
+    `Mã ${formatAppointmentCode(appointment.appointmentId)}`,
+    describeSchedule(appointment),
+  ]
     .filter(Boolean)
     .join(". ");
 

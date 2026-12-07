@@ -14,7 +14,8 @@ import type { Service, ServiceRequest } from "@/lib/api/types";
 import { useCreateService, useServices, useSetServiceStatus, useUpdateService } from "@/lib/queries/services";
 import { ServiceForm } from "../components/service-form";
 import { ServiceTable } from "../components/service-table";
-import { SLOT_TIMES, countServices } from "../forms";
+import { countServices } from "../forms";
+import { useSlotTimes } from "@/lib/queries/config";
 
 type DrawerState = { mode: "create" } | { mode: "edit"; service: Service } | null;
 
@@ -31,6 +32,7 @@ export function ServicesScreen({ initialDrawer = null, initialStopping = null }:
   const updateService = useUpdateService();
   const setStatus = useSetServiceStatus();
   const [drawer, setDrawer] = useState<DrawerState>(initialDrawer);
+  const { config, slots: slotTimes } = useSlotTimes(drawer !== null);
   const [stopping, setStopping] = useState<Service | null>(initialStopping);
 
   const saving = drawer?.mode === "edit" ? updateService : createService;
@@ -157,14 +159,17 @@ export function ServicesScreen({ initialDrawer = null, initialStopping = null }:
           title={drawer.mode === "edit" ? `Sửa dịch vụ: ${drawer.service.name}` : "Thêm dịch vụ"}
           onClose={closeDrawer}
         >
-          <ServiceForm
+          {config.isError && <div className="p-4"><ErrorAlert error={config.error} /><Button variant="secondary" onClick={() => void config.refetch()}>Thử tải lại mốc giờ</Button></div>}
+          {config.isPending && <p role="status" className="p-4">Đang tải mốc giờ đặt lịch…</p>}
+          {config.isSuccess && slotTimes.length === 0 && <p role="status" className="p-4">Chưa có mốc giờ đặt lịch trong cấu hình.</p>}
+          {config.data && <ServiceForm
             service={drawer.mode === "edit" ? drawer.service : undefined}
-            slotTimes={SLOT_TIMES}
+            slotTimes={slotTimes}
             onSubmit={handleSave}
             onCancel={closeDrawer}
             isSubmitting={saving.isPending}
             submitError={saving.error}
-          />
+          />}
         </Drawer>
       )}
 

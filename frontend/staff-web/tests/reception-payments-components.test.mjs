@@ -29,11 +29,22 @@ function renderWorkspace(rows, appointmentId = null) {
       React.createElement(
         ToastProvider,
         null,
-        React.createElement(PaymentsWorkspace, { data: { rows, confirmerName: MOCK_CONFIRMER_NAME }, appointmentId, todayKey: TODAY }),
+        React.createElement(PaymentsWorkspace, {
+          data: { rows, confirmerName: MOCK_CONFIRMER_NAME }, appointmentId, todayKey: TODAY, onPaymentRecorded() {},
+        }),
       ),
     ),
   );
 }
+
+test("form thu tiền lưu trú bị khóa khi chuồng chưa đủ điều kiện", () => {
+  const html = renderToStaticMarkup(React.createElement(CounterPaymentForm, {
+    row: stay, confirmerName: MOCK_CONFIRMER_NAME, isSubmitting: false, onSubmit() {},
+    blockReason: "Chuồng QA-S1 đang sai nhóm kích cỡ.",
+  }));
+  assert.match(html, /Chuồng QA-S1 đang sai nhóm kích cỡ/);
+  assert.match(html, /<button[^>]*type="submit"[^>]*disabled/);
+});
 
 test("phiếu rút gọn: cuống có số tiền và loại khoản, có tên thú cưng, mô tả và trạng thái chọn", () => {
   const html = renderToStaticMarkup(
@@ -79,7 +90,7 @@ test("tiền mặt: nhận đủ hiện Tiền thối lại; thiếu tiền đ�
   assert.match(short, /Số tiền chưa đủ, chưa thể ghi nhận đã thanh toán\./);
 });
 
-test("chuyển khoản QR: hình QR minh họa, ngân hàng, số tài khoản, nội dung, số tiền đã nhận và ô kiểm tra", () => {
+test("chuyển khoản tại quầy: đối chiếu thủ công, không hiển thị QR hoặc tài khoản mẫu", () => {
   const html = renderToStaticMarkup(
     React.createElement(QrPanel, {
       appointmentId: stay.appointment.appointmentId,
@@ -89,9 +100,8 @@ test("chuyển khoản QR: hình QR minh họa, ngân hàng, số tài khoản, 
       confirmRegistration: registration("bankConfirmed"),
     }),
   );
-  assert.match(html, /role="img" aria-label="Mã QR chuyển khoản \(hình minh họa\)"/);
-  assert.match(html, />Vietcombank<\/dd>/);
-  assert.match(html, />0071 0006 86868<\/dd>/);
+  assert.match(html, /mã QR chính thức của cửa hàng tại quầy/);
+  assert.doesNotMatch(html, /0071 0006 86868|Vietcombank|Mã QR chuyển khoản \(hình minh họa\)/);
   assert.match(html, />LHA2800001<\/dd>/);
   assert.match(html, /Số tiền đã nhận/);
   assert.match(html, /<input id="confirm" type="checkbox"/);

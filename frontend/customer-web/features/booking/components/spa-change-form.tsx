@@ -45,7 +45,7 @@ import { SIZE_GROUP_LABELS, SPECIES_LABELS } from "@/lib/labels";
 import { appointmentKeys } from "@/lib/queries/appointments";
 import { usePets } from "@/lib/queries/pets";
 import { useServices } from "@/lib/queries/services";
-import { spaSlotKeys, useSpaSlots } from "@/lib/queries/spa-slots";
+import { isBookableSpaSlot, spaSlotKeys, useSpaSlots } from "@/lib/queries/spa-slots";
 import { ROUTES, WINDOW_CLOSED_PARAM, WINDOW_CLOSED_VALUE, withQuery } from "@/lib/routes";
 import { getStoreDateKey } from "@/lib/time";
 
@@ -215,6 +215,10 @@ function SpaChangeFormBody({ appointment, pets, services }: SpaChangeFormBodyPro
 
   function onSubmit(values: SpaBookingFormValues) {
     if (isPending || lockReason !== null) return;
+    if (!isBookableSpaSlot(slots, values.date, values.slotTime)) {
+      setValue("slotTime", "");
+      return;
+    }
     mutate({ appointmentId, request: toSpaBookingRequest({ ...values, serviceIds: selectedServiceIds }) });
   }
 
@@ -287,6 +291,7 @@ function SpaChangeFormBody({ appointment, pets, services }: SpaChangeFormBodyPro
                     className="flex flex-col gap-2"
                   >
                     <legend className="sr-only">Dịch vụ</legend>
+                    {applicable.length === 0 && <p className="text-sm text-muted">Chưa có dịch vụ cho loài và nhóm kích cỡ của bé. Bạn có thể chọn thú cưng khác.</p>}
                     {applicable.map(({ service, pricing }, index) => (
                       <ServiceOption
                         key={service.serviceId}

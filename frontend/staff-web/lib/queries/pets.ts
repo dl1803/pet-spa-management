@@ -2,7 +2,7 @@ import { skipToken, useMutation, useQuery, useQueryClient, type QueryClient } fr
 import { toApiError } from "@/lib/api/errors";
 import { createPet, getPet, listPets, updatePet } from "@/lib/api/endpoints/pets";
 
-// Một khách có rất ít thú cưng: lấy tối đa một trang, không phân trang trên giao diện.
+import { collectPages } from "@/lib/api/pagination";
 export const PETS_PAGE_SIZE = 100;
 
 export const petKeys = {
@@ -28,7 +28,7 @@ export function invalidatePets(queryClient: QueryClient, customerId?: string, pe
 export function usePets(customerId: string) {
   return useQuery({
     queryKey: petKeys.list(customerId),
-    queryFn: () => listPets({ customerId, page: 1, pageSize: PETS_PAGE_SIZE }),
+    queryFn: async () => ({ items: await collectPages((page) => listPets({ customerId, page, pageSize: PETS_PAGE_SIZE }), (pet) => pet.petId) }),
   });
 }
 

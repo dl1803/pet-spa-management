@@ -6,7 +6,6 @@ import {
   buildTimelineRows,
   describeUpdatedAt,
   getNowOffset,
-  getShortName,
   isTrackedSpa,
   listOccupiedCages,
   summarizeKpis,
@@ -48,14 +47,9 @@ test("lịch đã hoàn tất hoặc đã hủy và lịch lưu trú không đư
   assert.equal(isTrackedSpa(MOCK_DASHBOARD.hotelAppointments[0]), false);
 });
 
-test("getShortName: từ cuối của họ tên", () => {
-  assert.equal(getShortName("Nguyễn Thị Hạnh"), "Hạnh");
-  assert.equal(getShortName("  Tâm "), "Tâm");
-});
-
 test("buildTimelineRows: 3 nhân viên spa đang hoạt động + hàng Chưa phân công; bỏ lễ tân và người đã vô hiệu hóa", () => {
   const rows = buildTimelineRows(MOCK_DASHBOARD);
-  assert.deepEqual(rows.map((row) => row.label), ["Hạnh", "Quyên", "Tâm", "Chưa phân công"]);
+  assert.deepEqual(rows.map((row) => row.label), [...MOCK_DASHBOARD.staff.slice(0, 3).map((member) => member.fullName), "Chưa phân công"]);
   assert.equal(rows.at(-1).staffId, null);
   assert.deepEqual(rows.map((row) => row.shifts.length), [1, 1, 1, 0]);
   const names = (row) => row.blocks.map((block) => block.petName);
@@ -112,7 +106,7 @@ test("buildTimelineRows: bỏ lịch và ca làm của ngày khác theo múi gi�
 test("summarizeKpis: 4 thẻ khớp UI demo", () => {
   const kpis = summarizeKpis(MOCK_DASHBOARD);
   assert.deepEqual(kpis.pending, { total: 4, caption: "Spa 3, lưu trú 1. Cần bạn xử lý" });
-  assert.deepEqual(kpis.spaToday, { total: 6, caption: "1 đang làm, 2 đã tiếp nhận, 2 chờ đến" });
+  assert.deepEqual(kpis.spaToday, { total: 7, caption: "1 đang làm, 2 đã tiếp nhận, 2 chờ đến" });
   assert.deepEqual(kpis.cages, { occupied: 3, active: 11, caption: "Nhận hôm nay 1, trả hôm nay 1" });
   assert.deepEqual(kpis.unpaid, { count: 2, total: 690000, caption: "690.000đ, đều là tiền lưu trú" });
 });
@@ -127,6 +121,14 @@ test("summarizeKpis: không có dữ liệu thì không báo cần xử lý; kho
   assert.equal(mixed.unpaid.caption, "300.000đ");
 });
 
+test("Lịch spa hôm nay đếm lịch hoàn tất và hủy như danh sách đích", () => {
+  const completed = MOCK_DASHBOARD.spaToday.find((item) => item.status === "Completed");
+  const snapshot = with_({ spaToday: [completed, { ...completed, status: "Cancelled" }] });
+  assert.equal(summarizeKpis(snapshot).spaToday.total, 2);
+  assert.equal(summarizeKpis({ ...snapshot, spaTodayTotal: 101 }).spaToday.total, 101);
+  assert.ok(buildTimelineRows(snapshot).every((row) => row.blocks.length === 0));
+});
+
 test("summarizeKpis: nhận/trả ngày khác hôm nay không được đếm", () => {
   const moved = MOCK_DASHBOARD.hotelAppointments.map((item) => ({
     ...item,
@@ -136,7 +138,7 @@ test("summarizeKpis: nhận/trả ngày khác hôm nay không được đếm", 
   assert.equal(summarizeKpis(with_({ hotelAppointments: moved })).cages.caption, "Nhận hôm nay 0, trả hôm nay 0");
 });
 
-test("buildAttentionItems: 3 mục theo thứ tự chi phí → nhận → trả; chỉ lịch spa có liên kết", () => {
+test("buildAttentionItems: 3 mục theo thứ tự chi phí → nhận → trả; cả spa và lưu trú liên kết chi tiết", () => {
   const items = buildAttentionItems(MOCK_DASHBOARD);
   assert.deepEqual(items.map((item) => item.kind), ["CostConfirmation", "CheckIn", "CheckOut"]);
   assert.equal(items[0].title, "Bông chờ khách xác nhận chi phí");
@@ -146,8 +148,8 @@ test("buildAttentionItems: 3 mục theo thứ tự chi phí → nhận → trả
   assert.equal(items[1].detail, "LH-5F1C0402, chuồng C1. Chưa thu tiền lưu trú.");
   assert.equal(items[2].title, "Tuyết trả lúc 18:00");
   assert.equal(items[2].detail, "LH-5F1C03EB, chuồng B1.");
-  assert.equal(items[1].href, null);
-  assert.equal(items[2].href, null);
+  assert.equal(items[1].href, "/lich-hen/5f1c0402-7e44-4c0a-9d21-0a1b2c3d4e00");
+  assert.equal(items[2].href, "/lich-hen/5f1c03eb-7e44-4c0a-9d21-0a1b2c3d4e00");
 });
 
 test("buildAttentionItems: nhận hôm nay đã thu tiền thì không cần chú ý; yêu cầu chi phí đã xử lý thì không hiện", () => {

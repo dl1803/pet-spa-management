@@ -35,7 +35,7 @@ export function StaffAssignmentPanel({ suggestions, selectedStaffIds, onSelected
         </span>
       </div>
       <p className="mb-3 text-xs text-muted">
-        Hệ thống đề xuất theo thứ tự: có ca làm phủ khung giờ, đang rảnh, ít lịch nhất trong 30 ngày qua.
+        Trong số nhân viên có ca phủ khung giờ và đang rảnh, hệ thống ưu tiên người có ít lịch được phân công gần đây.
         Bạn có thể đổi người khác.
       </p>
       {choices.length === 0 && (

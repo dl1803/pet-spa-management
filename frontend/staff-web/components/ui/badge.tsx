@@ -16,9 +16,9 @@ export type BadgeTone = keyof typeof toneClass;
 export function Badge({ tone, children }: { tone: BadgeTone; children: ReactNode }) {
   return (
     <span
-      className={`inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-xs font-semibold leading-none ${toneClass[tone]}`}
+      className={`inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-label px-2.5 text-xs font-semibold leading-none ${toneClass[tone]}`}
     >
-      <span aria-hidden="true" className="size-1.5 rounded-full bg-current opacity-75" />
+      <span aria-hidden="true" className="size-1.5 rounded-label bg-current opacity-75" />
       {children}
     </span>
   );

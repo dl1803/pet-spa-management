@@ -8,11 +8,11 @@ type ButtonStyleProps = {
 };
 
 const baseClass =
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-[10px] border font-semibold leading-none transition-colors disabled:border-transparent disabled:bg-[#E5ECEE] disabled:text-[#869AA0] max-[640px]:whitespace-normal max-[640px]:text-center max-[640px]:leading-[18px]";
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-control border font-semibold leading-none transition-colors duration-120 ease-standard disabled:border-transparent disabled:bg-disabled disabled:text-disabled-ink max-[640px]:whitespace-normal max-[640px]:text-center max-[640px]:leading-[18px]";
 
 const variantClass = {
   primary: "border-transparent bg-lagoon text-white not-disabled:hover:bg-lagoon-700",
-  secondary: "border-lagoon bg-white text-lagoon-700 not-disabled:hover:bg-lagoon-25",
+  secondary: "border-control bg-white text-lagoon-700 not-disabled:hover:bg-lagoon-25",
   ghost: "border-transparent bg-transparent text-ink not-disabled:hover:bg-line-soft",
   // Nút hành động nguy hiểm không đặc, ví dụ “Từ chối”.
   danger: "border-danger bg-white text-danger not-disabled:hover:bg-danger-50",
@@ -22,7 +22,7 @@ const variantClass = {
 
 const sizeClass = {
   sm: "min-h-[34px] px-3 text-[13px]",
-  md: "min-h-10 px-4 text-sm",
+  md: "min-h-[42px] px-4 text-sm",
   lg: "min-h-12 px-[22px] text-[15px]",
 };
 

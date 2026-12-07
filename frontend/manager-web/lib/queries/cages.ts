@@ -1,3 +1,4 @@
+import { readAllPages } from "@/lib/pagination";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createCage, listCages, setCageStatus, updateCage, type ListCagesParams } from "@/lib/api/endpoints/cages";
 import type { CageCreateRequest, CageUpdateRequest } from "@/lib/api/types";
@@ -20,11 +21,22 @@ export function useCages(options?: {
 }) {
   return useQuery({
     queryKey: cageKeys.list(CAGE_LIST_PARAMS),
-    queryFn: () => listCages(CAGE_LIST_PARAMS),
+    queryFn: ({ signal }) => readAllPages((page) => listCages({ ...CAGE_LIST_PARAMS, page }, signal)),
     enabled: options?.enabled,
     refetchInterval: options?.refetchInterval,
     refetchIntervalInBackground: options?.refetchIntervalInBackground,
   });
+}
+
+// Các phiên bản API cũ chỉ trả cageId trên lịch hẹn.
+export function useAppointmentCageCodes(ids: string[]) {
+  const cages = useCages({ enabled: ids.length > 0 });
+  return {
+    codes: new Map(cages.data?.items.map((cage) => [cage.cageId, cage.code])),
+    isPending: ids.length > 0 && cages.isPending,
+    isError: ids.length > 0 && cages.isError,
+    retry: cages.refetch,
+  };
 }
 
 // Làm mới danh sách chuồng và lịch hẹn liên quan (đề xuất, tổng quan) từ server kể cả khi lỗi 404/409

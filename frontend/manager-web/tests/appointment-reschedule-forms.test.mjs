@@ -156,13 +156,16 @@ test("các hàm validation: bắt buộc, mốc ngoài SLOT_TIMES, quá khứ, n
   assert.equal(validateSpaDate(""), RESCHEDULE_MESSAGES.dateRequired);
   assert.equal(validateSpaDate("2026-11-25"), null);
 
-  assert.equal(validateSpaTime(""), RESCHEDULE_MESSAGES.timeRequired);
-  assert.equal(validateSpaTime("08:00"), RESCHEDULE_MESSAGES.slotTimeInvalid);
-  assert.equal(validateSpaTime("09:00"), null);
+  const configuredSlots = ["09:00", "14:30"];
+  assert.equal(validateSpaTime("", configuredSlots), RESCHEDULE_MESSAGES.timeRequired);
+  assert.equal(validateSpaTime("16:00", configuredSlots), RESCHEDULE_MESSAGES.slotTimeInvalid);
+  assert.equal(validateSpaTime("09:00", configuredSlots), null);
+  assert.equal(validateSpaTime("14:30", configuredSlots), null);
 
   // Mốc quá khứ
   assert.equal(validateSpaSlotInFuture("2020-01-01", "09:00"), RESCHEDULE_MESSAGES.inPast);
   assert.equal(validateSpaSlotInFuture("2099-01-01", "09:00"), null);
+  assert.equal(validateSpaSlotInFuture("2020-01-01", "14:30"), RESCHEDULE_MESSAGES.inPast);
 
   assert.equal(validateHotelCheckInInFuture("2020-01-01", "09:00"), RESCHEDULE_MESSAGES.inPast);
   assert.equal(validateHotelCheckInInFuture("2099-01-01", "09:00"), null);

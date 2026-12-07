@@ -3,18 +3,13 @@ import { createServer } from "node:http";
 import test, { after, before } from "node:test";
 import { apiClient } from "../lib/api/client.ts";
 import { ApiError } from "../lib/api/errors.ts";
+import { confirmHotelHandoff, HotelHandoffBlocked } from "../features/reception-check-in/hotel-handoff.ts";
 import {
   checkInAppointment,
   checkInHotelAppointment,
   respondCostConfirmation,
   weightCheckAppointment,
 } from "../lib/api/endpoints/appointments.ts";
-import {
-  forgetPendingCostConfirmation,
-  getRememberedPendingCostConfirmation,
-  rememberPendingCostConfirmation,
-  toPendingCostConfirmation,
-} from "../lib/queries/pending-cost-confirmation.ts";
 
 const APPOINTMENT_ID = "1031a003-0000-4000-8000-000000000003";
 const NEEDS_CONFIRMATION = {
@@ -27,6 +22,7 @@ const NEEDS_CONFIRMATION = {
 
 const requests = [];
 let nextResponse = { status: 200, body: null };
+let routeResponse;
 let originalBaseURL;
 const originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
 
@@ -41,13 +37,14 @@ const server = createServer((request, response) => {
       contentType: request.headers["content-type"] ?? null,
       body: Buffer.concat(chunks),
     });
-    response.statusCode = nextResponse.status;
-    if (nextResponse.body === null) {
+    const result = routeResponse ? routeResponse(url, request.method) : nextResponse;
+    response.statusCode = result.status;
+    if (result.body === null) {
       response.end();
       return;
     }
-    response.setHeader("Content-Type", nextResponse.status >= 400 ? "application/problem+json" : "application/json");
-    response.end(JSON.stringify(nextResponse.body));
+    response.setHeader("Content-Type", result.status >= 400 ? "application/problem+json" : "application/json");
+    response.end(JSON.stringify(result.body));
   });
 });
 
@@ -71,6 +68,52 @@ function reply(status, body = null) {
 }
 
 const jsonBody = (request) => JSON.parse(request.body.toString("utf8"));
+
+test("Bàn giao đọc lại lịch, hồ sơ, thanh toán và mọi trang chuồng trước khi POST", async (t) => {
+  const appointment = { appointmentId: APPOINTMENT_ID, type: "Hotel", status: "Confirmed", plannedCheckIn: new Date().toISOString(), petId: "pet", cageId: "assigned", sizeGroup: "Large", actualWeightKg: 26 };
+  const pet = { petId: "pet", name: "Rin", species: "Dog" };
+  const cage = { cageId: "assigned", code: "L2", species: "Dog", sizeGroup: "Large", isActive: true };
+  const payment = { kind: "Stay", status: "Paid" };
+  const shown = { appointment, pet, cage, stay: { payment, rate: null } };
+  let latestAppointment = appointment;
+  let latestCage = cage;
+  let latestPayment = payment;
+  let cageLookupStatus = 200;
+  const pages = [];
+  routeResponse = (url, method) => {
+    if (url.pathname.endsWith("/check-in") && method === "POST") return { status: 200, body: { status: "InStay" } };
+    if (url.pathname.endsWith("/payments")) return { status: 200, body: [latestPayment] };
+    if (url.pathname.endsWith("/pets/pet")) return { status: 200, body: pet };
+    if (url.pathname.endsWith("/cages")) {
+      const page = Number(url.searchParams.get("page"));
+      pages.push(page);
+      return { status: cageLookupStatus, body: { page, pageSize: 100, total: 101, items: page === 1 ? [{ ...cage, cageId: "other" }] : [latestCage] } };
+    }
+    return { status: 200, body: latestAppointment };
+  };
+  t.after(() => { routeResponse = undefined; });
+  const posts = () => requests.filter((request) => request.method === "POST").length;
+  requests.length = 0;
+  latestCage = { ...cage, sizeGroup: "Medium" };
+  await assert.rejects(() => confirmHotelHandoff(shown), (err) => err instanceof HotelHandoffBlocked && /nhóm Vừa.*nhóm Lớn/.test(err.message));
+  latestCage = cage;
+  latestAppointment = { ...appointment, cageId: "replacement" };
+  await assert.rejects(() => confirmHotelHandoff(shown), HotelHandoffBlocked);
+  latestAppointment = { ...appointment, plannedCheckIn: new Date(Date.now() + 90 * 60_000).toISOString() };
+  await assert.rejects(() => confirmHotelHandoff(shown), (err) => err instanceof HotelHandoffBlocked && /Có thể tiếp nhận từ/.test(err.message));
+  latestAppointment = appointment;
+  latestPayment = { ...payment, status: "Unpaid" };
+  await assert.rejects(() => confirmHotelHandoff(shown), HotelHandoffBlocked);
+  latestPayment = payment;
+  cageLookupStatus = 503;
+  await assert.rejects(() => confirmHotelHandoff(shown), ApiError);
+  assert.equal(posts(), 0);
+  cageLookupStatus = 200;
+  pages.length = 0;
+  assert.deepEqual(await confirmHotelHandoff(shown), { status: "InStay" });
+  assert.deepEqual(pages, [1, 2]);
+  assert.equal(posts(), 1);
+});
 
 test("checkInAppointment gửi POST /check-in với { actualWeightKg } và trả kết quả đối chiếu", async () => {
   const body = { status: "Received", weightCheck: NEEDS_CONFIRMATION };
@@ -152,28 +195,4 @@ test("lỗi 400 của /check-in trả ApiError VALIDATION_ERROR kèm câu chi ti
     () => checkInAppointment({ appointmentId: APPOINTMENT_ID, request: { actualWeightKg: 1000 } }),
     (error) => error instanceof ApiError && error.status === 400 && error.detail === "Cân nặng thực tế phải nhỏ hơn 1000 kg.",
   );
-});
-
-test("toPendingCostConfirmation: chỉ NEEDS_CONFIRMATION đủ trường mới tạo yêu cầu chờ", () => {
-  assert.deepEqual(toPendingCostConfirmation(11.2, NEEDS_CONFIRMATION), {
-    actualWeightKg: 11.2,
-    newSizeGroup: "Medium",
-    oldAmount: 150000,
-    newAmount: 200000,
-    status: "Pending",
-    expiresAt: NEEDS_CONFIRMATION.expiresAt,
-  });
-  assert.equal(toPendingCostConfirmation(9, { result: "OK" }), null);
-  assert.equal(toPendingCostConfirmation(9, { result: "PRICE_DECREASED", newSizeGroup: "Small", oldAmount: 2, newAmount: 1 }), null);
-  assert.equal(toPendingCostConfirmation(9, { result: "NEEDS_CONFIRMATION", newSizeGroup: "Medium" }), null);
-  assert.equal(toPendingCostConfirmation(9, { ...NEEDS_CONFIRMATION, oldAmount: null }), null);
-});
-
-test("bộ nhớ yêu cầu xác nhận: nhớ theo mã lịch, bỏ qua kết quả không cần xác nhận, quên khi được yêu cầu", () => {
-  rememberPendingCostConfirmation("a", 11.2, NEEDS_CONFIRMATION);
-  rememberPendingCostConfirmation("b", 9, { result: "OK" });
-  assert.equal(getRememberedPendingCostConfirmation("a")?.newAmount, 200000);
-  assert.equal(getRememberedPendingCostConfirmation("b"), null);
-  forgetPendingCostConfirmation("a");
-  assert.equal(getRememberedPendingCostConfirmation("a"), null);
 });

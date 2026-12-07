@@ -4,8 +4,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ServiceForm } from "../features/services/components/service-form.tsx";
 import { ApiError } from "../lib/api/errors.ts";
-import { SLOT_TIMES } from "../features/services/forms.ts";
-import { MOCK_SERVICES } from "./fixtures/services.ts";
+import { MOCK_SERVICES, SLOT_TIMES } from "./fixtures/services.ts";
 
 const noop = () => {};
 const count = (html, pattern) => (html.match(pattern) ?? []).length;

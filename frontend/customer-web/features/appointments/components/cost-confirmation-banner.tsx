@@ -15,7 +15,7 @@ type CountdownProps = {
 };
 
 // Đếm ngược theo hạn của backend. Về 0 chỉ kích hoạt tải lại dữ liệu, không tự hủy lịch ở web.
-function Countdown({ expiresAt, onExpire }: CountdownProps) {
+export function CostCountdown({ expiresAt, onExpire }: CountdownProps) {
   const [nowMs, setNowMs] = useState(() => Date.now());
   const remaining = getRemainingSeconds(expiresAt, nowMs);
   const isExpired = remaining === 0;
@@ -40,7 +40,7 @@ function Countdown({ expiresAt, onExpire }: CountdownProps) {
       role="timer"
       aria-live="off"
       aria-label="Thời gian còn lại để phản hồi"
-      className="inline-flex items-center gap-1 rounded-full bg-ink px-2.5 py-0.5 text-[13px] font-semibold tabular-nums text-white"
+      className="inline-flex items-center gap-1 rounded-label bg-ink px-2.5 py-0.5 text-[13px] font-semibold tabular-nums text-white"
     >
       <Icon name="timer" className="size-3.5" />
       {formatCountdown(remaining)}
@@ -79,9 +79,9 @@ export function CostConfirmationBanner({
   const fromGroup = currentSizeGroup === null ? "sang nhóm" : `từ nhóm ${SIZE_GROUP_LABELS[currentSizeGroup]} sang nhóm`;
 
   return (
-    <section aria-labelledby={titleId} className="rounded-2xl border border-[#F1D9A2] bg-apricot-50 p-5">
+    <section aria-labelledby={titleId} className="rounded-panel border border-warning-line bg-apricot-50 p-5">
       <div className="flex flex-wrap items-center gap-4">
-        <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-xl bg-apricot text-white">
+        <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-control bg-apricot-100 text-ink">
           <Icon name="scale" className="size-6" />
         </span>
         <div className="min-w-0 flex-1 basis-[320px]">
@@ -89,7 +89,7 @@ export function CostConfirmationBanner({
             <h2 id={titleId} className="text-[16px] leading-6">
               Cần bạn xác nhận chi phí mới
             </h2>
-            <Countdown key={confirmation.expiresAt} expiresAt={confirmation.expiresAt} onExpire={onExpire} />
+            <CostCountdown key={confirmation.expiresAt} expiresAt={confirmation.expiresAt} onExpire={onExpire} />
           </div>
           <p className="mt-1 leading-[22px]">
             {petName} nặng <b className="font-semibold">{formatWeight(confirmation.actualWeightKg)}</b> khi cân tại cửa hàng

@@ -87,7 +87,7 @@ export function ServiceCatalogSection() {
             value: item,
             label: (
               <>
-                <PetGlyph species={item} className="size-5" />
+                <PetGlyph species={item} className="size-5 max-[360px]:hidden" />
                 {SPECIES_LABELS[item]}
               </>
             ),

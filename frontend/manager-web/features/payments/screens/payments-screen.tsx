@@ -13,11 +13,12 @@ import { Pager } from "@/components/ui/pager";
 import { isForbiddenError } from "@/lib/api/errors";
 import type { CounterPaymentRequest } from "@/lib/api/types";
 import { formatMoney } from "@/lib/format";
-import { usePayments, useRecordCounterPayment, useUnpaidPayments } from "@/lib/queries/payments";
+import { useConfirmedStayIds, usePayments, useRecordCounterPayment, useUnpaidPayments } from "@/lib/queries/payments";
 import { ROUTES, withQuery } from "@/lib/routes";
 import { CounterPaymentDialog } from "../components/counter-payment-dialog";
 import { PaymentFilters } from "../components/payment-filters";
 import { PaymentsTable } from "../components/payments-table";
+import { checkCounterPayment, isUnpaidStay } from "../collection";
 import {
   PAYMENT_PAGE_SIZE,
   filterPageRows,
@@ -50,7 +51,7 @@ function paymentsHref({ status, kind, method, page }: PaymentsView) {
 export function PaymentsScreen() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { showSuccess } = useToast();
+  const { showSuccess, showError } = useToast();
   const [recording, setRecording] = useState<PaymentRow | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
 
@@ -62,9 +63,13 @@ export function PaymentsScreen() {
   const list = usePayments({ status: status === "all" ? undefined : status, page: requestedPage, pageSize: PAYMENT_PAGE_SIZE });
   const unpaidList = useUnpaidPayments();
   const recordPayment = useRecordCounterPayment();
+  const hasSummaryStays = unpaidList.data?.items.some(isUnpaidStay) === true;
+  const stays = useConfirmedStayIds(hasSummaryStays || list.data?.items.some(isUnpaidStay) === true);
+  const confirmedStays = stays.isError ? undefined : stays.data;
 
   // Thẻ số liệu và số trên chip lấy từ các khoản chưa thanh toán, không phụ thuộc bộ lọc hay trang (MW-10 vùng 1).
-  const unpaid = unpaidList.data ? summarizeUnpaidPage(unpaidList.data) : null;
+  const unpaid = unpaidList.data && (!hasSummaryStays || confirmedStays)
+    ? summarizeUnpaidPage(unpaidList.data, confirmedStays) : null;
 
   // Trang vượt quá số trang hiện có thì lùi về trang cuối. Chỉ xét dữ liệu của chính trang đang yêu cầu, không xét dữ liệu giữ tạm.
   const pageData = list.data && !list.isPlaceholderData ? list.data : undefined;
@@ -83,6 +88,15 @@ export function PaymentsScreen() {
   async function handleRecord(request: CounterPaymentRequest) {
     if (!recording) return;
     const { paymentId, amount } = recording;
+    const hold = await checkCounterPayment(recording);
+    if (hold) {
+      setRecording(null);
+      showError(hold);
+      if (isUnpaidStay(recording)) void stays.refetch();
+      void list.refetch();
+      void unpaidList.refetch();
+      return;
+    }
     await recordPayment.mutateAsync({ paymentId, request });
     setRecording(null);
     showSuccess(`Đã ghi nhận thanh toán ${formatMoney(amount)}`);
@@ -144,7 +158,7 @@ export function PaymentsScreen() {
             }
           />
         ) : (
-          <PaymentsTable rows={rows} onRecord={setRecording} />
+          <PaymentsTable rows={rows} confirmedStays={confirmedStays} onRecord={setRecording} />
         )}
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line-soft px-4 py-3">
@@ -176,14 +190,14 @@ export function PaymentsScreen() {
       <div className="grid grid-cols-3 gap-4 max-[860px]:grid-cols-1">
         <KpiTile
           icon="hourglass"
-          label="Chưa thanh toán"
+          label="Khoản chưa thu theo lịch"
           value={unpaid ? String(unpaid.count) : "–"}
           caption={
             unpaid
               ? unpaid.isPartial
                 ? `${formatMoney(unpaid.total)}, tính trên ${unpaid.loaded} khoản mới nhất`
                 : formatMoney(unpaid.total)
-              : unpaidList.isPending
+              : unpaidList.isPending || (hasSummaryStays && stays.isPending)
                 ? "Đang tải…"
                 : "Không tải được số liệu"
           }
@@ -196,11 +210,17 @@ export function PaymentsScreen() {
           status={status}
           kind={kind}
           method={method}
-          unpaidCount={unpaid?.count}
+          unpaidCount={unpaidList.data?.total}
           onStatusChange={(next) => navigate({ status: next })}
           onKindChange={(next) => navigate({ kind: next })}
           onMethodChange={(next) => navigate({ method: next })}
         />
+        {stays.isError && (
+          <div className="flex flex-wrap items-center gap-2 px-4 py-2" role="status">
+            Chưa đối chiếu được trạng thái lịch lưu trú.
+            <Button variant="secondary" onClick={() => void stays.refetch()}>Thử lại</Button>
+          </div>
+        )}
         {renderBody()}
       </Card>
 

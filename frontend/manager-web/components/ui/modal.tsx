@@ -42,9 +42,11 @@ export function Modal({ icon, tone = "teal", title, description, onClose, fallba
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const fallbackTarget = fallbackFocusRef?.current;
     if (dialog && !dialog.open) {
+      // Chọn đích focus khi mở để tránh chạm rồi rời ô nhập đầu tiên trước khi người dùng thao tác.
+      const initialFocus = dialog.querySelector<HTMLElement>("[data-initial-focus]");
+      initialFocus?.setAttribute("autofocus", "");
       dialog.showModal();
-      // Design-System 4.1: focus nút đầu chân hộp thoại khi mở; trình duyệt chỉ tự chọn phần tử đầu tiên theo thứ tự cây.
-      dialog.querySelector<HTMLElement>("[data-initial-focus]")?.focus();
+      initialFocus?.removeAttribute("autofocus");
     }
     return () => {
       dialog?.close();
@@ -72,10 +74,10 @@ export function Modal({ icon, tone = "teal", title, description, onClose, fallba
         backdropPressed.current = false;
         if (shouldClose) onClose();
       }}
-      className="m-auto w-[480px] max-w-[calc(100%-32px)] animate-dialog-in rounded-2xl border-0 bg-white p-0 text-ink shadow-pop backdrop:bg-ink/40"
+      className="m-auto w-[480px] max-w-[calc(100%-32px)] animate-dialog-in rounded-panel border-0 bg-white p-0 text-ink shadow-pop backdrop:bg-ink/40"
     >
       <div className="flex items-start gap-3.5 px-6 pt-6">
-        <span className={`grid size-12 shrink-0 place-items-center rounded-xl ${ICON_TONE_CLASS[tone]}`}>
+        <span className={`grid size-12 shrink-0 place-items-center rounded-surface ${ICON_TONE_CLASS[tone]}`}>
           <Icon name={icon} className="size-6" />
         </span>
         <div className="min-w-0">

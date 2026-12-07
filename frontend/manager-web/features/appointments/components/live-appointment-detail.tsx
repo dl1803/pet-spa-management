@@ -6,14 +6,14 @@ import { ForbiddenState } from "@/components/feedback/forbidden-state";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { LiveAppointmentHeader } from "@/features/appointments/components/live-appointment-header";
-import { LiveEvidencePhotos } from "@/features/appointments/components/live-evidence-photos";
-import { LiveStatusUpdate } from "@/features/appointments/components/live-status-update";
+import { VisitDetail } from "@/features/appointments/components/hotel-visit-detail";
+import { appointmentListReturnHref } from "@/features/appointments/list";
 import { isForbiddenError, toApiError } from "@/lib/api/errors";
 import { formatAppointmentCode } from "@/lib/format";
 import { useAppointment } from "@/lib/queries/appointments";
 import { ROUTES } from "@/lib/routes";
 
-export function LiveAppointmentDetail({ appointmentId }: { appointmentId: string }) {
+export function LiveAppointmentDetail({ appointmentId, listSearch }: { appointmentId: string; listSearch?: string }) {
   const { data, error, isPending, refetch } = useAppointment(appointmentId);
 
   if (isPending && data === undefined) {
@@ -35,8 +35,8 @@ export function LiveAppointmentDetail({ appointmentId }: { appointmentId: string
           title="Không tìm thấy lịch hẹn"
           description="Lịch hẹn không tồn tại hoặc đã bị thay đổi."
           action={
-            <Link href={ROUTES.dashboard} className="font-semibold text-lagoon-700 underline">
-              Về trang tổng quan
+            <Link href={listSearch !== undefined ? appointmentListReturnHref(listSearch) : ROUTES.dashboard} className="font-semibold text-lagoon-700 underline">
+              {listSearch !== undefined ? "Về danh sách lịch hẹn" : "Về trang tổng quan"}
             </Link>
           }
         />
@@ -58,14 +58,13 @@ export function LiveAppointmentDetail({ appointmentId }: { appointmentId: string
 
   return (
     <div className="flex flex-col gap-5">
-      <p className="text-[13px] text-muted">Lịch hẹn › {formatAppointmentCode(data.appointmentId)}</p>
+      <p className="text-[13px] text-muted">
+        <Link href={appointmentListReturnHref(listSearch)} className="font-semibold text-lagoon-700 underline">Lịch hẹn</Link>
+        {" › "}{formatAppointmentCode(data.appointmentId)}
+      </p>
       <LiveAppointmentHeader appointment={data} />
-      {data.type === "Spa" && (
-        <div className="grid grid-cols-[minmax(0,1fr)_340px] items-start gap-5 max-[1100px]:grid-cols-1">
-          <LiveEvidencePhotos appointmentId={data.appointmentId} petName={data.petName ?? "thú cưng"} />
-          <LiveStatusUpdate appointment={data} />
-        </div>
-      )}
+      {data.status === "Pending" && <Link className="font-semibold text-lagoon-700 underline" href={ROUTES.pending + "?appointmentId=" + encodeURIComponent(data.appointmentId)}>Xử lý ở Chờ xác nhận</Link>}
+      <VisitDetail appointment={data} />
     </div>
   );
 }

@@ -34,7 +34,7 @@ export function ServiceTable({
     <Card>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[820px] border-collapse">
-          <thead className="bg-mist">
+          <thead className="bg-oat">
             <tr>
               <th scope="col" className={headerClass}>Dịch vụ</th>
               <th scope="col" className={headerClass}>Loài áp dụng</th>

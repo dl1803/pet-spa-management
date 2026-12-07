@@ -55,11 +55,17 @@ function Block({ block }: { block: TimelineBlock }) {
         aria-label={`${summary}. Mở chi tiết ${formatAppointmentCode(block.appointmentId)}`}
         title={summary}
         data-status={block.status}
-        className={`absolute inset-y-2.5 overflow-hidden rounded-lg px-2 py-1 text-xs leading-4 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-lagoon ${BLOCK_CLASS[block.status]}`}
+        className={`group @container absolute inset-y-2.5 grid items-center rounded-label text-xs leading-4 focus-visible:z-20 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-lagoon ${BLOCK_CLASS[block.status]}`}
         style={{ left: `${block.span.left}%`, width: `${block.span.width}%` }}
       >
-        <span className="block truncate font-semibold">{block.petName}</span>
-        <span className="block truncate text-[11px]">{statusLabel}</span>
+        <span aria-hidden="true" className="mx-auto block h-3 w-1 rounded-full bg-current @min-[70px]:hidden" />
+        <span className="hidden min-w-0 px-2 @min-[70px]:block">
+          <span className="block truncate font-semibold">{block.petName}</span>
+          <span className="block truncate text-[11px]">{statusLabel}</span>
+        </span>
+        <span aria-hidden="true" className={`pointer-events-none absolute top-full z-20 hidden w-max max-w-56 rounded-control bg-ink px-2 py-1 text-white group-focus-visible:block group-hover:block ${block.span.left > 50 ? "right-0" : "left-0"}`}>
+          {summary}
+        </span>
       </Link>
     </>
   );
@@ -80,8 +86,8 @@ export function StaffTimeline({ snapshot }: { snapshot: DashboardSnapshot }) {
       </CardHeader>
       <CardBody>
         <div className="overflow-x-auto">
-          <div className="min-w-[720px]">
-            <div className="grid grid-cols-[112px_1fr]">
+          <div className="min-w-[792px]">
+            <div className="grid grid-cols-[184px_1fr]">
               <div />
               <div className="relative h-12" aria-hidden="true">
                 {TIMELINE_HOUR_LABELS.map((label, index) => (
@@ -95,7 +101,7 @@ export function StaffTimeline({ snapshot }: { snapshot: DashboardSnapshot }) {
                 ))}
                 {nowOffset !== null && (
                   <span
-                    className="absolute top-6 -translate-x-1/2 rounded-full bg-ink px-2 py-0.5 text-[11px] font-semibold tabular-nums text-white"
+                    className="absolute top-6 -translate-x-1/2 rounded-label bg-ink px-2 py-0.5 text-[11px] font-semibold tabular-nums text-white"
                     style={{ left: `${nowOffset}%` }}
                   >
                     {formatTime(snapshot.now)}
@@ -105,18 +111,18 @@ export function StaffTimeline({ snapshot }: { snapshot: DashboardSnapshot }) {
             </div>
             <ul aria-label="Tiến độ spa theo nhân viên">
               {rows.map((row) => (
-                <li key={row.staffId ?? "unassigned"} className="grid grid-cols-[112px_1fr] border-t border-line-soft">
+                <li key={row.staffId ?? "unassigned"} className="grid grid-cols-[184px_1fr] border-t border-line-soft">
                   <div className="flex items-center gap-2 pr-2">
                     {row.fullName ? (
                       <>
                         <Avatar name={row.fullName} tone="teal" />
-                        <span className="font-semibold">{row.label}</span>
+                        <span className="min-w-0 break-words py-2 text-[13px] font-semibold">{row.label}</span>
                       </>
                     ) : (
                       <span className="text-[13px] text-muted">{row.label}</span>
                     )}
                   </div>
-                  <div className="relative h-14 border-l border-line-soft" style={GRID_STYLE}>
+                  <div className="relative min-h-14 border-l border-line-soft" style={GRID_STYLE}>
                     {row.shifts.map((shift) => (
                       <span
                         key={`${shift.left}-${shift.width}`}

@@ -1,6 +1,6 @@
 import { toApiError } from "@/lib/api/errors";
 import type { LoginRequest, RegisterRequest } from "@/lib/api/types";
-import { normalizePhone, PHONE_REQUIRED_MESSAGE } from "@/lib/validation";
+import { normalizePhone, PASSWORD_REQUIRED_MESSAGE, PHONE_REQUIRED_MESSAGE } from "@/lib/validation";
 
 export type RegisterFormValues = {
   fullName: string;
@@ -22,6 +22,21 @@ export const REGISTER_SUCCESS_MESSAGE = "Đã tạo tài khoản. Mời bạn đ
 export const DUPLICATE_PHONE_MESSAGE = "Thông tin liên hệ này đã được sử dụng. Hãy đăng nhập hoặc dùng số khác.";
 export const CONFIRM_PASSWORD_REQUIRED_MESSAGE = "Vui lòng nhập lại mật khẩu.";
 export const CONFIRM_PASSWORD_MISMATCH_MESSAGE = "Mật khẩu nhập lại không khớp.";
+export const REGISTER_PASSWORD_HINT = "Ít nhất 6 ký tự, gồm chữ hoa, chữ thường, chữ số và ký tự đặc biệt.";
+
+export function validateRegisterPassword(value: string): true | string {
+  if (!value) return PASSWORD_REQUIRED_MESSAGE;
+  const valid = value.length >= 6 && /[A-Z]/.test(value) && /[a-z]/.test(value)
+    && /[0-9]/.test(value) && /[^a-zA-Z0-9]/.test(value);
+  return valid || "Mật khẩu chưa đáp ứng đủ các yêu cầu trên.";
+}
+
+export function getRegisterPasswordError(error: unknown): string | null {
+  const { status, code, detail } = toApiError(error);
+  if (status !== 400 || code !== "VALIDATION_ERROR" || !detail) return null;
+  if (detail === PASSWORD_REQUIRED_MESSAGE || detail.startsWith("Mật khẩu chưa đạt yêu cầu:")) return detail;
+  return null;
+}
 
 export function validateConfirmPassword(value: string, values: RegisterFormValues): true | string {
   if (value === "") return CONFIRM_PASSWORD_REQUIRED_MESSAGE;

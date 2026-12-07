@@ -13,8 +13,15 @@ const count = (html, pattern) => (html.match(pattern) ?? []).length;
 const render = (component, props) => renderToStaticMarkup(React.createElement(component, props));
 const [cốm, bông, bi] = MOCK_PAYMENTS;
 
+test("Khoản lưu trú của lịch không còn xác nhận vẫn hiện để đối soát và không thể thu", () => {
+  const html = render(PaymentsTable, { rows: [cốm], confirmedStays: new Set(), onRecord: noop });
+  assert.match(html, /250\.000đ/);
+  assert.doesNotMatch(html, /aria-label="Ghi nhận thanh toán /);
+  assert.match(html, /Xem lịch/);
+});
+
 test("PaymentsTable: 6 cột, mã lịch là chữ (không liên kết), chỉ khoản chưa thanh toán có nút Ghi nhận", () => {
-  const html = render(PaymentsTable, { rows: MOCK_PAYMENTS.slice(0, 3), onRecord: noop });
+  const html = render(PaymentsTable, { rows: MOCK_PAYMENTS.slice(0, 3), confirmedStays: new Set([cốm.appointmentId, bông.appointmentId]), onRecord: noop });
   assert.equal(count(html, /<th /g), 6);
   for (const text of ["Lịch hẹn", "Khoản", "Số tiền", "Trạng thái", "Ghi nhận", "Thao tác"]) assert.ok(html.includes(text), text);
   assert.ok(html.includes("LH-5F1C0402") && html.includes("Cốm, Phạm Quốc Huy"));

@@ -54,11 +54,16 @@ export function useAppointments(filter: AppointmentListFilter = {}) {
 }
 
 // GET /appointments/{appointmentId}. appointmentId là null, undefined hoặc rỗng thì không tải (dùng cho thẻ lịch không cần chi tiết).
-export function useAppointment(appointmentId: string | null | undefined) {
+export function useAppointment(appointmentId: string | null | undefined, watchProgress = false) {
   const isValidId = typeof appointmentId === "string" && appointmentId.trim().length > 0;
   return useQuery({
     queryKey: appointmentKeys.detail(appointmentId ?? ""),
     queryFn: isValidId ? () => getAppointment(appointmentId) : skipToken,
+    refetchInterval: (query) => {
+      const status = query.state.data?.status;
+      return watchProgress && (status === "Confirmed" || status === "Received" || status === "InProgress" || status === "InStay")
+        ? 30_000 : false;
+    },
   });
 }
 

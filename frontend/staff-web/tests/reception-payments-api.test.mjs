@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import test, { after, before } from "node:test";
-import { buildDueListParams, buildPricedServices, findHotelRate, isCounterPaymentDue, loadCounterPayments } from "../features/reception-payments/load-payments.ts";
+import { buildDueListParams, buildPricedServices, findHotelRate, isCounterPaymentDue, loadCounterPayments, recordCounterPayment } from "../features/reception-payments/load-payments.ts";
 import { apiClient } from "../lib/api/client.ts";
 import { listAppointmentPayments, payAtCounter } from "../lib/api/endpoints/payments.ts";
 
@@ -38,12 +38,13 @@ const payment = (paymentId, appointmentId, kind, status = "Unpaid", amount = 250
 
 const requests = [];
 let failHotelPricing = false;
+let cageSize = "Small";
 const originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
 let originalBaseURL;
 
 const lists = {
   "Spa|Completed": [appointment(SPA_ID, "Spa", "Completed", PET_DOG)],
-  "Hotel|Confirmed": [appointment(STAY_ID, "Hotel", "Confirmed", PET_CAT, { plannedCheckIn: "2026-11-28T09:00:00+07:00", plannedCheckOut: "2026-11-30T12:00:00+07:00" })],
+  "Hotel|Confirmed": [appointment(STAY_ID, "Hotel", "Confirmed", PET_CAT, { plannedCheckIn: "2026-11-28T09:00:00+07:00", plannedCheckOut: "2026-11-30T12:00:00+07:00", actualWeightKg: 4, cageId: "cage-1" })],
   "Hotel|InStay": [appointment(INSTAY_ID, "Hotel", "InStay", PET_CAT), appointment(PAID_ID, "Hotel", "InStay", PET_CAT)],
 };
 const payments = {
@@ -80,6 +81,8 @@ const server = createServer((incoming, response) => {
       send(200, { ...found, services: [{ serviceId: "s1", name: "Tắm", isDone: true }, { serviceId: "s2", name: "Cắt móng", isDone: true }] });
     } else if (incoming.method === "GET" && (match = pathname.match(/^\/api\/v1\/pets\/([^/]+)$/))) {
       send(200, { petId: match[1], customerId: "c1", name: "Cốm", species: match[1] === PET_DOG ? "Dog" : "Cat", breed: "x", temperament: "Calm", weightKg: 4, sizeGroup: "Small", isActive: true });
+    } else if (incoming.method === "GET" && pathname === "/api/v1/cages") {
+      send(200, { items: [{ cageId: "cage-1", code: "C1", species: "Cat", sizeGroup: cageSize, isActive: true }], total: 1, pageSize: 100 });
     } else if (incoming.method === "GET" && pathname === "/api/v1/hotel/pricing") {
       if (failHotelPricing) send(500, { status: 500, title: "Lỗi" });
       else send(200, { pricing: [{ species: "Cat", sizeGroup: "Small", pricePerNight: 120000, foodPerNight: 30000 }], lateFeePerBlock: 50000 });
@@ -91,7 +94,8 @@ const server = createServer((incoming, response) => {
     } else if (incoming.method === "POST" && pathname === "/api/v1/payments/e1/counter") {
       send(200, { status: "Paid" });
     } else if (incoming.method === "POST" && pathname === "/api/v1/payments/e2/counter") {
-      send(409, { status: 409, code: "AMOUNT_MISMATCH", title: "Xung đột", detail: "Số tiền nhận thấp hơn số tiền phải trả." });
+      if (JSON.parse(raw).receivedAmount === 250000) send(200, { status: "Paid" });
+      else send(409, { status: 409, code: "AMOUNT_MISMATCH", title: "Xung đột", detail: "Số tiền nhận thấp hơn số tiền phải trả." });
     } else {
       send(404, { status: 404, code: "NOT_FOUND", title: "Không tìm thấy" });
     }
@@ -135,6 +139,19 @@ test("payAtCounter: POST /payments/{id}/counter chỉ gửi method và receivedA
   });
 });
 
+test("thu tiền lưu trú kiểm lại chuồng, không POST nếu chuồng không còn phù hợp", async (t) => {
+  t.after(() => { cageSize = "Small"; });
+  const stay = payments[STAY_ID][0];
+  const request = { method: "Cash", receivedAmount: 250000 };
+  requests.length = 0;
+  cageSize = "Large";
+  await assert.rejects(() => recordCounterPayment(stay, request), /nhóm Lớn.*nhóm Nhỏ/);
+  assert.equal(requests.filter(({ method }) => method === "POST").length, 0);
+  cageSize = "Small";
+  assert.deepEqual(await recordCounterPayment(stay, request), { status: "Paid" });
+  assert.equal(requests.filter(({ method }) => method === "POST").length, 1);
+});
+
 test("buildDueListParams: spa Hoàn tất và lưu trú Đã xác nhận lọc theo ngày, lưu trú Đang lưu trú không lọc ngày", () => {
   assert.deepEqual(buildDueListParams("2026-11-28"), [
     { type: "Spa", status: "Completed", date: "2026-11-28", pageSize: 100 },
@@ -170,7 +187,7 @@ test("findHotelRate và buildPricedServices: thiếu dữ liệu thì bỏ phầ
 test("loadCounterPayments: chỉ giữ khoản đến hạn, gắn loài, giá giải thích và người xác nhận", async () => {
   requests.length = 0;
   failHotelPricing = false;
-  const data = await loadCounterPayments("Thu Hà");
+  const data = await loadCounterPayments("Thu Hà", null, "2026-11-09");
   assert.equal(data.confirmerName, "Thu Hà");
   assert.deepEqual(data.rows.map((row) => row.payment.paymentId), ["e1", "e2", "e4"]);
 
@@ -186,8 +203,12 @@ test("loadCounterPayments: chỉ giữ khoản đến hạn, gắn loài, giá g
   const listCalls = requests.filter((item) => item.pathname === "/api/v1/appointments");
   assert.equal(listCalls.length, 3);
   assert.ok(listCalls.every((item) => item.query.pageSize === "100"));
-  assert.match(listCalls[0].query.date, /^\d{4}-\d{2}-\d{2}$/);
-  assert.equal(listCalls[2].query.date, undefined);
+  const dueQueries = new Map(listCalls.map(({ query }) => [`${query.type}|${query.status}`, query]));
+  assert.deepEqual([...dueQueries.keys()].sort(), ["Hotel|Confirmed", "Hotel|InStay", "Spa|Completed"]);
+  const spaDate = dueQueries.get("Spa|Completed").date;
+  assert.equal(spaDate, "2026-11-09");
+  assert.equal(dueQueries.get("Hotel|Confirmed").date, spaDate);
+  assert.equal(dueQueries.get("Hotel|InStay").date, undefined);
   assert.equal(requests.filter((item) => item.method !== "GET").length, 0);
 });
 
@@ -197,4 +218,12 @@ test("loadCounterPayments: lỗi tải giá giải thích không chặn danh sá
   failHotelPricing = false;
   assert.deepEqual(data.rows.map((row) => row.payment.paymentId), ["e1", "e2", "e4"]);
   assert.equal(data.rows[1].hotelRate, null);
+});
+
+test("loadCounterPayments: liên kết từ chi tiết lấy đúng khoản của lịch được chọn", async () => {
+  requests.length = 0;
+  const data = await loadCounterPayments("Thu Hà", SPA_ID);
+  assert.deepEqual(data.rows.map((row) => row.payment.paymentId), ["e1"]);
+  assert.equal(requests.filter((item) => item.pathname === `/api/v1/appointments/${SPA_ID}`).length, 1);
+  assert.equal(requests.filter((item) => item.pathname === "/api/v1/appointments").length, 0);
 });

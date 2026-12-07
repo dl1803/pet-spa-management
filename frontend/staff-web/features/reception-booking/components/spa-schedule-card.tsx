@@ -13,7 +13,7 @@ import {
 import type { Pet, SpaSlots } from "@/lib/api/types";
 
 export const SLOT_ERROR_ID = "reception-spa-slot-error";
-export const DAY_FULL_MESSAGE = "Ngày này đã kín, vui lòng chọn ngày khác.";
+export const DAY_FULL_MESSAGE = "Không còn khung giờ khả dụng, vui lòng chọn ngày khác.";
 export const NEED_SERVICE_MESSAGE = "Chọn ít nhất một dịch vụ để xem khung giờ còn chỗ.";
 
 type SpaScheduleCardProps = {

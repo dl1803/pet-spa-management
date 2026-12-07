@@ -100,10 +100,10 @@ test("describeRecord: khoản chưa thanh toán không có ghi nhận; trực tu
   assert.deepEqual(describeRecord({ ...bankQr, paidAt: null }), { method: "Chuyển khoản QR", detail: null });
 });
 
-test("summarizeUnpaidPage: số khoản lấy từ total của server, tổng tiền cộng trên các khoản đã tải", () => {
+test("Chỉ cộng khoản lưu trú đã đối chiếu trên trang đã tải, kể cả khi còn trang khác", () => {
   const unpaid = MOCK_PAYMENTS.filter((payment) => payment.status === "Unpaid");
-  assert.deepEqual(summarizeUnpaidPage({ page: 1, pageSize: 100, total: 2, items: unpaid }), { count: 2, total: 690000, loaded: 2, isPartial: false });
+  const confirmed = new Set([cốm.appointmentId]);
+  assert.deepEqual(summarizeUnpaidPage({ page: 1, pageSize: 100, total: 2, items: unpaid }, confirmed), { count: 1, total: 250000, loaded: 2, isPartial: false });
   assert.deepEqual(summarizeUnpaidPage({ page: 1, pageSize: 100, total: 0, items: [] }), { count: 0, total: 0, loaded: 0, isPartial: false });
-  // Còn khoản chưa nằm trong trang đã tải: số khoản theo total, tổng tiền chỉ của các khoản đã tải và được đánh dấu một phần.
-  assert.deepEqual(summarizeUnpaidPage({ page: 1, pageSize: 100, total: 130, items: unpaid }), { count: 130, total: 690000, loaded: 2, isPartial: true });
+  assert.deepEqual(summarizeUnpaidPage({ page: 1, pageSize: 100, total: 130, items: unpaid }, confirmed), { count: 1, total: 250000, loaded: 2, isPartial: true });
 });

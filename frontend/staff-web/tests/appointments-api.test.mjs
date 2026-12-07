@@ -1,3 +1,4 @@
+import { loadRecentAppointments } from "../features/reception-customers/recent.ts";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import test, { after, before } from "node:test";
@@ -5,6 +6,7 @@ import { apiClient } from "../lib/api/client.ts";
 import { ApiError, isForbiddenError } from "../lib/api/errors.ts";
 import { getAppointment, listAppointments } from "../lib/api/endpoints/appointments.ts";
 import { appointmentKeys, IN_STAY_LIST_PARAMS } from "../lib/queries/appointments.ts";
+import { loadReceptionAppointments } from "../features/reception-appointments/list.ts";
 
 const requests = [];
 let nextResponse = { status: 200, body: {} };
@@ -23,9 +25,10 @@ const server = createServer((request, response) => {
       query: Object.fromEntries(url.searchParams),
       body: raw === "" ? null : JSON.parse(raw),
     });
-    response.statusCode = nextResponse.status;
-    response.setHeader("Content-Type", nextResponse.status >= 400 ? "application/problem+json" : "application/json");
-    response.end(JSON.stringify(nextResponse.body));
+    const result = typeof nextResponse === "function" ? nextResponse(url.searchParams) : nextResponse;
+    response.statusCode = result.status;
+    response.setHeader("Content-Type", result.status >= 400 ? "application/problem+json" : "application/json");
+    response.end(JSON.stringify(result.body));
   });
 });
 
@@ -78,6 +81,35 @@ test("listAppointments không gửi tham số khi không truyền", async () => 
   ]);
 });
 
+test("lịch lễ tân tải đủ trang theo ngày và giữ mốc trả phòng đúng nửa đêm", async () => {
+  requests.length = 0;
+  const spa = (appointmentId, status) => ({ appointmentId, type: "Spa", status, slotStart: "2026-11-25T10:00:00+07:00" });
+  const hotel = (appointmentId, plannedCheckOut) => ({
+    appointmentId, type: "Hotel", status: "InStay", plannedCheckIn: "2026-11-22T10:00:00+07:00", plannedCheckOut,
+  });
+  const midnight = hotel("midnight", "2026-11-25T00:00:00+07:00");
+  const ongoing = hotel("ongoing", "2026-11-26T10:00:00+07:00");
+  nextResponse = (params) => {
+    const page = Number(params.get("page"));
+    const isPrevious = params.get("date") === "2026-11-24";
+    const items = isPrevious ? [midnight, ongoing] : page === 1
+      ? [...Array.from({ length: 98 }, (_, i) => spa(`done-${i}`, "Completed")), ongoing, spa("day-1", "Pending")]
+      : [spa("day-2", "Confirmed")];
+    return { status: 200, body: { items, page, pageSize: 100, total: isPrevious ? 2 : 101 } };
+  };
+
+  const result = await loadReceptionAppointments("2026-11-25");
+  assert.deepEqual(result.map((item) => item.appointmentId), [
+    "midnight", ...Array.from({ length: 98 }, (_, i) => `done-${i}`), "day-1", "day-2",
+  ]);
+  assert.deepEqual(requests.map(({ query }) => query).sort((a, b) =>
+    a.date.localeCompare(b.date) || Number(a.page) - Number(b.page)), [
+    { date: "2026-11-24", type: "Hotel", page: "1", pageSize: "100" },
+    { date: "2026-11-25", page: "1", pageSize: "100" },
+    { date: "2026-11-25", page: "2", pageSize: "100" },
+  ]);
+});
+
 test("getAppointment('a b/c') gọi GET /api/v1/appointments/a%20b%2Fc và trả chi tiết", async () => {
   const detail = { appointmentId: "a b/c", type: "Spa", customerId: "c1", petId: "p1", status: "Confirmed", sizeGroup: "Small", createdAt: "2026-11-20T00:00:00Z", updatedAt: "2026-11-20T00:00:00Z" };
   reply(200, detail);
@@ -126,4 +158,25 @@ test("appointmentKeys: all, list, detail có đúng cấu trúc", () => {
 
 test("IN_STAY_LIST_PARAMS có đúng tham số lọc lịch Đang lưu trú", () => {
   assert.deepEqual(IN_STAY_LIST_PARAMS, { type: "Hotel", status: "InStay", pageSize: 100 });
+});
+
+
+test("SW-04 lấy năm lịch mới nhất của đúng khách ở nhiều pet, kể cả trang cuối chỉ có một dòng", async () => {
+  requests.length = 0;
+  const rows = (petId, count, startDay) => Array.from({ length: count }, (_, i) => ({
+    appointmentId: `${petId}-${i}`, customerId: "owner", petId,
+    createdAt: new Date(Date.UTC(2026, 10, startDay + i)).toISOString(),
+  }));
+  const byPet = { a: rows("a", 21, 1), b: rows("b", 2, 20) };
+  byPet.b.push({ appointmentId: "other", customerId: "another-owner", createdAt: "2026-12-05T00:00:00Z" });
+  nextResponse = (params) => {
+    const petId = params.get("petId");
+    const page = Number(params.get("page"));
+    const pageSize = Number(params.get("pageSize"));
+    const all = byPet[petId];
+    return { status: 200, body: { page, pageSize, total: all.length, items: all.slice((page - 1) * pageSize, page * pageSize) } };
+  };
+  const recent = await loadRecentAppointments("owner", ["a", "b"]);
+  assert.deepEqual(recent.map((item) => item.appointmentId), ["b-1", "a-20", "b-0", "a-19", "a-18"]);
+  assert.deepEqual(requests.filter(({ query }) => query.petId === "a").map(({ query }) => query.page), ["1", "5", "4"]);
 });

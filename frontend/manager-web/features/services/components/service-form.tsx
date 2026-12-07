@@ -48,6 +48,7 @@ export function ServiceForm({ service, slotTimes, onSubmit, onCancel, isSubmitti
 
   const species = useWatch({ control, name: "species" });
   const rows = useWatch({ control, name: "rows" });
+  const latestStartTime = useWatch({ control, name: "latestStartTime" });
   const problems = findPricingProblems({ species, rows });
 
   const nameId = `${id}-name`;
@@ -96,8 +97,12 @@ export function ServiceForm({ service, slotTimes, onSubmit, onCancel, isSubmitti
               {...register("latestStartTime", {
                 validate: (value) => slotTimes.includes(value) || FORM_MESSAGES.slotTimeInvalid,
               })}
+              value={latestStartTime}
             >
               <option value="" disabled>Chọn mốc giờ</option>
+              {latestStartTime && !slotTimes.includes(latestStartTime) && (
+                <option value={latestStartTime} disabled>{latestStartTime} (không còn trong cấu hình)</option>
+              )}
               {slotTimes.map((time) => (
                 <option key={time} value={time}>{time}</option>
               ))}
@@ -133,7 +138,7 @@ export function ServiceForm({ service, slotTimes, onSubmit, onCancel, isSubmitti
 
       <div className="flex shrink-0 justify-end gap-2.5 border-t border-line px-6 py-4">
         <Button variant="ghost" onClick={onCancel} disabled={isSubmitting}>Hủy bỏ</Button>
-        <Button type="submit" disabled={problems.length > 0 || isSubmitting} aria-busy={isSubmitting || undefined}>
+        <Button type="submit" disabled={!slotTimes.length || problems.length > 0 || isSubmitting} aria-busy={isSubmitting || undefined}>
           {isSubmitting ? "Đang lưu…" : "Lưu dịch vụ"}
         </Button>
       </div>

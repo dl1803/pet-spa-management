@@ -1,5 +1,7 @@
 import { apiClient } from "@/lib/api/client";
+import { PendingAppointmentChanged } from "@/lib/api/errors";
 import type {
+  Appointment,
   AppointmentDetail,
   AppointmentPage,
   AppointmentStatus,
@@ -41,12 +43,12 @@ export async function getHotelSuggestions(appointmentId: string) {
   return data;
 }
 
-// POST /appointments/{id}/confirm (confirmAppointment): lịch spa gửi { staffIds, confirmOutOfShift? }, lịch lưu trú gửi { cageId }; web chỉ cần biết thành công hay lỗi.
+// POST /appointments/{id}/confirm: lịch spa gửi nhân viên, lịch lưu trú gửi chuồng.
 export async function confirmAppointment(appointmentId: string, request: ConfirmSpaRequest | ConfirmHotelRequest): Promise<void> {
   await apiClient.post(`/appointments/${encodeURIComponent(appointmentId)}/confirm`, request);
 }
 
-// POST /appointments/{id}/reject (rejectAppointment): không có body; lịch Chờ xác nhận chuyển Đã hủy, lý do StoreUnable do backend đặt.
+// POST /appointments/{id}/reject: không có body; lịch Chờ xác nhận chuyển Đã hủy với lý do StoreUnable.
 export async function rejectAppointment(appointmentId: string): Promise<void> {
   await apiClient.post(`/appointments/${encodeURIComponent(appointmentId)}/reject`);
 }
@@ -54,7 +56,29 @@ export async function rejectAppointment(appointmentId: string): Promise<void> {
 // GET /appointments/{id} (getAppointment): Quản lý xem lịch của toàn cửa hàng; 403 nếu ngoài phạm vi, 404 nếu không có.
 export async function getAppointment(appointmentId: string) {
   const { data } = await apiClient.get<AppointmentDetail>(`/appointments/${encodeURIComponent(appointmentId)}`);
+  // PendingCostConfirmationResponse chỉ xuất hiện khi còn chờ và không có trường status.
+  const pending = data.pendingCostConfirmation;
+  if (pending && pending.status === undefined) {
+    return { ...data, pendingCostConfirmation: { ...pending, status: "Pending" as const } };
+  }
   return data;
+}
+
+async function ensurePendingAppointmentIsCurrent(appointment: Appointment) {
+  const latest = await getAppointment(appointment.appointmentId);
+  if (latest.status !== "Pending" || latest.updatedAt !== appointment.updatedAt) {
+    throw new PendingAppointmentChanged();
+  }
+}
+
+export async function confirmPendingAppointment(appointment: Appointment, request: ConfirmSpaRequest | ConfirmHotelRequest) {
+  await ensurePendingAppointmentIsCurrent(appointment);
+  await confirmAppointment(appointment.appointmentId, request);
+}
+
+export async function rejectPendingAppointment(appointment: Appointment) {
+  await ensurePendingAppointmentIsCurrent(appointment);
+  await rejectAppointment(appointment.appointmentId);
 }
 
 // PUT /appointments/{id} (updateAppointment): Quản lý đổi lịch Chờ xác nhận hoặc Đã xác nhận khi can thiệp; trạng thái được giữ nguyên.
@@ -76,6 +100,24 @@ export async function listPhotos(appointmentId: string) {
   return data;
 }
 
+export type VisitAction =
+  | { step: "weight-check" | "check-in"; actualWeightKg: number }
+  | { step: "check-in" | "check-out" };
+
+type WeightResult = {
+  result: "OK" | "PRICE_DECREASED" | "NEEDS_CONFIRMATION";
+  oldAmount?: number;
+  newAmount?: number;
+};
+
+export async function updateVisit(appointmentId: string, action: VisitAction) {
+  const path = "/appointments/" + encodeURIComponent(appointmentId) + "/" + action.step;
+  const { data } = "actualWeightKg" in action
+    ? await apiClient.post<{ weightCheck?: WeightResult }>(path, { actualWeightKg: action.actualWeightKg })
+    : await apiClient.post<{ weightCheck?: WeightResult }>(path);
+  return data;
+}
+
 // POST /appointments/{id}/start (startAppointment): lịch spa Đã tiếp nhận → Đang thực hiện; Quản lý được gọi (SpaStaffOrManager). 200 { status: "InProgress" }.
 export async function startAppointment(appointmentId: string) {
   const { data } = await apiClient.post<StatusResult>(`/appointments/${encodeURIComponent(appointmentId)}/start`);
@@ -88,3 +130,10 @@ export async function completeAppointment(appointmentId: string) {
   return data;
 }
 
+
+export async function getHotelAvailability(petId: string, from: string, to: string) {
+  const { data } = await apiClient.get<{ available: boolean; nights: number; estimatedAmount: number }>(
+    "/hotel/availability", { params: { petId, from, to } },
+  );
+  return data;
+}

@@ -12,7 +12,7 @@ export function CageStats({ cages }: { cages: Cage[] }) {
       <KpiTile
         label="Đang chứa"
         value={String(summary.occupied)}
-        caption={summary.occupied > 0 ? summary.occupiedCodes.join(", ") : "chưa có chuồng nào"}
+        caption={summary.occupied > 0 ? summary.occupiedCodes.join(", ") : "Chưa có chuồng nào đang chứa thú cưng"}
       />
       <KpiTile label="Trống" value={String(summary.empty)} caption="sẵn sàng nhận" />
       <KpiTile label="Ngừng sử dụng" value={String(summary.inactive)} caption="không tính vào sức chứa" />

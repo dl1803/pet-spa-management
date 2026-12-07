@@ -223,7 +223,7 @@ test("thẻ khách: tên, số điện thoại có dấu cách, email, thẻ t�
   assert.match(html, /<h2>Trần Minh Anh<\/h2>/);
   assert.match(html, /0903 412 678/);
   assert.match(html, /minhanh\.tran@gmail\.com/);
-  assert.match(html, /Đang được tự đặt lịch/);
+  assert.match(html, /Chưa bị khóa tự đặt lịch/);
   assert.match(html, /href="\/khach-hang\/c2000000-0000-4000-8000-000000000003\/thu-cung\/them"[^>]*>[\s\S]*?Thêm thú cưng/);
   assert.match(html, /href="\/dat-lich\?customerId=c2000000-0000-4000-8000-000000000003"[^>]*>[\s\S]*?Đặt lịch thay/);
   assert.doesNotMatch(html, /Có tài khoản|vãng lai/);
@@ -232,7 +232,7 @@ test("thẻ khách: tên, số điện thoại có dấu cách, email, thẻ t�
 test("thẻ khách: không có email thì không hiện dòng email; khách bị khóa hiện thẻ khóa; khối thú cưng nằm dưới", () => {
   const locked = render(createElement(CustomerCard, { customer: HUNG, onSelect: noop }));
   assert.match(locked, /Bị khóa tự đặt lịch/);
-  assert.doesNotMatch(locked, /Đang được tự đặt lịch/);
+  assert.doesNotMatch(locked, /Chưa bị khóa tự đặt lịch/);
   const noEmail = render(createElement(CustomerCard, { customer: BINH, onSelect: noop }, createElement("p", null, "Khối thú cưng")));
   assert.doesNotMatch(noEmail, /@/);
   assert.match(noEmail, /Khối thú cưng/);

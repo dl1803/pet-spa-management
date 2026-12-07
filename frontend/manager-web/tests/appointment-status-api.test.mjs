@@ -3,7 +3,7 @@ import { createServer } from "node:http";
 import test, { after, before } from "node:test";
 import { ApiError } from "../lib/api/errors.ts";
 import { apiClient, setAccessTokenProvider } from "../lib/api/client.ts";
-import { completeAppointment, startAppointment } from "../lib/api/endpoints/appointments.ts";
+import { completeAppointment, startAppointment, updateVisit } from "../lib/api/endpoints/appointments.ts";
 
 const ID = "5f1c2a9b-7e44-4c0a-9d21-0a1b2c3d4e01";
 const STALE_ID = "5f1c2a9b-7e44-4c0a-9d21-0a1b2c3d4e02";
@@ -28,7 +28,9 @@ const server = createServer((incoming, response) => {
     const { method, url } = incoming;
     requests.push({ method, url, authorization: incoming.headers.authorization ?? null, body: body ? JSON.parse(body) : null });
     response.setHeader("Content-Type", "application/json");
-    if (method === "POST" && url === `/api/v1/appointments/${ID}/start`) {
+    if (method === "POST" && ["check-in", "weight-check", "check-out"].some((action) => url === "/api/v1/appointments/" + ID + "/" + action)) {
+      response.end(JSON.stringify({ status: "Confirmed" }));
+    } else if (method === "POST" && url === `/api/v1/appointments/${ID}/start`) {
       response.end(JSON.stringify({ status: "InProgress" }));
     } else if (method === "POST" && url === `/api/v1/appointments/${ID}/complete`) {
       response.end(JSON.stringify({ status: "Completed" }));
@@ -88,4 +90,14 @@ test("start/complete: lỗi 409 được ném thành ApiError kèm code", async 
     assert.equal(error.code, "INVALID_TRANSITION");
     return true;
   });
+});
+
+test("Tiếp nhận spa và cân lưu trú gửi cân, tiếp nhận và trả lưu trú không gửi giờ hoặc cân", async () => {
+  requests.length = 0;
+  for (const action of [{ step: "check-in", actualWeightKg: 4.25 }, { step: "weight-check", actualWeightKg: 3.5 },
+    { step: "check-in" }, { step: "check-out" }]) await updateVisit(ID, action);
+  assert.deepEqual(requests.map(({url, method, body}) => [url.split("/").at(-1), method, body]), [
+    ["check-in", "POST", {actualWeightKg: 4.25}], ["weight-check", "POST", {actualWeightKg: 3.5}],
+    ["check-in", "POST", null], ["check-out", "POST", null],
+  ]);
 });

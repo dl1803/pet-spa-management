@@ -6,7 +6,7 @@ import { ROUTES } from "@/lib/routes";
 import { getStoreDateKey } from "@/lib/time";
 
 // Dữ liệu một lần tải của MW-02. Mỗi trường là kết quả của một lời gọi API ghi ở UI-Screens MW-02;
-// ca làm chưa có API (GET /work-shifts), thời gian dọn dẹp lấy từ hằng do chưa có GET /config.
+// Ca làm và thời gian dọn dẹp đọc từ cấu hình hiện hành.
 export type DashboardSnapshot = {
   // Thời điểm tải dữ liệu gần nhất (ISO 8601); mọi “hôm nay”, “hiện tại” đều tính từ đây, không đọc đồng hồ máy.
   now: string;
@@ -20,12 +20,15 @@ export type DashboardSnapshot = {
   pendingCounts: { spa: number; hotel: number };
   // Lịch spa trong ngày kèm staff[] (GET /appointments?type=Spa&date=… rồi GET /appointments/{id}, UI-Screens G-05).
   spaToday: AppointmentDetail[];
+  spaTodayTotal?: number;
+  spaDateKey?: string;
   // Lịch lưu trú liên quan hôm nay: Confirmed nhận hôm nay, InStay trả hôm nay.
   hotelAppointments: AppointmentDetail[];
   // GET /cages.
   cages: Cage[];
   // GET /payments?status=Unpaid.
   unpaidPayments: Payment[];
+  unpaidSampleSize?: number;
 };
 
 // Khung giờ của biểu đồ tiến độ: 08:00 – 21:00 (UI-Screens MW-02 vùng 3).
@@ -40,7 +43,7 @@ export const TIMELINE_HOUR_LABELS: string[] = Array.from(
   (_, index) => String(TIMELINE_START_HOUR + index).padStart(2, "0"),
 );
 
-// Chỉ 4 trạng thái này được tính và vẽ trên tổng quan (UI-Screens MW-02: màu st-1 … st-4); lịch đã xong hoặc đã hủy không hiện.
+// Chỉ vẽ 4 trạng thái này trên biểu đồ tiến độ (UI-Screens MW-02: màu st-1 … st-4).
 export const TRACKED_SPA_STATUSES = ["Pending", "Confirmed", "Received", "InProgress"] as const satisfies readonly AppointmentStatus[];
 export type TrackedSpaStatus = (typeof TRACKED_SPA_STATUSES)[number];
 
@@ -99,12 +102,6 @@ export type TimelineRow = {
   blocks: TimelineBlock[];
 };
 
-// Tên gọi ngắn trên hàng: từ cuối của họ tên, như UI demo (“Nguyễn Thị Hạnh” → “Hạnh”).
-export function getShortName(fullName: string): string {
-  const words = fullName.trim().split(/\s+/);
-  return words[words.length - 1] ?? "";
-}
-
 function toBlock(appointment: AppointmentDetail & { status: TrackedSpaStatus }, bufferMinutes: number, dayKey: string): TimelineBlock | null {
   if (!appointment.slotStart || !appointment.slotEnd) return null;
   if (!isOnStoreDay(appointment.slotStart, dayKey)) return null;
@@ -133,20 +130,20 @@ export function buildTimelineRows(snapshot: DashboardSnapshot): TimelineRow[] {
 
   const rows: TimelineRow[] = spaStaff.map((member) => ({
     staffId: member.staffId,
-    label: getShortName(member.fullName),
+    label: member.fullName,
     fullName: member.fullName,
     shifts: snapshot.shifts
       .filter((shift) => shift.staffId === member.staffId)
       .map((shift) => toTimelineSpan(shift.shiftStart, shift.shiftEnd, dayKey))
       .filter((span): span is TimelineSpan => span !== null),
     blocks: tracked
-      .filter((appointment) => appointment.status !== "Pending" && appointment.staff?.some((item) => item.staffId === member.staffId))
+      .filter((appointment) => appointment.status !== "Pending" && appointment.staff?.some((item) => item.isHolding && item.staffId === member.staffId))
       .map((appointment) => toBlock(appointment, snapshot.bufferMinutes, dayKey))
       .filter((block): block is TimelineBlock => block !== null),
   }));
 
   const unassigned = tracked
-    .filter((appointment) => appointment.status === "Pending" || !appointment.staff?.some((item) => rowStaffIds.has(item.staffId)))
+    .filter((appointment) => appointment.status === "Pending" || !appointment.staff?.some((item) => item.isHolding && rowStaffIds.has(item.staffId)))
     .map((appointment) => toBlock(appointment, snapshot.bufferMinutes, dayKey))
     .filter((block): block is TimelineBlock => block !== null);
 
@@ -181,6 +178,7 @@ function describeUnpaid(payments: Payment[], total: number): string {
 export function summarizeKpis(snapshot: DashboardSnapshot): KpiSummary {
   const dayKey = getStoreDateKey(snapshot.now);
   const tracked = snapshot.spaToday.filter(isTrackedSpa);
+  const spaTotal = snapshot.spaTodayTotal ?? snapshot.spaToday.length;
   const pendingTotal = snapshot.pendingCounts.spa + snapshot.pendingCounts.hotel;
   const occupied = snapshot.cages.filter((cage) => cage.occupant);
   const checkInsToday = snapshot.hotelAppointments.filter(
@@ -199,8 +197,10 @@ export function summarizeKpis(snapshot: DashboardSnapshot): KpiSummary {
         : `Spa ${snapshot.pendingCounts.spa}, lưu trú ${snapshot.pendingCounts.hotel}. Cần bạn xử lý`,
     },
     spaToday: {
-      total: tracked.length,
-      caption: `${countByStatus(tracked, "InProgress")} đang làm, ${countByStatus(tracked, "Received")} đã tiếp nhận, ${countByStatus(tracked, "Confirmed")} chờ đến`,
+      total: spaTotal,
+      caption: spaTotal > snapshot.spaToday.length
+        ? "Gồm lịch ở mọi trạng thái."
+        : `${countByStatus(tracked, "InProgress")} đang làm, ${countByStatus(tracked, "Received")} đã tiếp nhận, ${countByStatus(tracked, "Confirmed")} chờ đến`,
     },
     cages: {
       occupied: occupied.length,
@@ -220,7 +220,6 @@ export type AttentionItem = {
   kind: "CostConfirmation" | "CheckIn" | "CheckOut";
   title: string;
   detail: string;
-  // Chỉ lịch spa có trang chi tiết (MW-05); lịch lưu trú chưa có nên không có liên kết.
   href: string | null;
 };
 
@@ -255,7 +254,7 @@ export function buildAttentionItems(snapshot: DashboardSnapshot): AttentionItem[
       kind: "CheckIn",
       title: `${appointment.petName ?? "Thú cưng"} nhận lúc ${formatTime(appointment.plannedCheckIn as string)}`,
       detail: `${formatAppointmentCode(appointment.appointmentId)}${describeCage(appointment, cageCodes)}. Chưa thu tiền lưu trú.`,
-      href: null,
+      href: ROUTES.appointmentDetail(appointment.appointmentId),
     }));
 
   const checkOutItems = snapshot.hotelAppointments
@@ -265,7 +264,7 @@ export function buildAttentionItems(snapshot: DashboardSnapshot): AttentionItem[
       kind: "CheckOut",
       title: `${appointment.petName ?? "Thú cưng"} trả lúc ${formatTime(appointment.plannedCheckOut as string)}`,
       detail: `${formatAppointmentCode(appointment.appointmentId)}${describeCage(appointment, cageCodes)}.`,
-      href: null,
+      href: ROUTES.appointmentDetail(appointment.appointmentId),
     }));
 
   return [...costItems, ...checkInItems, ...checkOutItems];

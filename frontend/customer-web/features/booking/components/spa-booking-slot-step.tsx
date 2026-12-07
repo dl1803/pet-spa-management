@@ -72,7 +72,7 @@ export function SpaBookingSlotStep({
             <SlotPickerSkeleton />
           ) : (
             <>
-              {!hasAvailableSlot && <p className="mb-3 text-muted">Ngày này đã kín, vui lòng chọn ngày khác.</p>}
+              {!hasAvailableSlot && <p className="mb-3 text-muted">Không còn khung giờ khả dụng, vui lòng chọn ngày khác.</p>}
               <SlotPicker
                 legend="Khung giờ"
                 slots={slots.slots}

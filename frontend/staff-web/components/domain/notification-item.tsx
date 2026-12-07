@@ -47,7 +47,7 @@ export function NotificationItem({ notification, todayKey, onRead }: Notificatio
   // Dùng span thay cho div/p vì nội dung có thể nằm trong <button>.
   const content = (
     <>
-      <span aria-hidden="true" className={`grid size-10 place-items-center rounded-xl ${view.iconClassName}`}>
+      <span aria-hidden="true" className={`grid size-10 place-items-center rounded-surface ${view.iconClassName}`}>
         <Icon name={view.icon} className="size-5" />
       </span>
       <span className="block min-w-0">
@@ -70,33 +70,22 @@ export function NotificationItem({ notification, todayKey, onRead }: Notificatio
 
   // Nền #FBFEFE: giá trị `.notif.unread` của UI demo, chưa có token. Vùng chạm cao hơn 44px nhờ đệm py-4.
   return (
-    <div ref={rowRef} tabIndex={-1} className={isRead ? "" : "bg-[#FBFEFE]"}>
-      {isRead ? (
-        <div className={ROW_CLASS}>{content}</div>
-      ) : (
-        <button
-          type="button"
-          onClick={() => {
-            rowRef.current?.focus();
-            onRead(notificationId);
-          }}
-          className={`${ROW_CLASS} cursor-pointer`}
+    <div ref={rowRef} tabIndex={-1} className={isRead ? "" : "bg-lagoon-25"}>
+      {appointmentId ? (
+        <Link
+          href={ROUTES.appointmentDetail(appointmentId)}
+          onClick={() => { if (!isRead) onRead(notificationId); }}
+          className={ROW_CLASS}
         >
           {content}
+        </Link>
+      ) : isRead ? <div className={ROW_CLASS}>{content}</div> : (
+        <button type="button" className={ROW_CLASS} onClick={() => {
+          rowRef.current?.focus();
+          onRead(notificationId);
+        }}>
+          {content}
         </button>
-      )}
-      {appointmentId && (
-        <div className="-mt-3 px-5 pb-2 pl-[74px]">
-          <Link
-            href={ROUTES.appointmentDetail(appointmentId)}
-            onClick={() => {
-              if (!isRead) onRead(notificationId);
-            }}
-            className="inline-flex min-h-[44px] items-center text-[13px] font-semibold text-lagoon-700 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lagoon"
-          >
-            Xem lịch hẹn
-          </Link>
-        </div>
       )}
     </div>
   );

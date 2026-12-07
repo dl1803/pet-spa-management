@@ -14,7 +14,7 @@ export function NotFoundState({ title, description, action, className = "" }: No
     <div className={`flex items-start gap-3 rounded-xl border border-line bg-mist px-4 py-3.5 leading-5 ${className}`}>
       <Icon name="info" className="mt-px size-[18px] text-muted" />
       <div>
-        <div className="font-semibold">{title}</div>
+        <div className="font-bold">{title}</div>
         <div className="text-xs text-muted">{description}</div>
         {action && <div className="mt-3">{action}</div>}
       </div>

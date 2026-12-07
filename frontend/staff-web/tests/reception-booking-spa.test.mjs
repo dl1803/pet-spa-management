@@ -21,6 +21,7 @@ import {
   toSpaBookingRequest,
 } from "../features/reception-booking/spa-forms.ts";
 import { ApiError } from "../lib/api/errors.ts";
+import { markPastSpaSlots } from "../lib/queries/spa-slots.ts";
 
 const BAP = {
   petId: "p1",
@@ -43,6 +44,26 @@ const MEO_ONLY = service("s3", "Vệ sinh tai", "17:00", [row("Cat", "Small", 60
 const APPLICABLE = getApplicableServices([TAM, CAT_TIA, MEO_ONLY], BAP);
 
 const render = (component, props) => renderToStaticMarkup(createElement(component, props));
+
+test("giờ spa theo giờ cửa hàng khóa mốc đã tới dù API còn báo Available", () => {
+  const date = "2026-12-02";
+  const now = Date.parse("2026-12-02T03:00:00Z");
+  const slots = {
+    durationMinutes: 30,
+    staffRequired: 1,
+    bufferMinutes: 15,
+    slots: [
+      { time: "09:00", group: "Morning", status: "Available" },
+      { time: "10:00", group: "Morning", status: "Available" },
+      { time: "11:00", group: "Morning", status: "Full" },
+      { time: "12:00", group: "Afternoon", status: "Available" },
+    ],
+  };
+  assert.deepEqual(markPastSpaSlots(slots, date, now).slots.map(({ status }) => status),
+    ["Past", "Past", "Full", "Available"]);
+  assert.equal(markPastSpaSlots(slots, "2026-12-03", now).slots[0].status, "Available");
+  assert.equal(slots.slots[0].status, "Available");
+});
 
 test("getApplicableServices và summarizeSelection: đúng dòng giá, tối thiểu 2 nhân viên khi khó tính", () => {
   assert.deepEqual(
@@ -184,7 +205,15 @@ test("SpaScheduleCard: ngày, mốc giờ, câu số nhân viên và từng tr�
     ...SCHEDULE,
     slots: { ...SPA_SLOTS, slots: [{ time: "09:00", group: "Sáng", status: "Full" }] },
   });
-  assert.match(dayFull, /Ngày này đã kín, vui lòng chọn ngày khác\./);
+  assert.match(dayFull, /Không còn khung giờ khả dụng, vui lòng chọn ngày khác\./);
+
+  const past = render(SpaScheduleCard, {
+    ...SCHEDULE,
+    slots: { ...SPA_SLOTS, slots: [{ time: "09:00", group: "Sáng", status: "Past" }] },
+    slotTime: "09:00",
+  });
+  assert.match(past, /<button[^>]+disabled=""[^>]*>[^]*?09:00[^]*?Đã qua<\/small>/);
+  assert.doesNotMatch(past, /kết thúc/);
 
   const slotFull = render(SpaScheduleCard, {
     ...SCHEDULE,

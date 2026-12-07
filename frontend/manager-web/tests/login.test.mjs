@@ -44,15 +44,17 @@ test("isManagerMe chỉ nhận role Manager", () => {
   assert.equal(isManagerMe(null), false);
 });
 
-test("AuthLayout: tiêu đề, mô tả, ba ảnh thú cưng và nội dung form", () => {
+test("AuthLayout: giữ nhãn vai trò, tiêu đề, mô tả và nội dung form", () => {
   const html = renderToStaticMarkup(
-    createElement(AuthLayout, { heading: "Tiêu đề", description: "Mô tả", species: ["GuineaPig", "Cat", "Dog"] }, createElement("form", null, "NỘI DUNG")),
+    createElement(AuthLayout, { heading: "Tiêu đề", description: "Mô tả" }, createElement("form", null, "NỘI DUNG")),
   );
   assert.match(html, /Web quản lý/);
   assert.match(html, /Tiêu đề/);
+  assert.match(html, /Mô tả/);
   assert.doesNotMatch(html, /<h[12]\b/);
   assert.match(html, /NỘI DUNG/);
-  assert.equal((html.match(/bg-sp-/g) ?? []).length, 3);
+  assert.equal((html.match(/viewBox="0 0 48 48"/g) ?? []).length, 3);
+  assert.doesNotMatch(html, /bg-sp-/);
 });
 
 test("Input: prefixIcon thêm biểu tượng và chừa chỗ; không có prefixIcon/suffix thì giữ nguyên", () => {

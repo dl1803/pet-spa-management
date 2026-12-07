@@ -146,7 +146,6 @@ export function CagesScreen() {
         <CageTable
           cages={cages}
           now={now}
-          onAdd={() => setModal({ mode: "create" })}
           onEdit={(cage) => setModal({ mode: "edit", cage })}
           onStop={handleStop}
           onReopen={handleReopen}

@@ -61,6 +61,7 @@ export type Appointment = {
   plannedCheckOut?: string | null;
   actualCheckOut?: string | null;
   cageId?: string | null;
+  cageCode?: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -94,7 +95,7 @@ export type CostConfirmation = {
   newSizeGroup: SizeGroup;
   oldAmount: number;
   newAmount: number;
-  status: CostConfirmationStatus;
+  status?: CostConfirmationStatus;
   createdAt?: string;
   expiresAt: string;
   respondedAt?: string | null;
@@ -104,6 +105,7 @@ export type AppointmentDetail = Appointment & {
   services?: AppointmentServiceItem[];
   staff?: AppointmentStaffItem[];
   pendingCostConfirmation?: CostConfirmation | null;
+  hasValidBeforePhoto?: boolean;
 };
 
 export type AppointmentPage = {
@@ -210,7 +212,7 @@ export type Service = {
   pricing: PricingRow[];
 };
 
-export type SlotStatus = "Available" | "Full" | "NotAccepted";
+export type SlotStatus = "Available" | "Full" | "NotAccepted" | "Past";
 
 export type SlotInfo = {
   time: string;

@@ -24,12 +24,10 @@ import { ROUTES, withQuery } from "@/lib/routes";
 import type { ServingCustomer } from "@/lib/serving-customer";
 import { estimateSize } from "@/lib/size-estimate";
 
-type PetProfileFormProps = {
-  customer: ServingCustomer;
-  // Có pet là sửa hồ sơ; không có là tạo mới.
-  pet?: Pet;
-  cancelHref?: string;
-};
+type PetProfileFormProps = (
+  | { customer: ServingCustomer; pet?: never }
+  | { pet: Pet; customer?: never }
+) & { cancelHref?: string };
 
 // Form tạo/sửa hồ sơ thú cưng thay khách và thẻ nhóm kích cỡ dự kiến.
 export function PetProfileForm({ customer, pet, cancelHref = ROUTES.customers }: PetProfileFormProps) {
@@ -83,7 +81,7 @@ export function PetProfileForm({ customer, pet, cancelHref = ROUTES.customers }:
         {
           onSuccess: () => {
             showSuccess(PET_SAVED_MESSAGE);
-            router.push(withQuery(ROUTES.customers, { search: customer.phone }));
+            router.push(cancelHref);
           },
         },
       );

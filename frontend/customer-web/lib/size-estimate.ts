@@ -5,14 +5,14 @@ type Thresholds = { mediumFrom: number | null; largeFrom: number };
 
 // Bảng mốc phân nhóm kích cỡ mặc định. Giá trị này cấu hình được ở backend và khách hàng
 // không đọc được cấu hình, nên web chỉ dùng để xem tạm; nhóm chính thức là `sizeGroup` backend trả về.
-const WEIGHT_THRESHOLDS: Record<Species, Thresholds> = {
+export const WEIGHT_THRESHOLDS: Record<Species, Thresholds> = {
   Dog: { mediumFrom: 10, largeFrom: 25 },
   Cat: { mediumFrom: 3, largeFrom: 5 },
   Rabbit: { mediumFrom: 1.5, largeFrom: 3 },
   // Chuột lang chỉ có nhóm Nhỏ và Lớn.
   GuineaPig: { mediumFrom: null, largeFrom: 1 },
 };
-const DOG_HEIGHT_THRESHOLDS: Thresholds = { mediumFrom: 35, largeFrom: 55 };
+export const DOG_HEIGHT_THRESHOLDS: Thresholds = { mediumFrom: 35, largeFrom: 55 };
 
 const SIZE_RANK: Record<SizeGroup, number> = { Small: 0, Medium: 1, Large: 2 };
 const NUMBER_FORMAT = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 });

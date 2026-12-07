@@ -11,6 +11,7 @@ import { RescheduleSpaDialog } from "../features/appointments/components/resched
 import { cageKeys } from "../lib/queries/cages.ts";
 import { petKeys } from "../lib/queries/pets.ts";
 import { staffKeys } from "../lib/queries/staff.ts";
+import { configKey } from "../lib/queries/config.ts";
 
 const SPA_ID = "5f1c2a9b-7e44-4c0a-9d21-0a1b2c3d4e01";
 const HOTEL_ID = "5f1c2a9b-7e44-4c0a-9d21-0a1b2c3d4e02";
@@ -26,8 +27,9 @@ const mockStaffPage = {
   ],
 };
 
-function renderWithClient(element, { staffData, cagesData, petData } = {}) {
+function renderWithClient(element, { staffData, cagesData, petData, slotTimes } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retryOnMount: false } } });
+  if (slotTimes) client.setQueryData(configKey, { settings: { "Booking.SlotTimes": slotTimes } });
   if (staffData !== undefined) {
     client.setQueryData(staffKeys.list({ page: 1, pageSize: 100 }), staffData);
   }
@@ -73,6 +75,16 @@ test("RescheduleSpaDialog: lịch Pending không có nhóm nhân viên", () => {
   assert.ok(html.includes("Ngày") && html.includes("Mốc giờ"));
   assert.ok(!html.includes("Nhân viên spa phụ trách"));
   assert.ok(!html.includes("Lê Minh Tâm"));
+  assert.match(html, /Đang tải mốc giờ đặt lịch/);
+
+  const configuredHtml = renderWithClient(
+    React.createElement(RescheduleSpaDialog, { appointment, onClose() {}, fallbackFocusRef: { current: null } }),
+    { slotTimes: ["14:30", "15:00"] },
+  );
+  assert.match(configuredHtml, /<option value="14:30">14:30<\/option>/);
+  assert.doesNotMatch(configuredHtml, /<option value="16:00"/);
+  assert.match(configuredHtml, /09:00 \(không còn trong cấu hình\)/);
+  assert.match(configuredHtml, /<button[^>]*disabled=""[^>]*>Lưu thay đổi<\/button>/);
 });
 
 test("RescheduleSpaDialog: lịch Confirmed có nhóm nhân viên, loại bỏ Lễ tân và người không active", () => {
@@ -173,6 +185,19 @@ test("RescheduleHotelDialog: Pending chỉ có 4 ô, không hiện chọn chuồ
   assert.ok(confirmedHtml.includes("C1 (giữ nguyên)"));
   assert.ok(confirmedHtml.includes(">C2<"));
   assert.ok(!confirmedHtml.includes(">C3<") && !confirmedHtml.includes(">C4<"));
+
+  const mismatch = renderWithClient(
+    React.createElement(RescheduleHotelDialog, {
+      appointment: { ...confirmedHotel, sizeGroup: "Large" },
+      onClose() {},
+      fallbackFocusRef: { current: null },
+    }),
+    { cagesData, petData: { petId: "p1", species: "Dog" } },
+  );
+  assert.match(mismatch, /Chuồng hiện tại không còn phù hợp/);
+  assert.doesNotMatch(mismatch, /value="cage-01"/);
+  assert.match(mismatch, /<option value="cage-03">C3<\/option>/);
+  assert.match(mismatch, /<button[^>]*disabled=""[^>]*>Lưu thay đổi<\/button>/);
 });
 
 test("LiveAppointmentHeader: có nút Đổi lịch với Pending/Confirmed, không có với Completed", () => {

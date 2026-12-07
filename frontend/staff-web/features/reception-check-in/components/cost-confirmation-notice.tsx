@@ -64,7 +64,7 @@ export function CostConfirmationNotice({ confirmation, currentSizeGroup, declare
     >
       Chênh {formatWeightDifference(confirmation.actualWeightKg, declaredWeightKg)}, vượt ngưỡng dung sai. Chi phí tăng từ{" "}
       {formatMoney(confirmation.oldAmount)} lên <b className="font-semibold">{formatMoney(confirmation.newAmount)}</b>. Đã gửi yêu
-      cầu xác nhận cho khách <Countdown expiresAt={confirmation.expiresAt} onExpire={onExpire} />
+      cầu xác nhận cho khách <Countdown key={confirmation.expiresAt} expiresAt={confirmation.expiresAt} onExpire={onExpire} />
       <div className="mt-1 text-xs text-muted">
         Khách đồng ý thì lịch tiếp tục và hồ sơ cập nhật {formatKg(confirmation.actualWeightKg)}. Khách từ chối hoặc quá hạn phản hồi,
         lịch tự động hủy.

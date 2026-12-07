@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { Alert } from "@/components/feedback/alert";
 import { useToast } from "@/components/feedback/toast";
 import type { Customer } from "@/lib/api/types";
+import { useConfig } from "@/lib/queries/config";
 import { useLockedCustomers, useUnlockBooking } from "@/lib/queries/customers";
 import { LockedCustomerTable } from "../components/locked-customer-table";
 import { LockedCustomersGate } from "../components/locked-customers-gate";
@@ -14,6 +15,12 @@ import { LOCKED_CUSTOMER_MESSAGES } from "../list";
 export function LockedCustomersScreen() {
   const { showError, showSuccess } = useToast();
   const lockedQuery = useLockedCustomers();
+  const config = useConfig();
+  const threshold = config.data?.settings["NoShow.LockThreshold"];
+  const days = config.data?.settings["NoShow.WindowDays"];
+  const subtitle = typeof threshold === "number" && typeof days === "number"
+    ? `Hệ thống tự khóa khi khách vắng mặt quá ${threshold} lần trong ${days} ngày. Gỡ khóa sau khi khách liên hệ hotline.`
+    : LOCKED_CUSTOMER_MESSAGES.subtitle;
   const unlockBooking = useUnlockBooking();
   const [unlocking, setUnlocking] = useState<Customer | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -37,7 +44,7 @@ export function LockedCustomersScreen() {
     <div className="flex flex-col gap-5">
       <header>
         <h1 ref={headingRef} tabIndex={-1}>{LOCKED_CUSTOMER_MESSAGES.title}</h1>
-        <p className="mt-1 text-muted">{LOCKED_CUSTOMER_MESSAGES.subtitle}</p>
+        <p className="mt-1 text-muted">{subtitle}</p>
       </header>
       <LockedCustomersGate
         hasData={lockedQuery.data !== undefined}

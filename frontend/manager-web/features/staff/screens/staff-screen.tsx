@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Icon } from "@/components/icons";
@@ -125,7 +126,7 @@ export function StaffScreen() {
           isDeactivating={deactivateStaff.isPending}
         />
         <p className="text-xs text-muted">
-          Màn hình này chỉ tạo tài khoản lễ tân và nhân viên spa. Lịch làm việc của nhân viên spa đặt tại Lịch làm việc.
+          Tạo tài khoản lễ tân và nhân viên spa. <Link href={ROUTES.workShifts} className="text-lagoon-700 underline">Xem lịch làm việc của nhân viên spa</Link>.
         </p>
       </>
     );

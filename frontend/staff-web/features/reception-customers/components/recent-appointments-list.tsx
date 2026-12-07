@@ -1,5 +1,11 @@
 import { StatusBadge } from "@/components/domain/status-badge";
-import type { CustomerRecentAppointment } from "@/features/reception-customers/mock-data";
+import Link from "next/link";
+import type { Appointment } from "@/lib/api/types";
+import { ROUTES } from "@/lib/routes";
+
+type CustomerRecentAppointment = Pick<Appointment, "appointmentId" | "type" | "status" | "slotStart" | "plannedCheckIn" | "plannedCheckOut" | "petName"> & {
+  servicesSummary?: string;
+};
 import { formatShortDate, formatTime } from "@/lib/format";
 import { APPOINTMENT_TYPE_LABELS } from "@/lib/labels";
 
@@ -66,7 +72,7 @@ export function RecentAppointmentsList({ customerId, appointments }: RecentAppoi
                   </div>
                   <div className="min-w-0 flex-1 py-1 pr-2">
                     <span className="block truncate font-semibold text-ink">
-                      {item.petName}, {typeLabel}
+                      <Link href={ROUTES.appointmentDetail(item.appointmentId)} className="inline-flex min-h-11 items-center text-lagoon-700 hover:underline">{item.petName || "Thú cưng"}, {typeLabel}</Link>
                     </span>
                     {item.servicesSummary && (
                       <span className="block truncate text-xs text-muted">{item.servicesSummary}</span>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { PetAvatar } from "@/components/domain/pet-avatar";
 import { ServiceOption } from "@/components/domain/service-option";
@@ -41,12 +41,13 @@ import { SIZE_GROUP_LABELS, SPECIES_LABELS } from "@/lib/labels";
 import { useCreateSpaAppointment } from "@/lib/queries/appointments";
 import { usePets } from "@/lib/queries/pets";
 import { useServices } from "@/lib/queries/services";
-import { useSpaSlots } from "@/lib/queries/spa-slots";
+import { isBookableSpaSlot, useSpaSlots } from "@/lib/queries/spa-slots";
 import { ROUTES, withQuery } from "@/lib/routes";
 import { getStoreDateKey } from "@/lib/time";
 
 const BOOKING_STEPS = ["Thú cưng & dịch vụ", "Chọn khung giờ", "Xác nhận"] as const;
 const SERVICE_ERROR_ID = "spa-booking-service-error";
+const SLOT_UNAVAILABLE_MESSAGE = "Khung giờ đã chọn không còn khả dụng. Vui lòng chọn giờ khác.";
 
 function SpaBookingHeader() {
   return (
@@ -131,6 +132,8 @@ function SpaBookingForm({ pets, services }: SpaBookingFormProps) {
   const searchParams = useSearchParams();
   const { showSuccess } = useToast();
   const [todayKey] = useState(() => getStoreDateKey(new Date()));
+  const requestedPet = searchParams.get("petId");
+  const previousRequest = useRef<string | null>(null);
   const [isBookingLocked, setIsBookingLocked] = useState(false);
   const dates = getBookingDates(todayKey);
 
@@ -153,6 +156,20 @@ function SpaBookingForm({ pets, services }: SpaBookingFormProps) {
       slotTime: "",
     },
   });
+  // Next.js giữ form khi sang màn thêm hồ sơ. Đồng bộ petId mới khi khách quay về.
+  useEffect(() => {
+    if (!requestedPet) {
+      previousRequest.current = null;
+      return;
+    }
+    if (previousRequest.current === requestedPet || !pets.some((item) => item.petId === requestedPet)) return;
+    previousRequest.current = requestedPet;
+    if (getValues("petId") === requestedPet) return;
+    setValue("petId", requestedPet);
+    setValue("serviceIds", []);
+    setValue("slotTime", "");
+  }, [getValues, pets, requestedPet, setValue]);
+
   const petId = useWatch({ control, name: "petId" });
   const serviceIds = useWatch({ control, name: "serviceIds" });
   const date = useWatch({ control, name: "date" });
@@ -164,7 +181,7 @@ function SpaBookingForm({ pets, services }: SpaBookingFormProps) {
   const selected = applicable.filter(({ service }) => serviceIds.includes(service.serviceId));
   const selectedServiceIds = selected.map(({ service }) => service.serviceId);
 
-  const { mutate, isPending, error: submitError, reset: resetSubmit } = useCreateSpaAppointment();
+  const { mutate, isPending, isSuccess, error: submitError, reset: resetSubmit } = useCreateSpaAppointment();
 
   const isSlotFull = submitError !== null && isSlotFullError(submitError);
   // Lỗi kín mốc và bị khóa có chỗ hiển thị riêng; lỗi còn lại hiện chung trên nút gửi.
@@ -188,6 +205,13 @@ function SpaBookingForm({ pets, services }: SpaBookingFormProps) {
   );
   const slots = slotsQuery.data;
   const isSlotAvailable = slots?.slots.some((slot) => slot.time === slotTime && slot.status === "Available") ?? false;
+  const needsNewSlot = currentStep === 3 && slots !== undefined && !isSlotAvailable && !isPending && !isSuccess && !isSlotFull;
+
+  useEffect(() => {
+    if (!needsNewSlot) return;
+    setError("slotTime", { message: SLOT_UNAVAILABLE_MESSAGE });
+    router.replace(withQuery(ROUTES.spaBooking, { petId, step: 2 }));
+  }, [needsNewSlot, petId, router, setError]);
 
   function goToStep(next: BookingStep, mode: "push" | "replace" = "push") {
     const target = withQuery(ROUTES.spaBooking, {
@@ -211,19 +235,20 @@ function SpaBookingForm({ pets, services }: SpaBookingFormProps) {
       goToStep(2);
       return;
     }
+    if (isPending || isSuccess || isBookingLocked) return;
+    if (!isBookableSpaSlot(slots, values.date, values.slotTime)) {
+      setError("slotTime", { message: values.slotTime ? SLOT_UNAVAILABLE_MESSAGE : SLOT_REQUIRED_MESSAGE });
+      if (currentStep === 3) goToStep(2, "replace");
+      return;
+    }
     if (currentStep === 2) {
-      if (!isSlotAvailable) {
-        setError("slotTime", { message: SLOT_REQUIRED_MESSAGE });
-        return;
-      }
       goToStep(3);
       return;
     }
-    if (isPending) return;
     mutate(toSpaBookingRequest(values), {
       onSuccess: (created) => {
         showSuccess(`Đã gửi yêu cầu đặt lịch ${formatAppointmentCode(created.appointmentId)}`);
-        router.push(ROUTES.appointments);
+        router.replace(ROUTES.appointmentDetail(created.appointmentId));
       },
       onError: (failure) => {
         // Mốc vừa kín: về bước chọn giờ; mốc giờ được tải lại trong useCreateSpaAppointment.
@@ -268,7 +293,7 @@ function SpaBookingForm({ pets, services }: SpaBookingFormProps) {
             title="Chưa có thú cưng"
             description="Thêm hồ sơ cho bé để xem giá đúng nhóm kích cỡ và bắt đầu đặt lịch."
             action={
-              <ButtonLink href={ROUTES.petCreate} variant="secondary">
+              <ButtonLink href={withQuery(ROUTES.petCreate, { returnTo: ROUTES.spaBooking })} variant="secondary">
                 <Icon name="plus" />
                 Thêm thú cưng
               </ButtonLink>
@@ -297,7 +322,7 @@ function SpaBookingForm({ pets, services }: SpaBookingFormProps) {
               <>
                 <Card>
                   <CardHeader title="Chọn thú cưng">
-                    <LinkButton href={ROUTES.petCreate}>
+                    <LinkButton href={withQuery(ROUTES.petCreate, { returnTo: ROUTES.spaBooking })}>
                       <Icon name="plus" className="size-3.5" />
                       Thêm thú cưng
                     </LinkButton>
@@ -361,6 +386,7 @@ function SpaBookingForm({ pets, services }: SpaBookingFormProps) {
                           className="flex flex-col gap-2"
                         >
                           <legend className="sr-only">Dịch vụ</legend>
+                          {applicable.length === 0 && <p className="text-sm text-muted">Chưa có dịch vụ cho loài và nhóm kích cỡ của bé. Bạn có thể chọn thú cưng khác.</p>}
                           {applicable.map(({ service, pricing }, index) => (
                             <ServiceOption
                               key={service.serviceId}
@@ -424,7 +450,8 @@ function SpaBookingForm({ pets, services }: SpaBookingFormProps) {
             staffRequired={staffRequired}
             timeText={timeText}
             totalPrice={summary.totalPrice}
-            isSubmitting={isPending}
+            isSubmitting={isPending || isSuccess}
+            isSlotAvailable={isSlotAvailable}
             submitError={generalError}
             isLocked={isBookingLocked}
             onBack={handleBack}

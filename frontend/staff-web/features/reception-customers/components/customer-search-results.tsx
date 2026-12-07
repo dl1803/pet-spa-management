@@ -1,5 +1,9 @@
 "use client";
 
+import { useQuery } from "@tanstack/react-query";
+import { RecentAppointmentsList } from "./recent-appointments-list";
+import { loadRecentAppointments } from "@/features/reception-customers/recent";
+import { appointmentKeys } from "@/lib/queries/appointments";
 import { Alert } from "@/components/feedback/alert";
 import { ErrorAlert } from "@/components/feedback/error-alert";
 import { ForbiddenState } from "@/components/feedback/forbidden-state";
@@ -16,6 +20,20 @@ import { formatPhone } from "@/lib/format";
 import { useCustomerSearch } from "@/lib/queries/customers";
 import { usePets } from "@/lib/queries/pets";
 import { useServingCustomer } from "@/lib/serving-customer";
+
+function RecentAppointments({ customerId, petIds }: { customerId: string; petIds: string[] }) {
+  const query = useQuery({
+    queryKey: [...appointmentKeys.all, "customer-recent", customerId, petIds],
+    queryFn: () => loadRecentAppointments(customerId, petIds),
+  });
+  if (query.error) return (
+    <div className="mt-4 space-y-2"><ErrorAlert error={query.error} />
+      <Button variant="secondary" size="sm" onClick={() => void query.refetch()}>Thử tải lại lịch hẹn</Button>
+    </div>
+  );
+  if (!query.data) return <p role="status" className="mt-4 text-muted">Đang tải lịch hẹn gần đây…</p>;
+  return <RecentAppointmentsList customerId={customerId} appointments={query.data} />;
+}
 
 function CustomerWithPets({ customer }: { customer: Customer }) {
   const { setCustomer } = useServingCustomer();
@@ -34,7 +52,10 @@ function CustomerWithPets({ customer }: { customer: Customer }) {
           </Button>
         </div>
       ) : (
-        <CustomerPetList customerId={customer.customerId} pets={pets.data.items} onSelect={handleSelect} />
+        <>
+          <CustomerPetList customerId={customer.customerId} pets={pets.data.items} onSelect={handleSelect} />
+          <RecentAppointments customerId={customer.customerId} petIds={pets.data.items.map((pet) => pet.petId).sort()} />
+        </>
       )}
     </CustomerCard>
   );

@@ -1,4 +1,4 @@
-import { toApiError, type ApiError } from "@/lib/api/errors";
+import { PendingAppointmentChanged, PENDING_APPOINTMENT_CHANGED_MESSAGE, toApiError, type ApiError } from "@/lib/api/errors";
 
 // Cách màn MW-04 xử lý lỗi của xác nhận, từ chối lịch lưu trú (UI-Screens MW-04, Frontend-Conventions 5.2).
 export type HotelActionFailure =
@@ -11,6 +11,10 @@ export type HotelActionFailure =
 export function classifyHotelActionError(error: unknown): HotelActionFailure {
   const apiError = toApiError(error);
   const { status, code } = apiError;
+
+  if (apiError instanceof PendingAppointmentChanged) {
+    return { kind: "message", message: PENDING_APPOINTMENT_CHANGED_MESSAGE, resetSelection: true };
+  }
 
   if (status === 409 && code === "CAGE_CONFLICT") {
     return { kind: "message", message: "Chuồng đã được gán trong thời gian này.", resetSelection: true };

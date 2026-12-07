@@ -27,6 +27,12 @@ export function formatWeight(kg: number) {
   return `${WEIGHT_FORMAT.format(kg)} kg`;
 }
 
+// Biểu giá hiện tại chỉ dùng để tham khảo khi còn khớp khoản phải thu.
+export function formatCurrentStayRate(nights: number, rate: { pricePerNight: number; foodPerNight: number }, amount: number) {
+  if (nights * (rate.pricePerNight + rate.foodPerNight) !== amount) return null;
+  return `${nights} đêm × (${formatMoney(rate.pricePerNight)} + ${formatMoney(rate.foodPerNight)})`;
+}
+
 // Đồng hồ đếm ngược dạng mm:ss.
 export function formatCountdown(totalSeconds: number) {
   const seconds = Math.max(0, Math.floor(totalSeconds));

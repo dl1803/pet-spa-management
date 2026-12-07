@@ -2,11 +2,11 @@ import type { UseFormRegisterReturn } from "react-hook-form";
 import { Field } from "@/components/ui/field";
 
 const weightInputClass =
-  "h-[52px] w-full rounded-[10px] border border-line bg-white pl-3 pr-10 text-xl font-bold text-ink transition-colors tabular-nums " +
-  "hover:border-[#B7CDD1] focus:border-lagoon focus:shadow-[0_0_0_3px_rgba(11,110,120,0.18)] focus:outline-none " +
+  "h-[52px] w-full rounded-[10px] border border-control bg-white pl-3 pr-10 text-xl font-bold text-ink transition-colors tabular-nums " +
+  "not-disabled:hover:border-lagoon focus:border-lagoon focus:outline-2 focus:outline-offset-1 focus:outline-lagoon " +
   "aria-[invalid=true]:border-danger aria-[invalid=true]:hover:border-danger aria-[invalid=true]:focus:border-danger " +
-  "aria-[invalid=true]:focus:shadow-[0_0_0_3px_rgba(179,55,43,0.15)] " +
-  "disabled:cursor-not-allowed disabled:bg-[#EEF3F4] disabled:text-[#8FA2A7]";
+  "aria-[invalid=true]:focus:outline-danger " +
+  "disabled:cursor-not-allowed disabled:border-line disabled:bg-disabled disabled:text-disabled-ink";
 
 type WeightFieldProps = {
   id: string;

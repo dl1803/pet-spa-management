@@ -8,8 +8,8 @@ export type ListNotificationsParams = {
 
 // GET /notifications: thông báo gửi cho người đang đăng nhập, mới nhất trước, kèm `unread` (tổng số chưa đọc của cả danh sách).
 // page từ 1, pageSize từ 1 đến 100; ngoài khoảng trả 400 VALIDATION_ERROR.
-export async function listNotifications({ page, pageSize }: ListNotificationsParams) {
-  const { data } = await apiClient.get<NotificationPage>("/notifications", { params: { page, pageSize } });
+export async function listNotifications({ page, pageSize }: ListNotificationsParams, signal?: AbortSignal) {
+  const { data } = await apiClient.get<NotificationPage>("/notifications", { params: { page, pageSize }, signal });
   return data;
 }
 

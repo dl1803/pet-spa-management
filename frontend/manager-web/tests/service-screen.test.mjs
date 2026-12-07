@@ -9,6 +9,7 @@ import { ServiceTable } from "../features/services/components/service-table.tsx"
 import { ServicesScreen } from "../features/services/screens/services-screen.tsx";
 import { ApiError } from "../lib/api/errors.ts";
 import { serviceKeys } from "../lib/queries/services.ts";
+import { configKey } from "../lib/queries/config.ts";
 import { MOCK_SERVICES } from "./fixtures/services.ts";
 
 const noop = () => {};
@@ -51,9 +52,10 @@ test("hộp thoại ngừng dịch vụ: tiêu đề, hậu quả, nút Quay l�
 
 // Dựng màn với bộ đệm Query có sẵn dữ liệu hoặc lỗi; render phía server không gọi API.
 // retryOnMount: false để truy vấn đang ở trạng thái lỗi không bị coi là “đang tải lại” khi render.
-function renderScreen({ data, error, initialStopping = null, initialDrawer = null } = {}) {
+function renderScreen({ data, error, initialStopping = null, initialDrawer = null, slotTimes } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retryOnMount: false } } });
   if (data !== undefined) client.setQueryData(serviceKeys.list(), data);
+  if (slotTimes) client.setQueryData(configKey, { settings: { "Booking.SlotTimes": slotTimes } });
   if (error !== undefined) {
     const query = client.getQueryCache().build(client, { queryKey: serviceKeys.list() });
     query.setState({ ...query.state, status: "error", fetchStatus: "idle", error, errorUpdatedAt: Date.now() });
@@ -66,6 +68,16 @@ function renderScreen({ data, error, initialStopping = null, initialDrawer = nul
     ),
   );
 }
+
+test("mốc giờ của ngăn kéo dịch vụ lấy từ cấu hình và giữ mốc cũ để làm rõ lý do cần chọn lại", () => {
+  const service = MOCK_SERVICES[1];
+  const initialDrawer = { mode: "edit", service };
+  assert.match(renderScreen({ data: [service], initialDrawer }), /Đang tải mốc giờ đặt lịch/);
+  const html = renderScreen({ data: [service], initialDrawer, slotTimes: ["09:00", "14:30"] });
+  assert.match(html, /<option value="14:30">14:30<\/option>/);
+  assert.doesNotMatch(html, /<option value="16:00"/);
+  assert.match(html, /18:00 \(không còn trong cấu hình\)/);
+});
 
 test("màn dịch vụ đang tải lần đầu: báo đang tải, chưa có nút Thêm dịch vụ", () => {
   const html = renderScreen();

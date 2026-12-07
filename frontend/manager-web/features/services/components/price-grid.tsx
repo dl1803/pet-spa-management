@@ -20,7 +20,7 @@ export function PriceGrid({ species, register, problems }: PriceGridProps) {
     <div className="overflow-x-auto">
       <table className="w-full min-w-[480px] border-collapse">
         <caption className="sr-only">Giá, thời lượng và số nhân viên của {speciesLabel}</caption>
-        <thead className="bg-mist">
+        <thead className="bg-oat">
           <tr>
             <th scope="col" className={headerClass}>Nhóm</th>
             <th scope="col" className={headerClass}>Giá</th>

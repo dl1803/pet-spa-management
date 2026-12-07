@@ -1,5 +1,5 @@
 import { apiClient } from "@/lib/api/client";
-import type { CounterPaymentRequest, PaymentPage, PaymentStatus, PaymentStatusResult } from "@/lib/api/types";
+import type { CounterPaymentRequest, Payment, PaymentPage, PaymentStatus, PaymentStatusResult } from "@/lib/api/types";
 
 // Chỉ khai báo tham số màn đang dùng (openapi status, Page, PageSize); API chưa có tham số kind, method (UI-Screens G-07).
 export type ListPaymentsParams = {
@@ -11,6 +11,11 @@ export type ListPaymentsParams = {
 // GET /payments (listPayments): chỉ Quản lý; lịch hẹn tạo mới nhất trước; page vượt quá số trang trả items rỗng kèm total.
 export async function listPayments(params: ListPaymentsParams) {
   const { data } = await apiClient.get<PaymentPage>("/payments", { params });
+  return data;
+}
+
+export async function listAppointmentPayments(appointmentId: string) {
+  const { data } = await apiClient.get<Payment[]>(`/appointments/${encodeURIComponent(appointmentId)}/payments`);
   return data;
 }
 

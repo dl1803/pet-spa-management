@@ -27,7 +27,7 @@ export function PhotoDropZone({
       <span className="grid size-11 place-items-center rounded-xl border border-line bg-white text-lagoon">
         <Icon name="camera" className="size-5" />
       </span>
-      <strong className="font-semibold text-ink">{title}</strong>
+      <strong className="font-bold text-ink">{title}</strong>
       <span className="text-xs">{hint}</span>
       {children}
     </div>

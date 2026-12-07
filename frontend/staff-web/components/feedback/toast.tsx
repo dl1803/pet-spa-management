@@ -63,7 +63,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           <div
             key={toast.id}
             role={toast.type === "error" ? "alert" : "status"}
-            className="pointer-events-auto flex min-w-[260px] max-w-[420px] animate-toast-in items-center gap-2.5 rounded-xl bg-ink px-4 py-3 font-medium text-white shadow-pop max-[640px]:min-w-0 max-[640px]:max-w-none"
+            className="pointer-events-auto flex min-w-[260px] max-w-[420px] animate-toast-in items-center gap-2.5 rounded-surface bg-ink px-4 py-3 font-medium text-white shadow-pop max-[640px]:min-w-0 max-[640px]:max-w-none"
           >
             {/* Màu biểu tượng/nút đóng trên nền ink: lấy từ UI demo, chưa có token (Conventions 9). */}
             <Icon
@@ -77,7 +77,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 type="button"
                 aria-label="Đóng"
                 onClick={() => dismiss(toast.id)}
-                className="-mr-1 grid size-7 shrink-0 cursor-pointer place-items-center rounded-lg text-[#CFE0E3] hover:bg-white/10 hover:text-white"
+                className="-mr-1 grid size-11 shrink-0 cursor-pointer place-items-center rounded-lg text-[#CFE0E3] hover:bg-white/10 hover:text-white"
               >
                 <Icon name="x" className="size-4" />
               </button>

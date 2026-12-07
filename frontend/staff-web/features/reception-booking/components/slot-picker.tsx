@@ -19,6 +19,14 @@ const SLOT_CLASS: Record<"selected" | SlotStatus, string> = {
   Available: "cursor-pointer border-line bg-white text-ink hover:border-lagoon",
   Full: "cursor-not-allowed border-dashed border-line bg-mist text-muted",
   NotAccepted: "cursor-not-allowed border-apricot-100 bg-apricot-50 text-apricot-700",
+  Past: "cursor-not-allowed border-line-soft bg-mist text-muted",
+};
+
+const SLOT_LABEL: Record<SlotStatus, string> = {
+  Available: "còn chỗ",
+  Full: "Đã kín",
+  NotAccepted: "Không nhận",
+  Past: "Đã qua",
 };
 
 const GROUP_CLASS =
@@ -51,11 +59,7 @@ export function SlotPicker({ legend, slots, value, onChange, getEndTime, describ
                 const isSelected = isAvailable && slot.time === value;
                 const note = isSelected
                   ? `kết thúc ${getEndTime(slot.time)}`
-                  : slot.status === "Available"
-                    ? "còn chỗ"
-                    : slot.status === "Full"
-                      ? "Đã kín"
-                      : "Không nhận";
+                  : SLOT_LABEL[slot.status];
                 const noteClass = isSelected ? "text-lagoon-50" : isAvailable ? "text-muted" : "";
 
                 return (
@@ -65,7 +69,7 @@ export function SlotPicker({ legend, slots, value, onChange, getEndTime, describ
                     disabled={!isAvailable}
                     aria-pressed={isAvailable ? isSelected : undefined}
                     onClick={() => onChange(slot.time)}
-                    className={`flex min-h-[58px] flex-col items-center justify-center gap-0.5 rounded-xl border p-1.5 ${
+                    className={`flex min-h-[58px] flex-col items-center justify-center gap-0.5 rounded-control border p-1.5 ${
                       SLOT_CLASS[isSelected ? "selected" : slot.status]
                     }`}
                   >
@@ -92,6 +96,10 @@ export function SlotPicker({ legend, slots, value, onChange, getEndTime, describ
           Đã kín
         </span>
         <span className="inline-flex items-center gap-1.5">
+          <span aria-hidden="true" className="size-3.5 rounded border border-line-soft bg-mist" />
+          Đã qua
+        </span>
+        <span className="inline-flex items-center gap-1.5">
           <span aria-hidden="true" className="size-3.5 rounded border border-apricot-100 bg-apricot-50" />
           Không nhận dịch vụ đã chọn
         </span>
@@ -109,7 +117,7 @@ export function SlotPickerSkeleton() {
           <Skeleton className="mt-2.5 h-5 w-16 rounded-md max-[640px]:mt-0" />
           <div className={GRID_CLASS}>
             {Array.from({ length: count }, (_, slotIndex) => (
-              <Skeleton key={slotIndex} className="h-[58px] rounded-xl" />
+              <Skeleton key={slotIndex} className="h-[58px] rounded-control" />
             ))}
           </div>
         </div>

@@ -17,7 +17,7 @@ export function SegmentedControl({ label, items, value, onChange }: SegmentedCon
     <div
       role="group"
       aria-label={label}
-      className="inline-flex max-w-full gap-0.5 overflow-x-auto rounded-xl border border-line bg-mist p-[3px] max-sm:w-full"
+      className="inline-flex max-w-full gap-0.5 overflow-x-auto rounded-surface border border-line bg-mist p-[3px] max-sm:w-full"
     >
       {items.map((item) => {
         const isActive = item.value === value;

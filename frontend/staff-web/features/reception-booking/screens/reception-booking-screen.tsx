@@ -41,7 +41,7 @@ export function ReceptionBookingScreen() {
           <EmptyState
             icon="users"
             title="Chưa chọn khách hàng"
-            description="Chọn khách ở màn Khách hàng để đặt lịch thay."
+            description="Tìm theo số điện thoại trước khi tạo hồ sơ khách mới."
             action={<ButtonLink href={ROUTES.customers}>Tìm khách</ButtonLink>}
           />
         </Card>

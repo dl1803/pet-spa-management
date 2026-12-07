@@ -5,15 +5,11 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { ReceptionAppointmentsTable } from "../features/reception-appointments/components/reception-appointments-table.tsx";
 import {
   belongsToDate,
-  buildReceptionListParams,
   buildReceptionRows,
   countByFilter,
-  countUnloadedAppointments,
   getHotelEvent,
   getRowTime,
   matchesFilter,
-  mergeAppointmentPages,
-  RECEPTION_LISTED_STATUSES,
   resolveDateKey,
   sortByTime,
 } from "../features/reception-appointments/list.ts";
@@ -143,6 +139,8 @@ test("resolveDateKey: xử lý tham số ngày hợp lệ và không hợp lệ"
   assert.equal(resolveDateKey("2026-13-01", todayKey), todayKey);
   assert.equal(resolveDateKey("2026-02-30", todayKey), todayKey);
   assert.equal(resolveDateKey("2026-11-6", todayKey), todayKey);
+  assert.equal(resolveDateKey("1999-12-31", todayKey), todayKey);
+  assert.equal(resolveDateKey("2101-01-01", todayKey), todayKey);
 });
 
 test("matchesFilter: waiting không tính lịch Confirmed khác ngày", () => {
@@ -199,8 +197,9 @@ test("ReceptionAppointmentsTable: cấu trúc bảng, cột, nút Tiếp nhận,
   assert.ok(!html.includes('href="/tiep-nhan?appointmentId=a1000000-0000-4000-8000-000000000003"'));
   assert.ok(!html.includes('href="/tiep-nhan?appointmentId=a1000000-0000-4000-8000-000000000006"'));
 
-  // Không có chữ cấm
-  assert.ok(!html.includes("Xem"));
+  // Có liên kết chi tiết cho từng lịch.
+  assert.equal(countOccurrences(html, /Xem<\/a>/g), sortedRows.length);
+  assert.match(html, /href="\/lich-hen\/a1000000-0000-4000-8000-000000000008\?date=2026-11-06"/);
   assert.ok(!html.includes("Thu tiền"));
   assert.ok(!html.includes("Có tài khoản"));
   assert.ok(!html.includes("Khách vãng lai"));
@@ -234,6 +233,13 @@ test("ReceptionAppointmentsTable: cấu trúc bảng, cột, nút Tiếp nhận,
   assert.doesNotMatch(checkOutDayHtml, /Tiếp nhận<\/a>|Trả thú cưng<\/a>/);
 });
 
+test("liên kết chi tiết giữ ngày đang xem và nhóm được lọc", () => {
+  const html = renderToStaticMarkup(React.createElement(ReceptionAppointmentsTable, {
+    rows: [mockRows[0]], dateKey: "2026-11-06", filter: "waiting",
+  }));
+  assert.match(html, /href="\/lich-hen\/[^"?]+\?date=2026-11-06&amp;filter=waiting"/);
+});
+
 const apiAppointment = (overrides = {}) => ({
   appointmentId: "a1",
   type: "Spa",
@@ -247,26 +253,6 @@ const apiAppointment = (overrides = {}) => ({
   createdAt: "2026-11-20T00:00:00Z",
   updatedAt: "2026-11-20T00:00:00Z",
   ...overrides,
-});
-const apiPage = (items, total = items.length) => ({ items, page: 1, pageSize: 100, total });
-
-test("buildReceptionListParams: gọi từng trạng thái, trang 1, pageSize 100, không có date", () => {
-  assert.deepEqual([...RECEPTION_LISTED_STATUSES], ["Pending", "Confirmed", "Received", "InProgress", "InStay"]);
-  assert.deepEqual(buildReceptionListParams("InStay"), { status: "InStay", page: 1, pageSize: 100 });
-});
-
-test("mergeAppointmentPages: bỏ trùng theo ID, giữ bản ở trang đứng sau", () => {
-  const merged = mergeAppointmentPages([
-    apiPage([apiAppointment({ status: "Confirmed" }), apiAppointment({ appointmentId: "a2" })]),
-    apiPage([apiAppointment({ status: "Received" })]),
-  ]);
-  assert.equal(merged.length, 2);
-  assert.equal(merged.find((a) => a.appointmentId === "a1").status, "Received");
-});
-
-test("countUnloadedAppointments: cộng phần backend có nhưng chưa tải", () => {
-  assert.equal(countUnloadedAppointments([apiPage([apiAppointment()], 101), apiPage([], 0)]), 100);
-  assert.equal(countUnloadedAppointments([apiPage([apiAppointment()], 1)]), 0);
 });
 
 test("belongsToDate: spa theo giờ bắt đầu, lưu trú theo ngày nhận hoặc trả, tính theo múi giờ cửa hàng", () => {
@@ -285,26 +271,29 @@ test("belongsToDate: spa theo giờ bắt đầu, lưu trú theo ngày nhận ho
   assert.equal(belongsToDate(hotel, "2026-11-24"), false);
 });
 
-test("buildReceptionRows: ghép loài, giống và nhân viên; thiếu dữ liệu thì null, cageCode luôn null", () => {
+test("buildReceptionRows: ghép loài, giống, nhân viên và mã chuồng theo ID", () => {
   const appointment = apiAppointment();
+  const hotel = apiAppointment({ appointmentId: "h1", type: "Hotel", cageId: "cage-1" });
   const full = buildReceptionRows(
-    [appointment],
+    [appointment, hotel],
     new Map([["p1", { species: "Dog", breed: "Poodle" }]]),
     new Map([["a1", { ...appointment, staff: [{ staffId: "s1", fullName: "Hạnh", isHolding: true }] }]]),
+    new Map([["cage-1", "B01"], ["cage-2", "B02"]]),
   );
   assert.equal(full[0].species, "Dog");
   assert.equal(full[0].breed, "Poodle");
   assert.equal(full[0].appointment.staff[0].fullName, "Hạnh");
   assert.equal(full[0].cageCode, null);
+  assert.equal(full[1].cageCode, "B01");
 
-  const empty = buildReceptionRows([appointment], new Map(), new Map());
+  const empty = buildReceptionRows([appointment], new Map(), new Map(), new Map());
   assert.equal(empty[0].species, null);
   assert.equal(empty[0].breed, null);
   assert.equal(empty[0].appointment, appointment);
 });
 
 test("ReceptionAppointmentsTable: chưa có loài/giống vẫn hiện tên thú cưng; lưu trú có chuồng chưa rõ mã hiện “Đã xếp chuồng”", () => {
-  const spaRow = buildReceptionRows([apiAppointment({ slotStart: "2026-11-25T02:00:00Z" })], new Map(), new Map())[0];
+  const spaRow = buildReceptionRows([apiAppointment({ slotStart: "2026-11-25T02:00:00Z" })], new Map(), new Map(), new Map())[0];
   const hotelRow = buildReceptionRows(
     [
       apiAppointment({
@@ -318,6 +307,7 @@ test("ReceptionAppointmentsTable: chưa có loài/giống vẫn hiện tên thú
         cageId: "cage-1",
       }),
     ],
+    new Map(),
     new Map(),
     new Map(),
   )[0];
@@ -335,4 +325,14 @@ test("sortByTime: trùng mốc giờ thì sắp xếp ổn định theo appointm
   const sorted = sortByTime([rowA, rowB], "2026-11-25");
   assert.equal(sorted[0].appointment.appointmentId, "a1");
   assert.equal(sorted[1].appointment.appointmentId, "a2");
+});
+
+test("SW-02 hiển thị Thu tiền đúng dòng đã xác minh có khoản spa chưa thanh toán", () => {
+  const base = mockRows[0];
+  const html = (unpaidSpa) => renderToStaticMarkup(React.createElement(ReceptionAppointmentsTable, {
+    rows: [{ ...base, appointment: { ...base.appointment, type: "Spa", status: "Completed" }, unpaidSpa }],
+    dateKey: "2026-11-06",
+  }));
+  assert.match(html(true), /href="\/thanh-toan\?appointmentId=[^"]+"[^>]*>Thu tiền/);
+  assert.doesNotMatch(html(false), /Thu tiền/);
 });

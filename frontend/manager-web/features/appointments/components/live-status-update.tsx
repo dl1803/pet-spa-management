@@ -12,7 +12,7 @@ export function LiveStatusUpdate({ appointment }: { appointment: AppointmentDeta
   const start = useStartAppointment();
   const complete = useCompleteAppointment();
 
-  if (photos === undefined) return null;
+  if (photos === undefined && !(appointment.status === "Received" && typeof appointment.hasValidBeforePhoto === "boolean")) return null;
 
   async function handleAdvance(action: SpaStatusAction) {
     if (action === "start") {
@@ -22,5 +22,5 @@ export function LiveStatusUpdate({ appointment }: { appointment: AppointmentDeta
     }
   }
 
-  return <StatusUpdateCard appointment={appointment} photos={photos} onAdvance={handleAdvance} />;
+  return <StatusUpdateCard appointment={appointment} photos={photos ?? []} onAdvance={handleAdvance} />;
 }

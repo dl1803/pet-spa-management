@@ -41,7 +41,10 @@ export function AppointmentPhotosCard({ isAwaiting, photos, error, isRetrying, o
       <ul className={PHOTO_GRID}>
         {sortPhotosForDisplay(photos).map((photo) => (
           <li key={photo.photoId}>
-            <PhotoTile photo={photo} alt={`${getPhotoAlt(photo.kind)} (${formatPhotoStamp(photo.uploadedAt)})`} />
+            {/^https?:\/\//i.test(photo.url) ? <a href={photo.url} target="_blank" rel="noopener noreferrer" className="block rounded-xl"
+              aria-label={`Xem ảnh lớn: ${getPhotoAlt(photo.kind)} (${formatPhotoStamp(photo.uploadedAt)}), mở thẻ mới`}>
+              <PhotoTile photo={photo} alt={`${getPhotoAlt(photo.kind)} (${formatPhotoStamp(photo.uploadedAt)})`} />
+            </a> : <p className="text-sm text-muted">Không tải được ảnh.</p>}
           </li>
         ))}
       </ul>

@@ -136,7 +136,7 @@ test("HotelStayPaymentStep chưa thu: tiền, công thức, ghi chú và nút Th
   const html = render(h(HotelStayPaymentStep, { stay, appointment, canCollect: true, isHighlighted: false }));
   assert.match(html, /Thu tiền lưu trú: 250\.000đ/);
   assert.match(html, /2 đêm × \(100\.000đ \+ 25\.000đ\)\. Thu tại quầy trước khi bé vào chuồng\./);
-  assert.match(html, /<a [^>]*href="\/thanh-toan\?appointmentId=a1000000-0000-4000-8000-000000000004"[^>]*>Thu tiền<\/a>/);
+  assert.match(html, /<a [^>]*href="\/thanh-toan\?appointmentId=a1000000-0000-4000-8000-000000000004&amp;from=check-in"[^>]*>Thu tiền<\/a>/);
   assert.doesNotMatch(html, /data-highlighted/);
   assert.doesNotMatch(html, /Đã thanh toán/);
 });
@@ -165,12 +165,18 @@ test("HotelStayPaymentStep đã thu: dòng xanh, ngày và phương thức, huy 
   assert.doesNotMatch(html, /Thu tiền<\/(a|button)>/);
 });
 
-test("HotelCageStep: tên chuồng và mô tả kết quả; không có chuồng thì bỏ mã chuồng", () => {
-  const html = render(h(HotelCageStep, { petName: "Cốm", cageCode: "C1" }));
+test("HotelCageStep hướng dẫn bàn giao khi phù hợp và hiện cách xử lý nếu chưa xác minh được chuồng", () => {
+  const props = { petName: "Cốm", cageCode: "C1", issue: null, loading: false, onRefresh() {} };
+  const html = render(h(HotelCageStep, props));
   assert.match(html, /Đưa bé vào chuồng C1/);
   assert.match(html, /Lịch chuyển sang Đang lưu trú, chuồng C1 hiển thị đang chứa Cốm\./);
-  const withoutCage = render(h(HotelCageStep, { petName: "Cốm", cageCode: null }));
-  assert.match(withoutCage, /Đưa bé vào chuồng</);
-  assert.match(withoutCage, /Lịch chuyển sang Đang lưu trú\./);
+  for (const cageCode of ["B1", null]) {
+    const blocked = render(h(HotelCageStep, { ...props, cageCode, issue: "Chưa có chuồng phù hợp." }));
+    assert.match(blocked, /Chưa có chuồng phù hợp/);
+    assert.match(blocked, /Báo quản lý/);
+    assert.match(blocked, /Kiểm tra lại/);
+    assert.doesNotMatch(blocked, /Đưa bé vào chuồng/);
+  }
+  assert.match(render(h(HotelCageStep, { ...props, loading: true })), /Đang kiểm tra chuồng/);
 });
 

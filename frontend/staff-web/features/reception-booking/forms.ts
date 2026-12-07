@@ -1,5 +1,5 @@
 import { toApiError } from "@/lib/api/errors";
-import type { HotelBookingRequest, HotelPricingRow, Pet } from "@/lib/api/types";
+import type { HotelBookingRequest, Pet } from "@/lib/api/types";
 import { formatShortDate } from "@/lib/format";
 import { SIZE_GROUP_LABELS, SPECIES_LABELS } from "@/lib/labels";
 import { addDaysToDateKey, buildStoreDateTime, getStoreDateKey } from "@/lib/time";
@@ -66,10 +66,6 @@ export function parseBookingType(value: string | null): BookingType {
 export function getInitialPetId(pets: Pet[], requestedPetId: string | null) {
   if (requestedPetId !== null && pets.some((pet) => pet.petId === requestedPetId)) return requestedPetId;
   return pets[0]?.petId ?? "";
-}
-
-export function findPricingRow(rows: HotelPricingRow[], pet: Pet) {
-  return rows.find((row) => row.species === pet.species && row.sizeGroup === pet.sizeGroup);
 }
 
 export function getInitials(fullName: string) {

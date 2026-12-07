@@ -1,40 +1,32 @@
 "use client";
 
-import { useQueries } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import {
-  belongsToDate,
-  buildReceptionListParams,
   buildReceptionRows,
-  countUnloadedAppointments,
-  mergeAppointmentPages,
+  loadReceptionAppointments,
   RECEPTION_LIST_REFETCH_MS,
-  RECEPTION_LISTED_STATUSES,
 } from "@/features/reception-appointments/list";
-import { getAppointment, listAppointments } from "@/lib/api/endpoints/appointments";
+import { getAppointment } from "@/lib/api/endpoints/appointments";
+import { listAppointmentPayments } from "@/lib/api/endpoints/payments";
 import { getPet } from "@/lib/api/endpoints/pets";
 import { isForbiddenError } from "@/lib/api/errors";
 import type { AppointmentDetail, Pet } from "@/lib/api/types";
 import { appointmentKeys } from "@/lib/queries/appointments";
+import { useCageCodes } from "@/lib/queries/cages";
 import { petKeys } from "@/lib/queries/pets";
 
 // Lịch hẹn toàn cửa hàng của một ngày cho Lễ tân.
-// Danh sách: gọi riêng từng trạng thái còn xử lý (GET /appointments?status=...), lọc ngày ở web.
+// Danh sách: tải các trang theo ngày, ghép mã chuồng khi có cageId.
 // Thú cưng (loài, giống): GET /pets/{id} cho các thú cưng của lịch trong ngày.
 // Nhân viên: GET /appointments/{id} cho lịch spa đã được xếp nhân viên (lịch Chờ xác nhận chưa có).
 export function useReceptionAppointments(dateKey: string) {
-  const listQueries = useQueries({
-    queries: RECEPTION_LISTED_STATUSES.map((status) => {
-      const params = buildReceptionListParams(status);
-      return {
-        queryKey: appointmentKeys.list(params),
-        queryFn: () => listAppointments(params),
-        refetchInterval: RECEPTION_LIST_REFETCH_MS,
-      };
-    }),
+  const list = useQuery({
+    queryKey: [...appointmentKeys.all, "reception-day", dateKey],
+    queryFn: () => loadReceptionAppointments(dateKey),
+    refetchInterval: RECEPTION_LIST_REFETCH_MS,
   });
-
-  const pages = listQueries.flatMap((query) => (query.data ? [query.data] : []));
-  const dayAppointments = mergeAppointmentPages(pages).filter((appointment) => belongsToDate(appointment, dateKey));
+  const dayAppointments = list.data ?? [];
+  const cageCodes = useCageCodes(dayAppointments.map(({ cageId, cageCode }) => cageCode ? null : cageId));
 
   const petIds = [...new Set(dayAppointments.map((appointment) => appointment.petId))];
   const petQueries = useQueries({
@@ -51,6 +43,16 @@ export function useReceptionAppointments(dateKey: string) {
     })),
   });
 
+  const completed = dayAppointments.filter((item) => item.type === "Spa" && item.status === "Completed");
+  const paymentQueries = useQueries({
+    queries: completed.map(({ appointmentId }) => ({
+      queryKey: appointmentKeys.payments(appointmentId),
+      queryFn: () => listAppointmentPayments(appointmentId),
+    })),
+  });
+  const unpaid = new Set(completed.flatMap(({ appointmentId }, index) =>
+    paymentQueries[index].data?.some((item) => item.kind === "Spa" && item.status === "Unpaid") ? [appointmentId] : []));
+
   const pets = new Map<string, Pet>();
   petQueries.forEach((query, index) => {
     if (query.data) pets.set(petIds[index], query.data);
@@ -60,20 +62,13 @@ export function useReceptionAppointments(dateKey: string) {
     if (query.data) details.set(staffAppointmentIds[index], query.data);
   });
 
-  const hasData = pages.length > 0;
-
   return {
-    rows: buildReceptionRows(dayAppointments, pets, details),
-    unloadedCount: countUnloadedAppointments(pages),
-    hasData,
-    isPending: !hasData && listQueries.some((query) => query.isPending),
-    isFetching: listQueries.some((query) => query.isFetching),
-    isForbidden: listQueries.some((query) => isForbiddenError(query.error)),
-    error: listQueries.find((query) => query.isError)?.error ?? null,
-    retry: () => {
-      for (const query of listQueries) {
-        if (query.isError) void query.refetch();
-      }
-    },
+    rows: buildReceptionRows(dayAppointments, pets, details, cageCodes, unpaid),
+    hasData: list.data !== undefined,
+    isPending: list.isPending,
+    isFetching: list.isFetching,
+    isForbidden: isForbiddenError(list.error),
+    error: list.error,
+    retry: () => void list.refetch(),
   };
 }

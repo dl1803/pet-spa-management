@@ -8,7 +8,7 @@ type PagerProps = {
 };
 
 const buttonClass =
-  "grid h-8 min-w-8 cursor-pointer place-items-center rounded-lg border px-2 text-[13px] disabled:cursor-not-allowed disabled:opacity-50";
+  "grid min-h-11 min-w-11 cursor-pointer place-items-center rounded-lg border px-2 text-[13px] disabled:cursor-not-allowed disabled:opacity-50";
 
 export function Pager({ page, pageSize, total, onPageChange }: PagerProps) {
   const totalPages = Math.ceil(total / pageSize);

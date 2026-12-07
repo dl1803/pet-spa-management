@@ -7,7 +7,7 @@ import { getStoreDateKey } from "@/lib/time";
 export type ExecutionData = {
   appointment: AppointmentDetail;
   pet: Pet;
-  photos: Photo[];
+  photos: Photo[] | undefined;
 };
 
 export const MAX_PHOTO_BYTES = 50 * 1024 * 1024;
@@ -36,7 +36,8 @@ export function getExecutionFlags(status: AppointmentStatus) {
 }
 
 // Ảnh mới nhất của một loại; không có thì null.
-export function pickLatestPhoto(photos: Photo[], kind: PhotoKind): Photo | null {
+export function pickLatestPhoto(photos: Photo[] | undefined, kind: PhotoKind): Photo | null | undefined {
+  if (photos === undefined) return undefined;
   let latest: Photo | null = null;
   for (const photo of photos) {
     if (photo.kind !== kind) continue;
@@ -50,10 +51,20 @@ export function countServices(appointment: AppointmentDetail) {
   return { done: services.filter((service) => service.isDone).length, total: services.length };
 }
 
-// Lý do khóa nút “Bắt đầu thực hiện”, tính ở web từ dữ liệu đang có; backend vẫn kiểm tra lại (UI-Screens SW-11, G-13).
+// Bản API cũ chỉ cung cấp ảnh của lịch hiện tại.
+export function isBeforePhotoValid(apiValidity: boolean | undefined, beforePhoto: Photo | null | undefined) {
+  return apiValidity ?? (beforePhoto === undefined ? undefined : beforePhoto !== null);
+}
+
+// Backend kiểm tra lại điều kiện ảnh và chi phí khi bắt đầu lịch.
 export function getStartBlockers({ appointment, photos }: ExecutionData): string[] {
   const reasons: string[] = [];
-  if (pickLatestPhoto(photos, "Before") === null) reasons.push(START_BLOCKED_NO_PHOTO);
+  const valid = isBeforePhotoValid(appointment.hasValidBeforePhoto, pickLatestPhoto(photos, "Before"));
+  if (valid === undefined) {
+    reasons.push("Chưa xác minh được ảnh trước chăm sóc.");
+  } else if (!valid) {
+    reasons.push(START_BLOCKED_NO_PHOTO);
+  }
   if (appointment.pendingCostConfirmation != null) reasons.push(START_BLOCKED_COST_PENDING);
   return reasons;
 }
@@ -62,6 +73,11 @@ export function getStartBlockers({ appointment, photos }: ExecutionData): string
 // Lịch spa phải có ít nhất một dịch vụ (openapi: SpaBookingRequest).
 export function getCompleteBlockers({ appointment, photos }: ExecutionData): string[] {
   const { done, total } = countServices(appointment);
+  if (photos === undefined) {
+    const reasons = ["Chưa xác minh được ảnh sau chăm sóc."];
+    if (total === 0 || done < total) reasons.push("Cần hoàn thành mọi dịch vụ.");
+    return reasons;
+  }
   const hasAfterPhoto = pickLatestPhoto(photos, "After") !== null;
   return total === 0 || done < total || !hasAfterPhoto ? [COMPLETE_BLOCKED_REASON] : [];
 }

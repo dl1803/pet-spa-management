@@ -4,19 +4,18 @@ import { Icon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import type { Payment } from "@/lib/api/types";
+import type { AppointmentType, Payment } from "@/lib/api/types";
 import { formatDayAndTime, formatMoney } from "@/lib/format";
 import { PAYMENT_KIND_LABELS, PAYMENT_METHOD_LABELS } from "@/lib/labels";
 
 type AppointmentPaymentCardProps = {
-  // undefined khi chưa tải xong hoặc lịch chưa có khoản Spa.
-  payment: Payment | undefined;
+  type: AppointmentType;
+  payments: Payment[];
   isLoading: boolean;
   error: unknown;
   isRetrying: boolean;
-  isOnlineActionHidden: boolean;
   onRetry: () => void;
-  onPayOnline: () => void;
+  onPayOnline?: () => void;
 };
 
 function PaymentCardSkeleton() {
@@ -43,17 +42,16 @@ function PaidRow({ label, value }: { label: string; value: string }) {
   );
 }
 
-// CW-09 vùng 7 (chỉ lịch spa Hoàn tất) – UI-Screens.md
 export function AppointmentPaymentCard({
-  payment,
+  type,
+  payments,
   isLoading,
   error,
   isRetrying,
-  isOnlineActionHidden,
   onRetry,
   onPayOnline,
 }: AppointmentPaymentCardProps) {
-  if (payment === undefined) {
+  if (payments.length === 0) {
     if (isLoading) return <PaymentCardSkeleton />;
     if (error !== null) {
       return (
@@ -70,38 +68,48 @@ export function AppointmentPaymentCard({
         </Card>
       );
     }
-    return null;
+    if (type === "Spa") return null;
   }
 
   return (
     <Card>
       <CardHeader title="Thanh toán" />
       <CardBody>
-        <div className="flex items-end justify-between gap-3">
-          <div>
-            <div className="text-muted">{PAYMENT_KIND_LABELS[payment.kind]}</div>
-            <div className="text-[22px] font-bold leading-7 tabular-nums">{formatMoney(payment.amount)}</div>
-          </div>
-          <PaymentBadge status={payment.status} />
-        </div>
-        {payment.status === "Paid" ? (
-          <dl className="mt-4 flex flex-col gap-1.5 border-t border-line-soft pt-3.5">
-            {payment.method ? <PaidRow label="Phương thức" value={PAYMENT_METHOD_LABELS[payment.method]} /> : null}
-            {payment.paidAt ? <PaidRow label="Thời điểm" value={formatDayAndTime(payment.paidAt)} /> : null}
-          </dl>
-        ) : (
-          <>
-            {!isOnlineActionHidden && (
-              <div className="mt-4">
-                <Button block onClick={onPayOnline}>
-                  <Icon name="wallet" className="size-4" />
-                  Thanh toán trực tuyến
-                </Button>
-              </div>
-            )}
-            <p className="mt-3 text-xs text-muted">Hoặc thanh toán tại quầy (tiền mặt, chuyển khoản QR) khi đón bé.</p>
-          </>
+        {payments.length === 0 ? <p className="text-muted">Chưa có khoản thanh toán.</p> : (
+          <ul className="divide-y divide-line-soft">
+            {payments.map((payment) => (
+              <li key={payment.paymentId} className="py-4 first:pt-0 last:pb-0">
+                <div className="flex flex-wrap items-end justify-between gap-3">
+                  <div>
+                    <div className="text-muted">{PAYMENT_KIND_LABELS[payment.kind]}</div>
+                    <div className="text-[22px] font-bold leading-7 tabular-nums">{formatMoney(payment.amount)}</div>
+                  </div>
+                  <PaymentBadge status={payment.status} />
+                </div>
+                {payment.status === "Paid" && (payment.method || payment.paidAt) && (
+                  <dl className="mt-4 flex flex-col gap-1.5 border-t border-line-soft pt-3.5">
+                    {payment.method && <PaidRow label="Phương thức" value={PAYMENT_METHOD_LABELS[payment.method]} />}
+                    {payment.paidAt && <PaidRow label="Thời điểm" value={formatDayAndTime(payment.paidAt)} />}
+                  </dl>
+                )}
+                {payment.status === "Unpaid" && payment.kind === "Spa" && (
+                  <>
+                    {onPayOnline && (
+                      <div className="mt-4">
+                        <Button block onClick={onPayOnline}>
+                          <Icon name="wallet" className="size-4" />
+                          Thanh toán trực tuyến
+                        </Button>
+                      </div>
+                    )}
+                    <p className="mt-3 text-xs text-muted">Bạn có thể thanh toán tại quầy bằng tiền mặt hoặc chuyển khoản QR khi đón bé.</p>
+                  </>
+                )}
+              </li>
+            ))}
+          </ul>
         )}
+        {type === "Hotel" && <p className="mt-3 text-xs text-muted">Lịch lưu trú thanh toán tại quầy.</p>}
       </CardBody>
     </Card>
   );

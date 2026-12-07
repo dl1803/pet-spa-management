@@ -10,7 +10,7 @@ import { ROUTES } from "@/lib/routes";
 type PaymentResultAlertProps = {
   state: PaymentResultState;
   payment: Payment | undefined;
-  onRetry: () => void;
+  onRetry?: () => void;
 };
 
 // CW-09 vùng 9 – UI-Screens.md. Thành công chỉ khi server báo khoản Đã thanh toán, không dựa vào việc quay về từ cổng.
@@ -39,14 +39,11 @@ export function PaymentResultAlert({ state, payment, onRetry }: PaymentResultAle
     );
   } else if (state === "failed") {
     alertContent = (
-      <Alert tone="danger" title="Thanh toán chưa thành công">
+      <Alert tone="warn" title="Chưa nhận được xác nhận thanh toán">
         <p>
-          Cổng thanh toán chưa xác nhận giao dịch. Khoản thanh toán vẫn là Chưa thanh toán, bạn chưa bị trừ tiền. Bạn có
-          thể thử lại hoặc thanh toán tại quầy khi đón bé.
+          Cửa hàng chưa ghi nhận thanh toán. Hãy kiểm tra giao dịch với ngân hàng trước khi thanh toán lại.
         </p>
-        <div className="mt-3">
-          <Button onClick={onRetry}>Thử lại</Button>
-        </div>
+        {onRetry && <div className="mt-3"><Button onClick={onRetry}>Thử lại</Button></div>}
       </Alert>
     );
   }

@@ -15,12 +15,14 @@ type FieldProps = {
   optional?: boolean;
   // Ghi chú ngắn sau nhãn, ví dụ “(chỉ cần với chó)”.
   note?: string;
+  hint?: string;
   error?: string;
   children: (control: FieldControlProps) => ReactNode;
 };
 
-export function Field({ id, label, required = false, optional = false, note, error, children }: FieldProps) {
+export function Field({ id, label, required = false, optional = false, note, hint, error, children }: FieldProps) {
   const errorId = `${id}-error`;
+  const hintId = `${id}-hint`;
 
   return (
     <div className="flex min-w-0 flex-col">
@@ -37,9 +39,10 @@ export function Field({ id, label, required = false, optional = false, note, err
       {children({
         id,
         "aria-invalid": error ? true : undefined,
-        "aria-describedby": error ? errorId : undefined,
+        "aria-describedby": [hint && hintId, error && errorId].filter(Boolean).join(" ") || undefined,
         "aria-required": required ? true : undefined,
       })}
+      {hint && <p id={hintId} className="mt-1 text-xs text-muted">{hint}</p>}
       <FieldError id={errorId} message={error} />
     </div>
   );

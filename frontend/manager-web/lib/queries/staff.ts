@@ -1,3 +1,4 @@
+import { readAllPages } from "@/lib/pagination";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createStaff, deactivateStaff, listStaff, updateStaff, type ListStaffParams } from "@/lib/api/endpoints/staff";
 import type { StaffCreateRequest, StaffUpdateRequest } from "@/lib/api/types";
@@ -13,11 +14,11 @@ export const STAFF_PAGE_SIZE = 100;
 
 const STAFF_PARAMS: ListStaffParams = { page: 1, pageSize: STAFF_PAGE_SIZE };
 
-export function useStaffList(options?: { enabled?: boolean }) {
+export function useStaffList(options?: { enabled?: boolean; refetchInterval?: number; refetchIntervalInBackground?: boolean }) {
   return useQuery({
     queryKey: staffKeys.list(STAFF_PARAMS),
-    queryFn: () => listStaff(STAFF_PARAMS),
-    enabled: options?.enabled,
+    queryFn: () => readAllPages((page) => listStaff({ ...STAFF_PARAMS, page })),
+    ...options,
   });
 }
 

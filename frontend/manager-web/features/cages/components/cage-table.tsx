@@ -11,7 +11,6 @@ type CageTableProps = {
   cages: Cage[];
   // Thời điểm hiện tại (ISO 8601) để hiện “hôm nay” ở hạn trả; truyền từ ngoài, không đọc đồng hồ khi render.
   now: string;
-  onAdd: () => void;
   onEdit: (cage: Cage) => void;
   onStop: (cage: Cage) => void;
   onReopen: (cage: Cage) => void;
@@ -27,7 +26,6 @@ const STATUS_TONE = { Empty: "ok", Occupied: "busy", Inactive: "default" } as co
 export function CageTable({
   cages,
   now,
-  onAdd,
   onEdit,
   onStop,
   onReopen,
@@ -41,7 +39,6 @@ export function CageTable({
           icon="grid"
           title="Chưa có chuồng nào"
           description="Thêm chuồng đầu tiên để cửa hàng nhận lịch lưu trú."
-          action={<Button variant="secondary" onClick={onAdd}>Thêm chuồng</Button>}
         />
       </Card>
     );
@@ -52,7 +49,7 @@ export function CageTable({
       <div className="overflow-x-auto">
         <table className="w-full min-w-[760px] border-collapse">
           <caption className="sr-only">Danh sách chuồng lưu trú</caption>
-          <thead className="bg-mist">
+          <thead className="bg-oat">
             <tr>
               <th scope="col" className={headerClass}>Mã</th>
               <th scope="col" className={headerClass}>Loài</th>

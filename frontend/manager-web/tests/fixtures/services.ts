@@ -1,6 +1,8 @@
 import type { PricingRow, Service, Species } from "@/lib/api/types";
 import { SPECIES_SIZE_GROUPS } from "../../features/services/forms";
 
+export const SLOT_TIMES = ["09:00", "10:00", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00", "17:00", "18:00", "19:00"];
+
 // Dữ liệu mẫu đúng hình dạng Service của GET /services, theo UI demo (MW-06 và CW-03); chỉ dùng cho kiểm thử.
 
 // Mỗi ô: [giá (đ), thời lượng (phút), số nhân viên (mặc định 1)] theo thứ tự nhóm của loài.

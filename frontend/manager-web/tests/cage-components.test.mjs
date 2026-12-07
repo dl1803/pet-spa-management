@@ -13,7 +13,7 @@ const NOW = "2026-10-06T09:20:00+07:00";
 const noop = () => {};
 const count = (html, pattern) => (html.match(pattern) ?? []).length;
 const render = (component, props) => renderToStaticMarkup(React.createElement(component, props));
-const tableProps = { cages: MOCK_CAGES, now: NOW, onAdd: noop, onEdit: noop, onStop: noop, onReopen: noop };
+const tableProps = { cages: MOCK_CAGES, now: NOW, onEdit: noop, onStop: noop, onReopen: noop };
 const formProps = { onSubmit: noop, onClose: noop, fallbackFocusRef: { current: null } };
 const cage = (code) => MOCK_CAGES.find((item) => item.code === code);
 
@@ -39,7 +39,7 @@ test("CageStats: 4 thẻ theo UI demo, không có biểu tượng", () => {
 
 test("CageStats: chưa có chuồng nào đang chứa thì caption báo rõ", () => {
   const html = render(CageStats, { cages: MOCK_CAGES.map((item) => ({ ...item, occupant: null })) });
-  assert.ok(html.includes(">0<") && html.includes("chưa có chuồng nào"));
+  assert.ok(html.includes(">0<") && html.includes(">Chưa có chuồng nào đang chứa thú cưng<"));
   assert.ok(!html.includes("A2, B1, D2"));
 });
 
@@ -72,10 +72,10 @@ test("CageTable: nút theo tình trạng; chuồng đang chứa chỉ có Sửa,
   assert.equal(count(html, /opacity-70/g), 1);
 });
 
-test("CageTable: danh sách rỗng hiện trạng thái rỗng có nút Thêm chuồng, không có bảng", () => {
+test("CageTable: danh sách rỗng hướng đến nút Thêm chuồng ở đầu trang", () => {
   const html = render(CageTable, { ...tableProps, cages: [] });
   assert.ok(html.includes("Chưa có chuồng nào") && html.includes("Thêm chuồng đầu tiên để cửa hàng nhận lịch lưu trú."));
-  assert.ok(html.includes(">Thêm chuồng</button>"));
+  assert.doesNotMatch(html, />Thêm chuồng<\/button>/);
   assert.ok(!html.includes("<table"));
 });
 

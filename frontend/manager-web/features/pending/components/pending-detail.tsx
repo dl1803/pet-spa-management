@@ -6,13 +6,17 @@ import { StatusBadge } from "@/components/domain/status-badge";
 import { Icon } from "@/components/icons";
 import { Card, CardBody } from "@/components/ui/card";
 import type { Appointment } from "@/lib/api/types";
-import { formatAppointmentCode } from "@/lib/format";
+import { useAppointment } from "@/lib/queries/appointments";
+import { useConfig } from "@/lib/queries/config";
+import { useServices } from "@/lib/queries/services";
+import { useHotelPricing } from "@/lib/queries/hotel-pricing";
+import { formatAppointmentCode, formatMoney } from "@/lib/format";
 import { SIZE_GROUP_LABELS } from "@/lib/labels";
 import { usePet } from "@/lib/queries/pets";
 import { countNights } from "@/lib/time";
 import { getPetTitle } from "../pet-summary";
-import { formatSlotRange } from "../spa-summary";
-import { formatStayMoment } from "../stay-summary";
+import { formatHoldUntil, formatSlotRange } from "../spa-summary";
+import { formatStayMoment, getStaySummary } from "../stay-summary";
 import { HotelAssignment } from "./hotel-assignment";
 import { PetProfilePanel } from "./pet-profile-panel";
 import { SpaAssignment } from "./spa-assignment";
@@ -50,8 +54,7 @@ function getInfoCells(appointment: Appointment) {
 }
 
 // MW-04 vùng 3, 4 và hồ sơ thú cưng của lịch đang chọn; lịch spa có thêm vùng 5, 6 (nhân viên, xác nhận, từ chối) ở SpaAssignment,
-// lịch lưu trú có thêm vùng 6, 8 (chuồng, xác nhận, từ chối) ở HotelAssignment. Tên khách, SĐT, dịch vụ, số tiền chưa có
-// trong API cho Quản lý (UI-Screens G-05) nên không hiển thị.
+// Lịch lưu trú có thêm vùng 6, 8 (chuồng, xác nhận, từ chối) ở HotelAssignment.
 type PendingDetailProps = {
   appointment: Appointment;
   // Gọi sau khi lịch được xác nhận hoặc từ chối thành công.
@@ -63,7 +66,32 @@ export function PendingDetail({ appointment, onProcessed }: PendingDetailProps) 
   const { data: pet, error, isPending, refetch } = usePet(appointment.petId);
   const petName = appointment.petName ?? "Thú cưng";
   const title = pet ? getPetTitle(pet, appointment.sizeGroup) : `${petName}, nhóm ${SIZE_GROUP_LABELS[appointment.sizeGroup]}`;
+  const spa = appointment.type === "Spa";
+  const detail = useAppointment(appointment.appointmentId, spa, true);
+  const services = useServices(spa);
+  const config = useConfig(spa);
+  const pricing = useHotelPricing(!spa);
   const infoCells = getInfoCells(appointment);
+  if (spa) {
+    const selected = detail.data?.services ?? [];
+    if (selected.length) {
+      infoCells.unshift({ label: "Dịch vụ", value: selected.map((item) => item.name ?? "Dịch vụ").join(", ") });
+      const prices = selected.map((item) => services.data?.find((service) => service.serviceId === item.serviceId)
+        ?.pricing.find((row) => row.species === pet?.species && row.sizeGroup === appointment.sizeGroup)?.price);
+      if (prices.every((price): price is number => typeof price === "number")) {
+        infoCells.push({ label: "Tạm tính theo bảng giá hiện hành", value: formatMoney(prices.reduce((total, price) => total + price, 0)) });
+      }
+    }
+    const buffer = config.data?.settings["Booking.BufferMinutes"];
+    const slot = infoCells.find((cell) => cell.label === "Khung giờ");
+    if (slot && appointment.slotEnd && typeof buffer === "number") slot.note = formatHoldUntil(appointment.slotEnd, buffer);
+  } else if (appointment.plannedCheckIn && appointment.plannedCheckOut) {
+    const rate = pricing.data?.pricing.find((row) => row.species === pet?.species && row.sizeGroup === appointment.sizeGroup);
+    if (rate) {
+      const estimate = getStaySummary(appointment.plannedCheckIn, appointment.plannedCheckOut, rate.pricePerNight, rate.foodPerNight);
+      infoCells.push({ label: "Tạm tính", value: formatMoney(estimate.total), note: estimate.formula });
+    }
+  }
 
   return (
     <section aria-labelledby={titleId}>

@@ -15,7 +15,6 @@ import {
   getInitials,
   getStay,
   isCheckOutNotAfter,
-  findPricingRow,
   isNoCapacityError,
   parseBookingType,
   toHotelBookingRequest,
@@ -46,7 +45,6 @@ const BAP = makePet("p0000000-0000-4000-8000-000000000001", "Bắp", "Dog", "Cor
 const MUOP = makePet("p0000000-0000-4000-8000-000000000002", "Mướp", "Cat", "Anh lông ngắn", "Calm", 4.2, "Small");
 const SOC = makePet("p0000000-0000-4000-8000-000000000003", "Sóc", "Rabbit", "Holland Lop", "Normal", 1.8, "Small");
 const PETS = [BAP, MUOP, SOC];
-const RATE = { species: "Dog", sizeGroup: "Medium", pricePerNight: 220000, foodPerNight: 50000 };
 const FULL_VALUES = { checkInDate: "2026-10-08", checkInTime: "09:00", checkOutDate: "2026-10-10", checkOutTime: "18:00" };
 const STAY = { from: "2026-10-08T09:00:00+07:00", to: "2026-10-10T18:00:00+07:00" };
 
@@ -88,18 +86,12 @@ test("hàm phụ: chữ cái đầu, tab, chọn thú cưng, danh sách đêm, y
   assert.equal(isNoCapacityError(new Error("x")), false);
 });
 
-test("findPricingRow: đúng loài và nhóm kích cỡ, không có thì null", () => {
-  assert.equal(findPricingRow([RATE], BAP), RATE);
-  assert.equal(findPricingRow([RATE], MUOP) ?? null, null);
-  assert.equal(findPricingRow([], BAP) ?? null, null);
-});
-
-test("ServingCustomerBar: chữ cái đầu, tên, số điện thoại, nút Đổi khách bị vô hiệu hóa", () => {
+test("ServingCustomerBar: chữ cái đầu, tên, số điện thoại và lối quay về tra cứu khách", () => {
   const html = renderToStaticMarkup(createElement(ServingCustomerBar, { customer: CUSTOMER }));
   assert.match(html, />TB</);
   assert.match(html, /Ngô Thanh Bình/);
   assert.match(html, /0962345118/);
-  assert.match(html, /<button[^>]*disabled[^>]*>.*Đổi khách/s);
+  assert.match(html, /<a[^>]*href="\/khach-hang"[^>]*>(?:(?!<\/a>).)*Đổi khách/s);
   assert.doesNotMatch(html, /vãng lai/);
 });
 
@@ -138,7 +130,6 @@ test("HotelBookingSummary: giá, công thức, khóa nút kèm lý do và trạn
         checkInText: "T5 08/10, 09:00",
         checkOutText: "T7 10/10, 18:00",
         quote: { nights: 2, estimatedAmount: 540000 },
-        rate: RATE,
         lockReason: null,
         isSubmitting: false,
         submitError: null,
@@ -149,7 +140,10 @@ test("HotelBookingSummary: giá, công thức, khóa nút kèm lý do và trạn
   assert.match(html, /Chó Corgi, nhóm Vừa/);
   assert.match(html, /T5 08\/10, 09:00/);
   assert.match(html, /540\.000đ/);
-  assert.match(html, /2 × \(220\.000đ \+ 50\.000đ\)/);
+  assert.match(html, /270\.000đ \/ đêm/);
+  const repriced = render({ quote: { nights: 2, estimatedAmount: 600000 } });
+  assert.match(repriced, /300\.000đ \/ đêm/);
+  assert.doesNotMatch(repriced, /220\.000đ|50\.000đ/);
   assert.match(html, /Lịch tạo ra ở trạng thái Chờ xác nhận\./);
   assert.doesNotMatch(html, /<button[^>]*type="submit"[^>]*\sdisabled(?=[>\s=])/);
 
@@ -158,7 +152,7 @@ test("HotelBookingSummary: giá, công thức, khóa nút kèm lý do và trạn
   assert.match(locked, /aria-describedby="hotel-booking-lock-reason"/);
   assert.match(locked, /id="hotel-booking-lock-reason"[^>]*>.*Hết chỗ trong thời gian đã chọn\./s);
 
-  const empty = render({ quote: null, rate: null, checkInText: null, checkOutText: null });
+  const empty = render({ quote: null, checkInText: null, checkOutText: null });
   assert.doesNotMatch(empty, /Tiền lưu trú/);
   assert.match(empty, /—/);
 

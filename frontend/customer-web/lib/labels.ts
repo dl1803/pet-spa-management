@@ -51,7 +51,7 @@ export const CANCEL_REASON_LABELS: Record<CancelReason, string> = {
   CustomerCancelled: "Khách hàng chủ động hủy",
   StoreUnable: "Cửa hàng không thể đáp ứng",
   CustomerBeyondDeadline: "Theo yêu cầu của khách, ngoài thời hạn tự hủy",
-  NoShow: "Vắng mặt quá 15 phút sau giờ hẹn",
+  NoShow: "Vắng mặt quá thời gian giữ chỗ",
   CostNotConfirmed: "Không xác nhận chi phí mới",
 };
 

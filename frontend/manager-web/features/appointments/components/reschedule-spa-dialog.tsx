@@ -16,7 +16,7 @@ import type { AppointmentDetail } from "@/lib/api/types";
 import { formatAppointmentCode, formatTime } from "@/lib/format";
 import { useUpdateAppointment } from "@/lib/queries/appointments";
 import { useStaffList } from "@/lib/queries/staff";
-import { SLOT_TIMES } from "@/lib/slot-times";
+import { useSlotTimes } from "@/lib/queries/config";
 import { getStoreDateKey } from "@/lib/time";
 import {
   RESCHEDULE_MESSAGES,
@@ -46,6 +46,7 @@ export function RescheduleSpaDialog({ appointment, onClose, fallbackFocusRef }: 
   const submitting = useRef(false);
   const { showSuccess, showError } = useToast();
   const updateMutation = useUpdateAppointment();
+  const { config, slots: slotTimes } = useSlotTimes();
 
   const [alertMessage, setAlertMessage] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<unknown>(null);
@@ -79,9 +80,17 @@ export function RescheduleSpaDialog({ appointment, onClose, fallbackFocusRef }: 
   });
 
   const selectedStaffIds = useWatch({ control, name: "staffIds" }) ?? [];
+  const selectedTime = useWatch({ control, name: "time" });
+  const timeRemoved = !!config.data && !!selectedTime && !slotTimes.includes(selectedTime);
 
   async function doUpdate(values: SpaRescheduleValues, confirmOutOfShift?: boolean) {
     if (submitting.current) return;
+    if (!slotTimes.length) return;
+    const timeError = validateSpaTime(values.time, slotTimes) ?? validateSpaSlotInFuture(values.date, values.time);
+    if (timeError) {
+      setError("time", { message: timeError }, { shouldFocus: true });
+      return;
+    }
     submitting.current = true;
     setAlertMessage(null);
     setSubmitError(null);
@@ -140,7 +149,9 @@ export function RescheduleSpaDialog({ appointment, onClose, fallbackFocusRef }: 
           <div className="flex flex-col gap-4 px-6 py-5">
             {alertMessage && <Alert tone="danger">{alertMessage}</Alert>}
             <ErrorAlert error={submitError} />
-
+            {config.isPending && <p role="status">Đang tải mốc giờ đặt lịch…</p>}
+            {config.isError && <div><ErrorAlert error={config.error} /><Button variant="secondary" onClick={() => void config.refetch()}>Thử tải lại mốc giờ</Button></div>}
+            {config.isSuccess && slotTimes.length === 0 && <p role="status">Chưa có mốc giờ đặt lịch trong cấu hình.</p>}
             <div className="grid grid-cols-2 items-start gap-4 max-[640px]:grid-cols-1">
               <Field id={dateId} label="Ngày" required error={errors.date?.message}>
                 <Input
@@ -170,22 +181,29 @@ export function RescheduleSpaDialog({ appointment, onClose, fallbackFocusRef }: 
               >
                 <Select
                   id={timeId}
+                  disabled={!slotTimes.length}
                   aria-required="true"
                   aria-invalid={errors.time ? true : undefined}
                   aria-describedby={describedBy(timeId, { hasHint: true, hasError: Boolean(errors.time) })}
                   {...register("time", {
                     validate: (val) => {
-                      const err = validateSpaTime(val);
+                      const err = validateSpaTime(val, slotTimes);
                       if (err) return err;
                       const date = getValues("date");
                       return validateSpaSlotInFuture(date, val) ?? true;
                     },
                   })}
+                  value={selectedTime}
                 >
                   <option value="" disabled>
                     Chọn mốc giờ
                   </option>
-                  {SLOT_TIMES.map((slot) => {
+                  {selectedTime && !slotTimes.includes(selectedTime) && (
+                    <option value={selectedTime} disabled>
+                      {selectedTime}{timeRemoved ? " (không còn trong cấu hình)" : ""}
+                    </option>
+                  )}
+                  {slotTimes.map((slot) => {
                     const isCurrent = slot === currentTime;
                     return (
                       <option key={slot} value={slot}>
@@ -249,7 +267,7 @@ export function RescheduleSpaDialog({ appointment, onClose, fallbackFocusRef }: 
             </Button>
             <Button
               type="submit"
-              disabled={isSubmitting || isConfirmingOutOfShift || (isConfirmed && isStaffPending)}
+              disabled={!slotTimes.length || timeRemoved || isSubmitting || isConfirmingOutOfShift || (isConfirmed && isStaffPending)}
               aria-busy={isSubmitting || isConfirmingOutOfShift ? "true" : undefined}
             >
               {isSubmitting || isConfirmingOutOfShift ? "Đang lưu…" : "Lưu thay đổi"}

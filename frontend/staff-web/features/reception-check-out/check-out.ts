@@ -89,15 +89,15 @@ export function describePaid(payment: Payment): string | null {
   return parts.length > 0 ? parts.join(", ") : null;
 }
 
-// Lịch Đang lưu trú có giờ trả dự kiến trong ngày todayKey.
-export function isReturningOn(appointment: Appointment, todayKey: string) {
-  return canCheckOut(appointment) && !!appointment.plannedCheckOut && getStoreDateKey(appointment.plannedCheckOut) === todayKey;
+export function isReturnDue(appointment: Appointment, todayKey: string) {
+  const { plannedCheckOut } = appointment;
+  return canCheckOut(appointment) && !!plannedCheckOut && getStoreDateKey(plannedCheckOut) <= todayKey;
 }
 
-// Lịch Đang lưu trú có giờ trả dự kiến trong ngày todayKey, xếp theo giờ trả tăng dần.
-export function selectTodayReturns<T extends ReturnListItem>(items: T[], todayKey: string): T[] {
+// Hiện các lịch đến hạn hôm nay và các lịch còn lưu trú đã quá ngày, ưu tiên hạn trả sớm nhất.
+export function selectDueReturns<T extends ReturnListItem>(items: T[], todayKey: string): T[] {
   return items
-    .filter(({ appointment }) => isReturningOn(appointment, todayKey))
+    .filter(({ appointment }) => isReturnDue(appointment, todayKey))
     .sort((a, b) => Date.parse(a.appointment.plannedCheckOut ?? "") - Date.parse(b.appointment.plannedCheckOut ?? ""));
 }
 

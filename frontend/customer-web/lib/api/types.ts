@@ -58,7 +58,7 @@ export type Service = {
   pricing: PricingRow[];
 };
 
-export type SlotStatus = "Available" | "Full" | "NotAccepted";
+export type SlotStatus = "Available" | "Full" | "NotAccepted" | "Past";
 
 export type SlotInfo = {
   // HH:mm theo múi giờ cửa hàng.
@@ -166,6 +166,7 @@ export type Appointment = {
   plannedCheckOut?: string | null;
   actualCheckOut?: string | null;
   cageId?: string | null;
+  cageCode?: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -192,7 +193,7 @@ export type CostConfirmation = {
   newSizeGroup: SizeGroup;
   oldAmount: number;
   newAmount: number;
-  status: CostConfirmationStatus;
+  status?: CostConfirmationStatus;
   createdAt?: string;
   // ISO 8601; hạn khách phản hồi do backend tính (BR-23).
   expiresAt: string;

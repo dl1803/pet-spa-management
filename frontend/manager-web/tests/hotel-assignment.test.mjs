@@ -21,7 +21,7 @@ const http = (status, code, detail) => new ApiError({ kind: "http", status, code
 
 function render({ suggestions, error, cages, pet } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retryOnMount: false } } });
-  if (suggestions !== undefined) client.setQueryData(appointmentKeys.suggestions(ID), suggestions);
+  if (suggestions !== undefined) client.setQueryData(appointmentKeys.suggestions(ID, appointment.updatedAt), suggestions);
   if (cages !== undefined) {
     client.setQueryData(cageKeys.list(), { items: cages, page: 1, pageSize: 100, total: cages.length });
   }
@@ -29,7 +29,7 @@ function render({ suggestions, error, cages, pet } = {}) {
     client.setQueryData(petKeys.detail(appointment.petId), pet);
   }
   if (error !== undefined) {
-    const query = client.getQueryCache().build(client, { queryKey: appointmentKeys.suggestions(ID) });
+    const query = client.getQueryCache().build(client, { queryKey: appointmentKeys.suggestions(ID, appointment.updatedAt) });
     query.setState({ ...query.state, status: "error", fetchStatus: "idle", error, errorUpdatedAt: Date.now() });
   }
   return renderToStaticMarkup(

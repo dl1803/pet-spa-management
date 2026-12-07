@@ -17,7 +17,7 @@ const TYPE_ICONS: Record<NotificationType, { icon: IconName; className: string }
 
 const ROW_CLASS = "grid w-full grid-cols-[40px_minmax(0,1fr)_auto] items-start gap-3.5 px-5 py-4 text-left";
 // Nền #FBFEFE: giá trị `.notif.unread` của UI demo, chưa có token.
-const UNREAD_ROW_CLASS = `${ROW_CLASS} cursor-pointer bg-[#FBFEFE]`;
+const UNREAD_ROW_CLASS = `${ROW_CLASS} cursor-pointer bg-lagoon-25`;
 
 type NotificationItemProps = {
   notification: Notification;
@@ -33,7 +33,7 @@ export function NotificationItem({ notification, todayKey, onRead }: Notificatio
   // Dùng span thay cho div/p vì nội dung có thể nằm trong <a> hoặc <button>.
   const content = (
     <>
-      <span aria-hidden="true" className={`grid size-10 place-items-center rounded-xl ${typeIcon.className}`}>
+      <span aria-hidden="true" className={`grid size-10 place-items-center rounded-surface ${typeIcon.className}`}>
         <Icon name={typeIcon.icon} className="size-5" />
       </span>
       <span className="block min-w-0">
@@ -48,7 +48,7 @@ export function NotificationItem({ notification, todayKey, onRead }: Notificatio
         </span>
         <span className="mt-1 block break-words text-muted">{message}</span>
         {type === "CostConfirmation" && href !== null && (
-          <span className="mt-1.5 block font-semibold text-lagoon-700">Xem và xác nhận</span>
+          <span className="mt-1.5 block font-semibold text-lagoon-700">Xem lịch hẹn</span>
         )}
       </span>
       <time dateTime={createdAt} className="whitespace-nowrap text-xs text-muted">

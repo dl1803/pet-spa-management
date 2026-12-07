@@ -3,7 +3,7 @@ import { ErrorAlert } from "@/components/feedback/error-alert";
 import { Icon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardFooter, CardHeader } from "@/components/ui/card";
-import type { HotelPricingRow, Pet } from "@/lib/api/types";
+import type { Pet } from "@/lib/api/types";
 import { formatMoney } from "@/lib/format";
 import { SIZE_GROUP_LABELS, SPECIES_LABELS } from "@/lib/labels";
 
@@ -14,7 +14,6 @@ type HotelBookingSummaryProps = {
   checkInText: string | null;
   checkOutText: string | null;
   quote: { nights: number; estimatedAmount: number } | null;
-  rate: HotelPricingRow | null;
   lockReason: string | null;
   isSubmitting: boolean;
   submitError: unknown;
@@ -34,7 +33,6 @@ export function HotelBookingSummary({
   checkInText,
   checkOutText,
   quote,
-  rate,
   lockReason,
   isSubmitting,
   submitError,
@@ -61,9 +59,9 @@ export function HotelBookingSummary({
               <span className="whitespace-nowrap text-right text-[22px] font-bold leading-7 tabular-nums">
                 {formatMoney(quote.estimatedAmount)}
               </span>
-              {rate && (
+              {quote.nights > 0 && (
                 <div className="col-span-full mt-0.5 text-xs text-muted">
-                  {`${quote.nights} × (${formatMoney(rate.pricePerNight)} + ${formatMoney(rate.foodPerNight)})`}
+                  {formatMoney(quote.estimatedAmount / quote.nights)} / đêm, gồm chỗ ở và thức ăn
                 </div>
               )}
             </div>

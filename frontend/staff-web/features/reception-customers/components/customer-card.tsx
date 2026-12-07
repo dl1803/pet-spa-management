@@ -34,7 +34,7 @@ export function CustomerCard({ customer, onSelect, children }: CustomerCardProps
               {customer.isBookingLocked ? (
                 <Tag tone="lock">Bị khóa tự đặt lịch</Tag>
               ) : (
-                <Tag tone="ok">Đang được tự đặt lịch</Tag>
+                <Tag tone="ok">Chưa bị khóa tự đặt lịch</Tag>
               )}
             </div>
             <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-muted">

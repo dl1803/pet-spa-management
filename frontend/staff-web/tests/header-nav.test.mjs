@@ -9,8 +9,20 @@ const render = (role, pathname = null, extra = {}) =>
 
 function menuLabels(html) {
   const nav = html.match(/<nav\b[^>]*aria-label="Menu nhân viên"[\s\S]*?<\/nav>/)?.[0] ?? "";
-  return [...nav.matchAll(/<span class="max-\[640px\]:sr-only">([^<]+)<\/span>/g)].map((match) => match[1]);
+  return [...nav.matchAll(/<span\b[^>]*>([^<]+)<\/span>/g)].map((match) => match[1]);
 }
+
+test("mọi biểu tượng menu đều có kích thước ở bố cục rộng và hẹp", () => {
+  for (const role of ["Receptionist", "SpaStaff"]) {
+    const nav = render(role).match(/<nav\b[^>]*>[\s\S]*?<\/nav>/)[0];
+    const icons = [...nav.matchAll(/<svg\b[^>]*class="([^"]*)"/g)];
+    assert.equal(icons.length, role === "Receptionist" ? 7 : 3);
+    for (const [, classes] of icons) {
+      assert.match(classes, /(?:^|\s)size-\[18px\](?:\s|$)/);
+      assert.match(classes, /max-\[1180px\]:size-4/);
+    }
+  }
+});
 
 test("chưa có vai trò: không hiện menu, thông báo hay menu tài khoản", () => {
   const html = render(null);
@@ -49,21 +61,22 @@ test("Nhân viên spa thấy 3 mục và thông báo, không có mục của L�
   assert.doesNotMatch(html, /Tiếp nhận|Thanh toán|Đặt lịch thay/);
 });
 
-// Trang đích đã có theo vai trò. Khi người làm trang mới bật `available` trong header-nav.tsx thì thêm đường dẫn vào đây.
 const AVAILABLE_HREFS = {
-  Receptionist: ["/lich-hen", "/tiep-nhan", "/tra-thu-cung", "/khach-hang", "/dat-lich", "/chuong", "/thanh-toan"],
-  SpaStaff: ["/lich-hen", "/lich-su-cong-viec", "/thong-bao"],
+  Receptionist: ["/lich-hen", "/tiep-nhan", "/tra-thu-cung", "/khach-hang", "/dat-lich", "/chuong", "/thanh-toan", "/ho-so", "/dich-vu"],
+  SpaStaff: ["/lich-hen", "/lich-su-cong-viec", "/dich-vu", "/thong-bao", "/ho-so"],
 };
 
-test("chỉ mục đã có trang đích là liên kết; mục còn lại bị vô hiệu hóa, không dẫn tới 404", () => {
+test("cả hai vai trò mở được hồ sơ và danh mục dịch vụ từ menu", () => {
   for (const role of ["Receptionist", "SpaStaff"]) {
     const html = render(role, "/lich-hen");
     const hrefs = [...html.matchAll(/<a\b[^>]*\bhref="([^"]*)"/g)].map((match) => match[1]);
     assert.deepEqual(hrefs, AVAILABLE_HREFS[role]);
-    assert.match(html, /aria-disabled="true"/);
-    assert.match(html, /Chức năng chưa khả dụng/);
     assert.match(html, /<button\b[^>]*disabled=""[^>]*>[\s\S]*?Đăng xuất/);
   }
+});
+
+test("tên nhân viên từ phiên xuất hiện trong menu tài khoản", () => {
+  assert.match(render("Receptionist", "/ho-so", { accountName: "Hạ Phương" }), /Hạ Phương/);
 });
 
 test("Nhân viên spa: Lịch hẹn đánh dấu aria-current khi đang ở /lich-hen", () => {

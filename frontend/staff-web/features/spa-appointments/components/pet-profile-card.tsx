@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorAlert } from "@/components/feedback/error-alert";
@@ -8,17 +9,21 @@ export function PetProfileCard({
   pet,
   isPending,
   error,
+  action,
 }: {
   pet: Pet | undefined;
   isPending: boolean;
   error: unknown;
+  action?: ReactNode;
 }) {
   return (
     <Card>
       <CardHeader title="Hồ sơ thú cưng">
-        <span className="inline-flex h-6 items-center rounded-[7px] bg-line-soft px-[9px] text-xs font-medium">
-          Chỉ xem
-        </span>
+        {action ?? (
+          <span className="inline-flex h-6 items-center rounded-[7px] bg-line-soft px-[9px] text-xs font-medium">
+            Chỉ xem
+          </span>
+        )}
       </CardHeader>
       <CardBody>
         {isPending ? (

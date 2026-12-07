@@ -16,6 +16,7 @@ import {
   describePaymentRow,
   getPaymentSubtitle,
   getPaymentTitle,
+  getPaymentReturn,
   getTransferContent,
   resolveSelectedRow,
 } from "../features/reception-payments/payment.ts";
@@ -24,6 +25,12 @@ import { formatAppointmentCode } from "../lib/format.ts";
 // 10:00 ngày 11/11/2026 theo giờ cửa hàng.
 const NOW = new Date("2026-11-11T03:00:00Z");
 const [cashStay, secondStay, lateFee, spa] = createMockPaymentRows(NOW);
+
+test("thu tại quầy nối tiếp đúng bước nghiệp vụ của từng loại khoản", () => {
+  assert.equal(getPaymentReturn("Stay", "stay-1").href, "/tiep-nhan?appointmentId=stay-1");
+  assert.equal(getPaymentReturn("LateFee", "stay-1").href, "/tra-thu-cung?appointmentId=stay-1");
+  assert.equal(getPaymentReturn("Spa", "spa-1").href, "/lich-hen");
+});
 
 test("dữ liệu mô phỏng: bốn khoản chưa thu, ID hợp lệ, mã lịch không trùng nhau", () => {
   const rows = createMockPaymentRows(NOW);
@@ -78,9 +85,11 @@ test("cách tính tiền lưu trú: lịch, nhóm áp dụng, số đêm × (gi�
   assert.deepEqual(buildBreakdown(cashStay), [
     { label: "Lịch hẹn", value: "Đã xác nhận, chờ tiếp nhận" },
     { label: "Nhóm áp dụng", value: "Thỏ, nhóm Nhỏ (đã đối chiếu 1,45 kg)" },
-    { label: "Cách tính", value: "2 đêm × (100.000đ + 25.000đ)" },
+    { label: "Theo bảng giá hiện tại", value: "2 đêm × (100.000đ + 25.000đ)" },
   ]);
   assert.equal(buildBreakdown(secondStay)[2].value, "2 đêm × (150.000đ + 70.000đ)");
+  const changed = { ...cashStay, hotelRate: { pricePerNight: 135000, foodPerNight: 25000 } };
+  assert.equal(buildBreakdown(changed).length, 2);
 });
 
 test("cách tính tiền lưu trú: thiếu bảng giá hoặc cân nặng thì bỏ dòng, không suy ra số liệu", () => {

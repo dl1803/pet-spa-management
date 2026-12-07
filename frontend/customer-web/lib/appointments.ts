@@ -8,7 +8,7 @@ import {
   formatTimeRange,
   formatWeekday,
 } from "@/lib/format";
-import { STORE_HOTLINE } from "@/lib/store-info";
+import { STORE_CONTACT } from "@/lib/store-info";
 
 export function getAppointmentStart(appointment: Appointment): string | null {
   const start = appointment.type === "Spa" ? appointment.slotStart : appointment.plannedCheckIn;
@@ -32,7 +32,7 @@ export function sortByStart<T extends Appointment>(items: T[], direction: "asc" 
   });
 }
 
-export const CHANGE_WINDOW_CLOSED_MESSAGE = `Đã quá thời hạn tự đổi/hủy, vui lòng liên hệ hotline ${STORE_HOTLINE} để được hỗ trợ.`;
+export const CHANGE_WINDOW_CLOSED_MESSAGE = `Đã quá thời hạn tự đổi/hủy, vui lòng liên hệ ${STORE_CONTACT} để được hỗ trợ.`;
 
 // Chỉ lịch Chờ xác nhận hoặc Đã xác nhận mới được tự đổi/hủy; việc còn trong hạn do backend quyết định qua 409 CHANGE_WINDOW_CLOSED.
 export function canSelfChangeOrCancel(status: AppointmentStatus): boolean {

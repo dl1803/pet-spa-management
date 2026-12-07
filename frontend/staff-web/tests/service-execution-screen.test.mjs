@@ -6,6 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { ToastProvider } from "../components/feedback/toast.tsx";
 import { ApiError } from "../lib/api/errors.ts";
 import { AfterPhotoCard, BeforePhotoCard } from "../features/service-execution/components/photo-cards.tsx";
+import { PhotoTile } from "../features/service-execution/components/photo-tile.tsx";
 import { CompleteAction } from "../features/service-execution/components/complete-action.tsx";
 import { ExecutionWorkspace } from "../features/service-execution/components/execution-workspace.tsx";
 import { ServicesCard } from "../features/service-execution/components/services-card.tsx";
@@ -20,15 +21,29 @@ const byId = (id) => findMockExecution(createMockExecutions(NOW), id);
 // Hạn xác nhận chi phí tính từ giờ thật để đồng hồ đếm ngược hiện khoảng 27 phút.
 const liveById = (id) => findMockExecution(createMockExecutions(new Date()), id);
 const hasDisabledAttribute = (html) => /\sdisabled=""/.test(html);
-const render = (data) =>
+const reloadPhotos = async () => true;
+const render = (data, photoListFailed = false) =>
   renderToStaticMarkup(
     React.createElement(
       QueryClientProvider,
       { client: new QueryClient() },
-      React.createElement(ToastProvider, null, React.createElement(ExecutionWorkspace, { data, todayKey: TODAY, onCompleted: () => {} })),
+      React.createElement(ToastProvider, null, React.createElement(ExecutionWorkspace, { data, photoListFailed, reloadPhotos, todayKey: TODAY, onCompleted: () => {} })),
     ),
   );
 const photo = (kind, uploadedAt, photoId = `p-${kind}-${uploadedAt}`) => ({ photoId, kind, url: "blob:x", uploadedAt });
+
+test("lỗi ảnh giữ lại hồ sơ và dịch vụ, chỉ khóa bước chưa xác minh được ảnh", () => {
+  const ready = byId(MOCK_APPOINTMENT_IDS.ready);
+  const missing = { ...ready, photos: undefined };
+  const html = render(missing, true);
+  for (const value of ["Na, mèo", "Đã tiếp nhận", "Bắt đầu thực hiện", "Thử tải lại ảnh", "Chưa xác minh được ảnh trước"]) assert.ok(html.includes(value), value);
+  assert.doesNotMatch(html, /Lịch này chưa có ảnh trước/);
+  const verified = render({ ...missing, appointment: { ...ready.appointment, hasValidBeforePhoto: true } }, true);
+  assert.doesNotMatch(verified, /Chưa xác minh được ảnh trước/);
+  const inProgress = render({ ...byId(MOCK_APPOINTMENT_IDS.inProgress), photos: undefined }, true);
+  assert.match(inProgress, /Đánh dấu xong/);
+  assert.match(inProgress, /Chưa xác minh được ảnh sau/);
+});
 
 test("màn: mọi lịch từ Lịch sử công việc mở ở chế độ chỉ xem", () => {
   const completed = createMockCompletedExecutions();
@@ -38,6 +53,8 @@ test("màn: mọi lịch từ Lịch sử công việc mở ở chế độ ch�
     assert.match(html, /Hoàn tất/);
     assert.match(html, new RegExp(`alt="Ảnh trước chăm sóc của ${appointment.petName}"`));
     assert.match(html, new RegExp(`alt="Ảnh sau chăm sóc của ${appointment.petName}"`));
+    assert.match(html, />Đã có<\/span>/);
+    assert.doesNotMatch(html, /Không tải được ảnh|Thử tải lại ảnh/);
     assert.match(html, new RegExp(`${total} / ${total} xong`));
     assert.match(html, /Xong lúc \d\d:\d\d/);
     for (const forbidden of [/Bắt đầu thực hiện/, /Hoàn tất lịch hẹn/, /Đánh dấu xong/, /<textarea/, /role="timer"/, /Tải ảnh lên/, /Chưa thể tải ảnh sau/, /Đổi ảnh/]) {
@@ -85,6 +102,32 @@ test("màn: đủ điều kiện bắt đầu (có ảnh trước, nút bật, k
   assert.doesNotMatch(html, /role="timer"/);
 });
 
+test("màn: trạng thái ảnh và nút bắt đầu cùng dùng điều kiện ảnh từ API", () => {
+  const ready = byId(MOCK_APPOINTMENT_IDS.ready);
+  const reusable = render({
+    ...ready,
+    appointment: { ...ready.appointment, hasValidBeforePhoto: true },
+    photos: [],
+  });
+  assert.match(reusable, /Thú cưng có ảnh trước chăm sóc còn hạn từ lịch trước\./);
+  assert.doesNotMatch(reusable, /Chưa hợp lệ|id="start-blockers"/);
+  const start = buttonOf(reusable, "Bắt đầu thực hiện");
+  assert.ok(start);
+  assert.equal(hasDisabledAttribute(start), false);
+
+  const invalid = render({ ...ready, appointment: { ...ready.appointment, hasValidBeforePhoto: false } });
+  assert.match(invalid, /Ảnh trước chăm sóc hiện tại không còn hợp lệ\./);
+  assert.match(invalid, /Đổi ảnh trước chăm sóc/);
+  assert.equal(hasDisabledAttribute(buttonOf(invalid, "Bắt đầu thực hiện")), true);
+});
+
+test("màn hoàn tất chỉ hiển thị ảnh lịch sử dù thời hạn ảnh đã hết", () => {
+  const completed = createMockCompletedExecutions()[0];
+  const html = render({ ...completed, appointment: { ...completed.appointment, hasValidBeforePhoto: false } });
+  assert.match(html, /alt="Ảnh trước chăm sóc/);
+  assert.doesNotMatch(html, /Cần chụp ảnh mới|Đổi ảnh trước chăm sóc/);
+});
+
 test("màn: đang thực hiện (dịch vụ xong có giờ và ghi chú, ô ghi chú, không có nút bắt đầu hay hoàn tất)", () => {
   const html = render(byId(MOCK_APPOINTMENT_IDS.inProgress));
   assert.match(html, /Đang thực hiện/);
@@ -97,8 +140,8 @@ test("màn: đang thực hiện (dịch vụ xong có giờ và ghi chú, ô ghi
   const markDone = html.match(/<button[^>]*type="submit"[^>]*>(?:(?!<\/button>)[\s\S])*Đánh dấu xong<\/button>/)?.[0] ?? "";
   assert.ok(markDone.length > 0);
   assert.equal(hasDisabledAttribute(markDone), false);
-  assert.match(html, /Chụp ảnh sau khi xong mọi dịch vụ/);
-  assert.doesNotMatch(html, /Chưa thể tải ảnh sau/);
+  assert.match(html, /Hoàn thành mọi dịch vụ để tải ảnh sau chăm sóc\./);
+  assert.doesNotMatch(html, /id="after-photo"/);
   assert.doesNotMatch(html, /Bắt đầu thực hiện/);
   assert.doesNotMatch(html, /role="timer"/);
   // Còn 1 dịch vụ chưa xong và chưa có ảnh sau: nút Hoàn tất khóa kèm lý do.
@@ -203,7 +246,13 @@ test("màn: nút Đổi ảnh chỉ hiện khi đã có ảnh và lịch còn ch
   const base = byId(MOCK_APPOINTMENT_IDS.inProgress); // InProgress, có ảnh trước, chưa có ảnh sau
   assert.doesNotMatch(render(base), /Đổi ảnh/);
   const afterPhoto = photo("After", "2026-11-06T06:00:00Z");
-  const withAfter = render({ ...base, photos: [...base.photos, afterPhoto] });
+  const withEarlyAfter = render({ ...base, photos: [...base.photos, afterPhoto] });
+  assert.match(withEarlyAfter, /alt="Ảnh sau chăm sóc/);
+  assert.doesNotMatch(withEarlyAfter, AFTER);
+  const services = base.appointment.services.map((service) => ({ ...service, isDone: true }));
+  const finished = { ...base, appointment: { ...base.appointment, services } };
+  assert.match(render(finished), /id="after-photo"/);
+  const withAfter = render({ ...finished, photos: [...base.photos, afterPhoto] });
   assert.match(withAfter, AFTER);
   assert.doesNotMatch(withAfter, BEFORE);
   const completed = { ...base, appointment: { ...base.appointment, status: "Completed" }, photos: [...base.photos, afterPhoto] };
@@ -227,7 +276,7 @@ const buttonOf = (html, label) => html.match(new RegExp(`<button[^>]*>(?:(?!</bu
 test("ảnh trước chăm sóc: chỉ tô viền khi highlighted", () => {
   const renderCard = (highlighted) =>
     renderToStaticMarkup(
-      React.createElement(BeforePhotoCard, { photo: null, petName: "Lu", todayKey: TODAY, canUpload: true, onUpload: () => {}, highlighted }),
+      React.createElement(BeforePhotoCard, { photo: null, petName: "Lu", todayKey: TODAY, canUpload: true, onUpload: () => {}, reloadPhotos, highlighted }),
     );
   assert.match(renderCard(true), /^<div class="rounded-2xl ring-2 ring-danger">/);
   assert.doesNotMatch(renderCard(false), /ring-danger/);
@@ -235,7 +284,7 @@ test("ảnh trước chăm sóc: chỉ tô viền khi highlighted", () => {
 });
 
 test("thẻ ảnh: đang tải hiện thanh tiến trình, lỗi tải hiện tại chỗ, đang bận thì khóa nút chọn ảnh", () => {
-  const props = { photo: null, petName: "Lu", todayKey: TODAY, canUpload: true, onUpload: () => {} };
+  const props = { photo: null, petName: "Lu", todayKey: TODAY, canUpload: true, onUpload: () => {}, reloadPhotos };
   const idle = renderToStaticMarkup(React.createElement(BeforePhotoCard, props));
   assert.doesNotMatch(idle, /role="progressbar"/);
   assert.equal(hasDisabledAttribute(buttonOf(idle, "Tải ảnh lên")), false);
@@ -249,6 +298,22 @@ test("thẻ ảnh: đang tải hiện thanh tiến trình, lỗi tải hiện t�
   const failed = renderToStaticMarkup(React.createElement(AfterPhotoCard, { ...props, uploadError: "Chỉ nhận tệp ảnh JPEG, PNG hoặc WebP." }));
   assert.match(failed, /Chỉ nhận tệp ảnh JPEG, PNG hoặc WebP\./);
   assert.match(failed, /Chụp ảnh sau khi xong mọi dịch vụ/);
+});
+
+test("ảnh đã lưu nhưng tải lỗi: giữ nhãn ảnh và có nút thử lại thay cho thẻ ảnh vỡ", () => {
+  const preview = { failed: true, retrying: false, markFailed: () => {}, retry: reloadPhotos };
+  for (const [kind, label] of [["Before", "trước"], ["After", "sau"]]) {
+    const html = renderToStaticMarkup(React.createElement(PhotoTile, {
+      photo: photo(kind, NOW.toISOString()),
+      alt: `Ảnh ${label} chăm sóc của Lu`,
+      todayKey: TODAY,
+      preview,
+    }));
+    assert.match(html, /role="status"[^>]*>[\s\S]*Không tải được ảnh/);
+    assert.match(html, new RegExp(`aria-label="Thử tải lại ảnh ${label} chăm sóc"`));
+    assert.match(html, /09:00 hôm nay/);
+    assert.doesNotMatch(html, /<img\b/);
+  }
 });
 
 test("thẻ Dịch vụ: 409 khi bắt đầu hiện lý do dưới nút (role alert), lỗi khác hiện ErrorAlert", () => {

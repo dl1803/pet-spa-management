@@ -35,7 +35,7 @@ test("màn đăng nhập không dùng khung quản lý và không lộ menu", as
   assert.equal(response.status, 200);
   const html = await response.text();
   assert.match(html, /<html[^>]*lang="vi"/);
-  assert.match(html, /<title>Web Quản lý \| Spa thú cưng<\/title>/);
+  assert.match(html, /<title>Đăng nhập \| Web Quản lý \| Spa thú cưng<\/title>/);
   assert.doesNotMatch(html, /href="#main-content"/);
   assert.doesNotMatch(html, /aria-label="Menu quản lý"/);
 });
@@ -63,15 +63,19 @@ test("đã có cookie phiên: rời màn đăng nhập; khung hiện chỗ chờ
   // React stream gửi fallback trước; menu cuối là nội dung đã giải quyết Suspense.
   const navigation = [...html.matchAll(/<nav\b[^>]*aria-label="Menu quản lý"[\s\S]*?<\/nav>/g)].at(-1)?.[0];
   assert.ok(navigation, "Thiếu menu quản lý");
-  assert.equal((navigation.match(/<a\b/g) ?? []).length, 7);
-  assert.match(navigation, /<a\b[^>]*aria-current="page"[^>]*>[\s\S]*?Tổng quan<\/a>/);
-  assert.match(navigation, /<a\b[^>]*href="\/cho-xac-nhan"[^>]*>[\s\S]*?Chờ xác nhận<\/a>/);
-  assert.match(navigation, /<a\b[^>]*href="\/dich-vu"[^>]*>[\s\S]*?Dịch vụ<\/a>/);
-  assert.match(navigation, /<a\b[^>]*href="\/chuong-va-gia"[^>]*>[\s\S]*?Chuồng &amp; giá<\/a>/);
-  assert.match(navigation, /<a\b[^>]*href="\/nhan-vien"[^>]*>[\s\S]*?Nhân viên<\/a>/);
-  assert.match(navigation, /<a\b[^>]*href="\/thanh-toan"[^>]*>[\s\S]*?Thanh toán<\/a>/);
-  assert.match(navigation, /<a\b[^>]*href="\/go-khoa-dat-lich"[^>]*>[\s\S]*?Khách bị khóa<\/a>/);
-  assert.equal((navigation.match(/aria-disabled="true"/g) ?? []).length, 3);
+  assert.equal((navigation.match(/<a\b/g) ?? []).length, 10);
+  assert.match(navigation, /<a\b[^>]*aria-current="page"[^>]*>[\s\S]*?<span>Tổng quan<\/span><\/a>/);
+  assert.match(navigation, /<a\b[^>]*href="\/lich-hen"[^>]*>[\s\S]*?<span>Lịch hẹn<\/span><\/a>/);
+  assert.match(navigation, /<a\b[^>]*href="\/cho-xac-nhan"[^>]*>[\s\S]*?<span>Chờ xác nhận<\/span><\/a>/);
+  assert.match(navigation, /<a\b[^>]*href="\/dich-vu"[^>]*>[\s\S]*?<span>Dịch vụ<\/span><\/a>/);
+  assert.match(navigation, /<a\b[^>]*href="\/chuong-va-gia"[^>]*>[\s\S]*?<span>Chuồng &amp; giá<\/span><\/a>/);
+  assert.match(navigation, /<a\b[^>]*href="\/nhan-vien"[^>]*>[\s\S]*?<span>Nhân viên<\/span><\/a>/);
+  assert.match(navigation, /<a\b[^>]*href="\/thanh-toan"[^>]*>[\s\S]*?<span>Thanh toán<\/span><\/a>/);
+  assert.match(navigation, /<a\b[^>]*href="\/go-khoa-dat-lich"[^>]*>[\s\S]*?<span>Khách bị khóa<\/span><\/a>/);
+  assert.equal((navigation.match(/aria-disabled="true"/g) ?? []).length, 0);
+  assert.match(navigation, /href="\/lich-lam-viec"/);
+  assert.match(navigation, /href="\/cau-hinh"/);
+  assert.match(html, /href="\/ho-so"/);
 
   // Theo mọi liên kết trang thực sự hiển thị để phát hiện đích 404 trong shell.
   for (const [, href] of html.matchAll(/<a\b[^>]*href="(\/[^"#]*)"/g)) {

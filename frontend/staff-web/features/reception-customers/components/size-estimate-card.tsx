@@ -29,7 +29,7 @@ export function SizeEstimateCard({ species, estimate }: SizeEstimateCardProps) {
     <aside className="sticky top-[88px] max-[1180px]:static">
       <Card>
         <CardBody>
-          <h3 className="font-medium text-muted">Nhóm kích cỡ dự kiến</h3>
+          <h3 className="font-bold text-muted">Nhóm kích cỡ dự kiến</h3>
           {estimate.status === "ready" ? (
             <>
               <div className="mt-2 flex items-center gap-2">

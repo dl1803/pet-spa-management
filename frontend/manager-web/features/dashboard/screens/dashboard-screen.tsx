@@ -7,10 +7,9 @@ import { DashboardView } from "@/features/dashboard/components/dashboard-view";
 import { useDashboardSnapshot } from "@/features/dashboard/use-dashboard-snapshot";
 import { isForbiddenError } from "@/lib/api/errors";
 
-// MW-02 – Dữ liệu tổng quan lấy từ API thật; chỉ ca làm (shifts) và bufferMinutes giữ tạm vì BE chưa có endpoint.
 export function DashboardScreen() {
   const result = useDashboardSnapshot();
-  if (result.status === "success") return <DashboardView snapshot={result.snapshot} />;
+  if (result.status === "success") return <DashboardView snapshot={result.snapshot} issues={result.issues} />;
   return (
     <div className="flex flex-col gap-5">
       <h1>Tổng quan hôm nay</h1>

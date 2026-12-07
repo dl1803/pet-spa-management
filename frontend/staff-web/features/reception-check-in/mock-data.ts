@@ -114,7 +114,10 @@ function makeEntry(todayKey: string, input: EntryInput): MockCheckInEntry {
           cageId: uuid("f1", input.cageN ?? 1),
         };
   const stay = makeStay(todayKey, appointment, input.n, input.rule, input.stayPaid ?? false);
-  return { data: { appointment, pet, cageCode: input.cageCode ?? null, stay }, rule: input.rule };
+  const cage = appointment.cageId && input.cageCode
+    ? { cageId: appointment.cageId, code: input.cageCode, species: input.species, sizeGroup: input.sizeGroup, isActive: true }
+    : null;
+  return { data: { appointment, pet, cage, stay }, rule: input.rule };
 }
 
 // 6 lịch hẹn mẫu: 3 lịch spa Confirmed, 2 lịch lưu trú Confirmed (Cốm chưa cân và chưa thu tiền; Gấu đã cân và đã thu tiền

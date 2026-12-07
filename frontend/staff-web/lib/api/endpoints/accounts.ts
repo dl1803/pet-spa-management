@@ -6,3 +6,7 @@ export async function getMe() {
   const { data } = await apiClient.get<Me>("/me");
   return data;
 }
+
+export async function updateMe(fullName: string) {
+  await apiClient.put("/me", { fullName });
+}

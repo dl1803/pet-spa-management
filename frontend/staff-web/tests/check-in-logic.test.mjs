@@ -6,9 +6,10 @@ import {
   describeStayFormula,
   describeStayPaid,
   describeWeightOutcome,
-  findCageCode,
   findStayRate,
+  getCheckInOpensAt,
   getCheckInPanel,
+  getCheckInTimeIssue,
   getHotelCheckInGate,
   getRemainingSeconds,
   isConflictError,
@@ -16,11 +17,20 @@ import {
   isNotFoundError,
   isPaymentNotDueError,
   NOT_CHECK_IN_STEP_MESSAGE,
-  resolvePendingCostConfirmation,
   STAY_MISSING_LOCK_REASON,
   STAY_UNPAID_LOCK_REASON,
   WEIGHT_STEP_LOCK_REASON,
 } from "../features/reception-check-in/check-in.ts";
+
+test("cửa sổ tiếp nhận chung cho spa và lưu trú mở đúng 60 phút trước giờ hẹn", () => {
+  const start = "2026-12-05T12:10:00+07:00";
+  const opens = Date.parse("2026-12-05T04:10:00Z");
+  for (const item of [{ type: "Spa", slotStart: start }, { type: "Hotel", plannedCheckIn: start }]) {
+    assert.equal(getCheckInOpensAt(item), opens);
+    assert.match(getCheckInTimeIssue(opens, opens - 1), /11:10 ngày 05\/12\/2026/);
+    assert.equal(getCheckInTimeIssue(opens, opens), null);
+  }
+});
 import { createMockCheckInEntries, MOCK_CHECK_IN_IDS } from "../features/reception-check-in/mock-data.ts";
 import {
   MOCK_WEIGHT_INVALID_TRANSITION,
@@ -45,6 +55,12 @@ import {
 const NOW = new Date("2026-11-08T02:00:00Z"); // 09:00 ngày 08/11/2026 ở cửa hàng
 const ids = MOCK_CHECK_IN_IDS;
 const rejection = async (promise) => promise.then(() => null, (error) => error);
+
+test("mốc lễ tân được tiếp nhận sớm hơn giờ hẹn đúng 60 phút", () => {
+  assert.equal(getCheckInOpensAt("2026-12-04T15:00:00+07:00"), Date.parse("2026-12-04T14:00:00+07:00"));
+  assert.equal(getCheckInOpensAt(null), null);
+  assert.equal(getCheckInOpensAt("sai"), null);
+});
 
 test("parseWeightInput: nhận dấu phẩy hoặc chấm, loại chuỗi không phải số thập phân", () => {
   assert.equal(parseWeightInput("11,2"), 11.2);
@@ -184,7 +200,7 @@ test("mock đối chiếu lưu trú: ghi cân nặng không đổi trạng thái
   assert.equal(data.appointment.status, "Confirmed");
   assert.equal(data.appointment.actualWeightKg, 1.45);
   assert.deepEqual(getCheckInPanel(data.appointment), { kind: "recorded", actualWeightKg: 1.45 });
-  assert.equal(data.cageCode, "C1");
+  assert.equal(data.cage.code, "C1");
   assert.ok(isConflictError(await rejection(mockCheckWeight(ids.spaBong, { actualWeightKg: 9 }))));
 
   resetMockCheckInStore(new Date());
@@ -219,7 +235,7 @@ test("mock lịch lưu trú: tiền lưu trú = số đêm × (giá + thức ăn
   const [com, gau] = hotels.map((entry) => entry.data);
   assert.deepEqual([com.stay.payment.status, com.stay.payment.amount, com.stay.payment.paidAt], ["Unpaid", 250000, null]);
   assert.deepEqual([gau.stay.payment.status, gau.stay.payment.amount, gau.stay.payment.method], ["Paid", 240000, "Cash"]);
-  assert.equal(gau.cageCode, "A1");
+  assert.equal(gau.cage.code, "A1");
   assert.equal(createMockCheckInEntries(NOW).filter((entry) => entry.data.appointment.type === "Spa").every((entry) => entry.data.stay === null), true);
 });
 
@@ -228,6 +244,8 @@ test("describeStayFormula và describeStayPaid: công thức theo số đêm, ng
   const com = entries.find((entry) => entry.data.appointment.appointmentId === ids.hotelCom).data;
   const gau = entries.find((entry) => entry.data.appointment.appointmentId === ids.hotelGau).data;
   assert.equal(describeStayFormula(com.appointment, com.stay), "2 đêm × (100.000đ + 25.000đ)");
+  const changed = { ...com.stay, rate: { pricePerNight: 135000, foodPerNight: 25000 } };
+  assert.equal(describeStayFormula(com.appointment, changed), null);
   assert.equal(describeStayFormula({ ...com.appointment, plannedCheckOut: undefined }, com.stay), null);
   assert.equal(describeStayPaid(gau.stay.payment), "08/11, tiền mặt");
   assert.equal(describeStayPaid({ ...gau.stay.payment, paidAt: null, method: null }), null);
@@ -238,7 +256,8 @@ test("getHotelCheckInGate: lý do khóa theo thứ tự cân nặng → chờ kh
   assert.deepEqual(getHotelCheckInGate(await mockGetCheckInData(ids.hotelCom)), { ready: false, reason: WEIGHT_STEP_LOCK_REASON });
   await mockCheckWeight(ids.hotelCom, { actualWeightKg: 1.45 });
   assert.deepEqual(getHotelCheckInGate(await mockGetCheckInData(ids.hotelCom)), { ready: false, reason: STAY_UNPAID_LOCK_REASON });
-  assert.deepEqual(getHotelCheckInGate(await mockGetCheckInData(ids.hotelGau)), { ready: true });
+  const paidStay = await mockGetCheckInData(ids.hotelGau);
+  assert.deepEqual(getHotelCheckInGate(paidStay, Date.parse(paidStay.appointment.plannedCheckIn)), { ready: true });
 
   resetMockCheckInStore(new Date());
   await mockCheckWeight(ids.hotelCom, { actualWeightKg: 2.5 });
@@ -302,38 +321,24 @@ test("mock tiền lưu trú: cân nặng giảm xuống nhóm nhỏ hơn thì ti
   assert.deepEqual(data.stay.rate, { pricePerNight: 100000, foodPerNight: 25000 });
 });
 
-test("resolvePendingCostConfirmation: ưu tiên backend, ghép yêu cầu đã nhớ khi lịch còn chờ khách, bỏ khi khách đã đồng ý, lịch đã hủy hoặc sai trạng thái", () => {
-  const remembered = {
+test("yêu cầu xác nhận chỉ khả dụng ở bước tiếp nhận tương ứng", () => {
+  const confirmation = {
     actualWeightKg: 11.2,
     newSizeGroup: "Medium",
     oldAmount: 150000,
     newAmount: 200000,
-    status: "Pending",
     expiresAt: "2026-11-08T02:30:00Z",
   };
-  const spa = { appointmentId: ids.spaBong, type: "Spa", status: "Received", sizeGroup: "Small" };
+  const spa = { type: "Spa", status: "Received", sizeGroup: "Small", pendingCostConfirmation: confirmation };
+  assert.equal(getCheckInPanel(spa).kind, "pending");
+  assert.equal(getCheckInPanel({ ...spa, pendingCostConfirmation: null }).kind, "recorded");
+  assert.equal(getCheckInPanel({ ...spa, status: "InProgress" }).kind, "unavailable");
+  assert.equal(getCheckInPanel({ ...spa, status: "Completed" }).kind, "unavailable");
 
-  assert.equal(resolvePendingCostConfirmation(spa, remembered).pendingCostConfirmation, remembered);
-  assert.equal(resolvePendingCostConfirmation(spa, null), spa);
-
-  const fromServer = { ...spa, pendingCostConfirmation: { ...remembered, newAmount: 1 } };
-  assert.equal(resolvePendingCostConfirmation(fromServer, remembered), fromServer);
-
-  for (const settled of [
-    { ...spa, sizeGroup: "Medium" },
-    { ...spa, status: "Cancelled" },
-    { ...spa, status: "Confirmed" },
-    { ...spa, status: "InProgress" },
-  ]) {
-    assert.equal(resolvePendingCostConfirmation(settled, remembered), settled);
-  }
-
-  const hotel = { appointmentId: ids.hotelCom, type: "Hotel", status: "Confirmed", sizeGroup: "Small" };
-  assert.equal(resolvePendingCostConfirmation(hotel, remembered).pendingCostConfirmation, remembered);
-  const inStay = { ...hotel, status: "InStay" };
-  assert.equal(resolvePendingCostConfirmation(inStay, remembered), inStay);
-
-  assert.equal(getCheckInPanel(resolvePendingCostConfirmation(spa, remembered)).kind, "pending");
+  const stay = { type: "Hotel", status: "Confirmed", actualWeightKg: 11.2, pendingCostConfirmation: confirmation };
+  assert.equal(getCheckInPanel(stay).kind, "pending");
+  assert.equal(getCheckInPanel({ ...stay, pendingCostConfirmation: null }).kind, "recorded");
+  assert.equal(getCheckInPanel({ ...stay, status: "Cancelled" }).kind, "unavailable");
 });
 
 test("findStayRate: trả đúng đơn giá theo loài và nhóm kích cỡ; null khi pricing là undefined hoặc không khớp", () => {
@@ -361,18 +366,31 @@ test("buildStayCharge: chọn đúng khoản kind = 'Stay'; null khi chỉ có k
   assert.equal(buildStayCharge([], rate), null);
 });
 
-test("findCageCode: trả mã đúng; null khi cageId rỗng, cages undefined hoặc không có chuồng khớp", () => {
-  const cages = [
-    { cageId: "c-1", code: "A1", species: "Dog", sizeGroup: "Small", isActive: true },
-    { cageId: "c-2", code: "B1", species: "Dog", sizeGroup: "Medium", isActive: true },
-  ];
-  assert.equal(findCageCode(cages, "c-1"), "A1");
-  assert.equal(findCageCode(cages, "c-2"), "B1");
-  assert.equal(findCageCode(cages, null), null);
-  assert.equal(findCageCode(cages, undefined), null);
-  assert.equal(findCageCode(cages, ""), null);
-  assert.equal(findCageCode(undefined, "c-1"), null);
-  assert.equal(findCageCode(cages, "c-999"), null);
+test("Lịch đã cân, đã thu tiền chỉ được bàn giao vào đúng chuồng trống, đang dùng, cùng loài và nhóm của lịch", () => {
+  const data = createMockCheckInEntries(NOW).find(({ data }) => data.appointment.appointmentId === ids.hotelGau).data;
+  assert.equal(getHotelCheckInGate(data).ready, true);
+  for (const cage of [
+    null, { ...data.cage, cageId: "other" }, { ...data.cage, isActive: false },
+    { ...data.cage, occupant: { petName: "Bông" } }, { ...data.cage, species: "Cat" },
+    { ...data.cage, sizeGroup: "Large" },
+  ]) {
+    assert.equal(getHotelCheckInGate({ ...data, cage }).ready, false);
+  }
+  assert.equal(getHotelCheckInGate({ ...data, appointment: { ...data.appointment, cageId: null } }).ready, false);
+  const grown = { ...data, appointment: { ...data.appointment, actualWeightKg: 26, sizeGroup: "Large" } };
+  const issue = getHotelCheckInGate(grown);
+  assert.equal(issue.ready, false);
+  assert.match(issue.reason, /nhóm Nhỏ.*nhóm Lớn/);
+  assert.equal(getHotelCheckInGate({ ...grown, cage: { ...data.cage, sizeGroup: "Large" } }).ready, true);
+});
+
+test("lịch lưu trú đã thu tiền chỉ mở bàn giao từ đúng 60 phút trước giờ nhận", () => {
+  const data = createMockCheckInEntries(NOW).find(({ data }) => data.appointment.appointmentId === ids.hotelGau).data;
+  const opensAt = Date.parse(data.appointment.plannedCheckIn) - 60 * 60_000;
+  const early = getHotelCheckInGate(data, opensAt - 1);
+  assert.equal(early.ready, false);
+  assert.match(early.reason, /Có thể tiếp nhận từ.*60 phút/);
+  assert.deepEqual(getHotelCheckInGate(data, opensAt), { ready: true });
 });
 
 test("getHotelCheckInGate: stay = null trả ready = false kèm STAY_MISSING_LOCK_REASON", () => {

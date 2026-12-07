@@ -1,23 +1,26 @@
+import Link from "next/link";
 import { PaymentBadge } from "@/components/domain/payment-badge";
 import { Button } from "@/components/ui/button";
 import { formatAppointmentCode, formatMoney } from "@/lib/format";
 import { PAYMENT_KIND_LABELS } from "@/lib/labels";
+import { ROUTES } from "@/lib/routes";
+import { isOutstanding, isUnpaidStay } from "../collection";
 import { describeParties, describeRecord, type PaymentRow } from "../list";
 
 type PaymentsTableProps = {
   rows: PaymentRow[];
+  confirmedStays: ReadonlySet<string> | undefined;
   onRecord: (row: PaymentRow) => void;
 };
 
 const headerClass = "px-4 py-3 text-left text-xs font-semibold text-muted";
 
 // MW-10 vùng 3 – Bảng khoản thanh toán (UI-Screens.md). Số tiền và trạng thái lấy nguyên từ server (`amount`, `status`).
-// Mã lịch hiển thị dạng chữ, chưa là liên kết vì trang chi tiết lịch hẹn (MW-05) chưa có.
-export function PaymentsTable({ rows, onRecord }: PaymentsTableProps) {
+export function PaymentsTable({ rows, confirmedStays, onRecord }: PaymentsTableProps) {
   return (
-    <div className="overflow-x-auto">
+    <div className="relative overflow-x-auto" role="region" aria-label="Bảng thanh toán" tabIndex={0}>
       <table className="w-full min-w-[820px] border-collapse">
-        <thead className="bg-mist">
+        <thead className="bg-oat">
           <tr>
             <th scope="col" className={headerClass}>Lịch hẹn</th>
             <th scope="col" className={headerClass}>Khoản</th>
@@ -33,7 +36,7 @@ export function PaymentsTable({ rows, onRecord }: PaymentsTableProps) {
             const parties = describeParties(row);
             const record = describeRecord(row);
             return (
-              <tr key={row.paymentId} className="border-t border-line-soft align-middle hover:bg-[#F8FBFB]">
+              <tr key={row.paymentId} className="border-t border-line-soft align-middle hover:bg-lagoon-25">
                 <td className="px-4 py-3">
                   <div className="font-semibold tabular-nums">{code}</div>
                   {parties && <div className="text-xs text-muted">{parties}</div>}
@@ -53,10 +56,16 @@ export function PaymentsTable({ rows, onRecord }: PaymentsTableProps) {
                 </td>
                 <td className="px-4 py-3">
                   <div className="flex justify-end">
-                    {row.status === "Unpaid" && (
+                    {isOutstanding(row, confirmedStays) && (
                       <Button variant="secondary" size="sm" aria-label={`Ghi nhận thanh toán ${code}`} onClick={() => onRecord(row)}>
                         Ghi nhận
                       </Button>
+                    )}
+                    {isUnpaidStay(row) && !confirmedStays?.has(row.appointmentId) && (
+                      <div className="max-w-52 text-right text-xs text-muted">
+                        {confirmedStays ? "Chỉ thu khi lịch lưu trú ở trạng thái Đã xác nhận." : "Chưa xác minh trạng thái lịch."}
+                        {" "}<Link className="underline" href={ROUTES.appointmentDetail(row.appointmentId)}>Xem lịch</Link>
+                      </div>
                     )}
                   </div>
                 </td>

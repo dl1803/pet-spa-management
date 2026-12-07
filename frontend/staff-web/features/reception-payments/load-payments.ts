@@ -1,10 +1,13 @@
+import { getHotelStayPaymentBlockReason } from "@/features/reception-check-in/check-in";
 import type { CounterPaymentRow, CounterPaymentsData, HotelRate, PricedService } from "@/features/reception-payments/payment";
-import { getAppointment, listAppointments, type ListAppointmentsParams } from "@/lib/api/endpoints/appointments";
+import { getAppointment, listAllAppointments, type ListAppointmentsParams } from "@/lib/api/endpoints/appointments";
+import { getAssignedCage } from "@/lib/api/endpoints/cages";
 import { getHotelPricing } from "@/lib/api/endpoints/hotel";
-import { listAppointmentPayments } from "@/lib/api/endpoints/payments";
+import { listAppointmentPayments, payAtCounter } from "@/lib/api/endpoints/payments";
 import { getPet } from "@/lib/api/endpoints/pets";
 import { listServices } from "@/lib/api/endpoints/services";
-import type { Appointment, AppointmentDetail, HotelPricing, Payment, Service, SizeGroup, Species } from "@/lib/api/types";
+import { ApiError } from "@/lib/api/errors";
+import type { Appointment, AppointmentDetail, CounterPaymentRequest, HotelPricing, Payment, Service, SizeGroup, Species } from "@/lib/api/types";
 import { getStoreDateKey } from "@/lib/time";
 
 // Số lịch tối đa mỗi lần gọi GET /appointments (backend giới hạn pageSize 1–100).
@@ -31,6 +34,26 @@ export function isCounterPaymentDue(payment: Payment, appointment: Appointment) 
     case "LateFee":
       return appointment.type === "Hotel" && appointment.status === "InStay";
   }
+}
+
+export async function getCounterStayBlockReason(appointmentId: string) {
+  const appointment = await getAppointment(appointmentId);
+  const [pet, cage] = await Promise.all([
+    getPet(appointment.petId),
+    appointment.cageId ? getAssignedCage(appointment.cageId) : null,
+  ]);
+  return getHotelStayPaymentBlockReason({ appointment, pet, cage });
+}
+
+export async function recordCounterPayment(
+  payment: Pick<Payment, "paymentId" | "appointmentId" | "kind">,
+  request: CounterPaymentRequest,
+) {
+  if (payment.kind === "Stay") {
+    const reason = await getCounterStayBlockReason(payment.appointmentId);
+    if (reason) throw new ApiError({ kind: "http", status: 409, title: "Chưa thể thu tiền lưu trú", detail: reason });
+  }
+  return payAtCounter(payment.paymentId, request);
 }
 
 export function findHotelRate(pricing: HotelPricing | null, species: Species, sizeGroup: SizeGroup): HotelRate | null {
@@ -68,10 +91,15 @@ async function optional<T>(request: Promise<T>): Promise<T | null> {
 // Thay cho dữ liệu mô phỏng: danh sách lịch có thể đến hạn → GET /appointments/{id}/payments (giữ khoản đến hạn)
 // → GET /pets/{id} (loài) → GET /appointments/{id} (dịch vụ lịch spa), GET /services, GET /hotel/pricing (chỉ để giải thích cách tính).
 // Lễ tân không gọi được GET /payments (chỉ Quản lý) nên không có cách lấy khoản theo trạng thái trực tiếp (G-07).
-export async function loadCounterPayments(confirmerName: string): Promise<CounterPaymentsData> {
-  const todayKey = getStoreDateKey(new Date());
-  const pages = await Promise.all(buildDueListParams(todayKey).map((params) => listAppointments(params)));
-  const appointments = pages.flatMap((page) => page.items);
+export async function loadCounterPayments(
+  confirmerName: string,
+  appointmentId?: string | null,
+  todayKey = getStoreDateKey(new Date()),
+): Promise<CounterPaymentsData> {
+  const requested = appointmentId ? await getAppointment(appointmentId) : null;
+  const appointments = requested ? [requested] : (
+    await Promise.all(buildDueListParams(todayKey).map((params) => listAllAppointments(params)))
+  ).flat();
 
   const paymentLists = await Promise.all(appointments.map((appointment) => listAppointmentPayments(appointment.appointmentId)));
   const due = appointments.flatMap((appointment, index) =>
@@ -84,7 +112,7 @@ export async function loadCounterPayments(confirmerName: string): Promise<Counte
   const speciesByPet = new Map(pets.map((pet) => [pet.petId, pet.species]));
 
   const spaIds = [...new Set(due.filter((item) => item.payment.kind === "Spa").map((item) => item.appointment.appointmentId))];
-  const detailList = await Promise.all(spaIds.map((appointmentId) => optional(getAppointment(appointmentId))));
+  const detailList = requested ? [requested] : await Promise.all(spaIds.map((id) => optional(getAppointment(id))));
   const details = new Map<string, AppointmentDetail>();
   detailList.forEach((detail, index) => {
     if (detail) details.set(spaIds[index], detail);
