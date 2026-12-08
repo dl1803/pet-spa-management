@@ -10801,6 +10801,162 @@ var tests = new (string Name, Func<Task> Run)[]
 
         return Task.CompletedTask;
     }),
+    ("ListCustomersQueryValidator kiểm tra enum accountStatus, sort và giới hạn page, pageSize", () =>
+    {
+        var validator = new ListCustomersQueryValidator();
+
+        Check(validator.Validate(new ListCustomersQuery()).IsValid,
+            "Default ListCustomersQuery must be valid.");
+        Check(validator.Validate(new ListCustomersQuery
+        {
+            Search = "anh",
+            AccountStatus = CustomerAccountStatus.Locked,
+            BookingLocked = true,
+            Sort = CustomerSort.LastAppointmentDesc,
+            Page = 2,
+            PageSize = 50,
+        }).IsValid, "Valid manager query params must pass validation.");
+
+        Check(!validator.Validate(new ListCustomersQuery { AccountStatus = (CustomerAccountStatus)999 }).IsValid,
+            "Undefined AccountStatus enum must fail validation.");
+        Check(!validator.Validate(new ListCustomersQuery { Sort = (CustomerSort)999 }).IsValid,
+            "Undefined Sort enum must fail validation.");
+        Check(!validator.Validate(new ListCustomersQuery { Page = 0 }).IsValid,
+            "Page < 1 must fail validation.");
+        Check(!validator.Validate(new ListCustomersQuery { PageSize = 101 }).IsValid,
+            "PageSize > 100 must fail validation.");
+
+        return Task.CompletedTask;
+    }),
+    ("AccountService.GetCustomerDetailAsync và CustomersController.GetById: chỉ Quản lý, trả 403 cho vai trò khác, 404 khi không thấy, khớp noShowCountInWindow và không lộ UserId/PasswordHash", async () =>
+    {
+        var customerId = Guid.NewGuid();
+        var accounts = new TestAccountRepo();
+        accounts.KnownCustomerIds.Add(customerId);
+        accounts.DetailResult = new CustomerDetail(
+            customerId,
+            "Nguyễn Thị Lan",
+            "0901234567",
+            "lan@example.com",
+            new DateTimeOffset(2026, 10, 2, 3, 15, 0, TimeSpan.Zero),
+            true,
+            CustomerAccountStatus.Locked,
+            new DateTimeOffset(2026, 12, 6, 8, 0, 0, TimeSpan.Zero),
+            "Đặt nhiều lịch ảo.",
+            true,
+            new DateTimeOffset(2026, 11, 30, 17, 0, 0, TimeSpan.Zero),
+            0,
+            0,
+            new CustomerStats(9, 1, 3, 5, 4, 1250000),
+            [new CustomerPetItem(Guid.NewGuid(), "Bông", Species.Dog, "Poodle", SizeGroup.Small, 4.2m, true)],
+            [new CustomerAppointmentItem(
+                Guid.NewGuid(),
+                AppointmentType.Spa,
+                "Bông",
+                AppointmentStatus.Cancelled,
+                CancelReason.NoShow,
+                new DateTimeOffset(2026, 11, 30, 2, 0, 0, TimeSpan.Zero),
+                new DateTimeOffset(2026, 11, 30, 3, 30, 0, TimeSpan.Zero))]);
+
+        var noShows = new TestNoShowStatisticsRepo(30, 4);
+        var service = new AccountService(accounts, noShows);
+
+        Check(await FailureCodeAsync(() => service.GetCustomerDetailAsync(
+                new CurrentUser(Guid.NewGuid(), UserRole.Customer), customerId)) == ErrorCodes.Forbidden,
+            "Customer must be refused with FORBIDDEN.");
+        Check(await FailureCodeAsync(() => service.GetCustomerDetailAsync(
+                new CurrentUser(Guid.NewGuid(), UserRole.Staff), customerId)) == ErrorCodes.Forbidden,
+            "Staff must be refused with FORBIDDEN.");
+        Check(await FailureCodeAsync(() => service.GetCustomerDetailAsync(
+                new CurrentUser(Guid.NewGuid(), UserRole.Manager), Guid.NewGuid())) == ErrorCodes.NotFound,
+            "Missing customer must return NOT_FOUND.");
+
+        var controller = CreateCustomersController(service, new CurrentUser(Guid.NewGuid(), UserRole.Manager));
+        var response = await controller.GetById(customerId, CancellationToken.None) as OkObjectResult;
+        var detail = response?.Value as CustomerDetail;
+        Check(detail is not null
+                && detail.CustomerId == customerId
+                && detail.NoShowCountInWindow == 4
+                && detail.NoShowWindowDays == 30
+                && noShows.LastCustomerId == customerId
+                && detail.Stats.TotalPaid == 1250000
+                && detail.Pets.Count == 1
+                && detail.RecentAppointments.Count == 1,
+            "Manager must receive full CustomerDetail with matching no-show window count.");
+
+        var detailProps = typeof(CustomerDetail).GetProperties().Select(p => p.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var itemProps = typeof(CustomerListItem).GetProperties().Select(p => p.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        Check(!detailProps.Contains("UserId") && !detailProps.Contains("PasswordHash")
+                && !itemProps.Contains("UserId") && !itemProps.Contains("PasswordHash"),
+            "Customer DTOs must never expose UserId or PasswordHash.");
+
+        var method = typeof(CustomersController).GetMethod(nameof(CustomersController.GetById));
+        var get = method?.GetCustomAttributes(typeof(HttpGetAttribute), true).OfType<HttpGetAttribute>().FirstOrDefault();
+        var authorize = method?.GetCustomAttributes(typeof(Microsoft.AspNetCore.Authorization.AuthorizeAttribute), true)
+            .OfType<Microsoft.AspNetCore.Authorization.AuthorizeAttribute>().FirstOrDefault();
+        Check(get?.Template == "{id}" && authorize?.Policy == AuthorizationPolicies.Manager,
+            "GetById must be GET {id} with Manager policy.");
+    }),
+    ("NoShowStatisticsService.LockBookingIfExceededAsync truyền mốc thời gian khóa cho BookingLockedAt", async () =>
+    {
+        var customerId = Guid.NewGuid();
+        var now = new DateTimeOffset(2026, 12, 8, 8, 30, 0, TimeSpan.Zero);
+        var repo = new TestNoShowStatisticsRepo(30, 4, 3);
+        var service = new NoShowStatisticsService(repo);
+
+        var locked = await service.LockBookingIfExceededAsync(customerId, now);
+        Check(locked && repo.LastLockedAt == now,
+            "LockBookingIfExceededAsync must pass the lock timestamp to LockBookingAsync.");
+    }),
+    ("AppDbContext và AccountRepository: cấu hình Customer mới và dịch truy vấn Quản lý sang một câu SQL Npgsql không N+1", () =>
+    {
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseNpgsql("Host=localhost;Database=petspa;Username=test;Password=test")
+            .Options;
+        using var db = new AppDbContext(options);
+
+        var designModel = Microsoft.EntityFrameworkCore.Infrastructure.AccessorExtensions.GetService<Microsoft.EntityFrameworkCore.Metadata.IDesignTimeModel>(db).Model;
+        var customerEntity = designModel.FindEntityType(typeof(Customer));
+        Check(customerEntity is not null, "Customer entity must exist in EF model.");
+        Check(customerEntity!.FindProperty(nameof(Customer.AccountLockedAt)) is not null
+                && customerEntity.FindProperty(nameof(Customer.AccountLockReason))?.GetMaxLength() == 500
+                && customerEntity.FindProperty(nameof(Customer.BookingLockedAt)) is not null,
+            "Customer must map AccountLockedAt, AccountLockReason(500) and BookingLockedAt.");
+        Check(customerEntity.GetCheckConstraints().Any(c => c.Name == "CK_Customer_AccountLock"),
+            "Customer must configure CK_Customer_AccountLock.");
+        Check(customerEntity.GetIndexes().Any(i => i.GetDatabaseName() == "IX_Customer_CreatedAt"),
+            "Customer must configure IX_Customer_CreatedAt.");
+        Check(designModel.GetPostgresExtensions().Any(e => e.Name == "unaccent"),
+            "AppDbContext must enable unaccent Postgres extension.");
+
+        var repo = new PetSpa.Infrastructure.Persistence.Repositories.AccountRepository(null!, db);
+        var listSql = repo.BuildManagerListQuery(new CustomerListFilter(
+            "Ánh %_",
+            CustomerAccountStatus.Locked,
+            true,
+            CustomerSort.LastAppointmentDesc,
+            1,
+            20)).ToQueryString();
+        Check(listSql.Contains("unaccent", StringComparison.OrdinalIgnoreCase)
+                && listSql.Contains("ILIKE", StringComparison.OrdinalIgnoreCase)
+                && listSql.Contains("ESCAPE", StringComparison.OrdinalIgnoreCase)
+                && listSql.Contains("SlotStart", StringComparison.Ordinal)
+                && listSql.Contains("PlannedCheckIn", StringComparison.Ordinal),
+            "Manager list query must translate unaccent, escaped ILIKE, and TPH lastAppointmentAt to a single Npgsql query.");
+
+        var countsSql = repo.BuildCustomerCountsQuery().ToQueryString();
+        Check(countsSql.Contains("Customer", StringComparison.Ordinal)
+                && countsSql.Contains("AppUser", StringComparison.Ordinal),
+            "Customer counts query must aggregate Customer LEFT JOIN AppUser in a single query.");
+
+        var recentSql = repo.BuildRecentAppointmentsQuery(Guid.NewGuid()).ToQueryString();
+        Check(recentSql.Contains("LIMIT", StringComparison.OrdinalIgnoreCase)
+                && recentSql.Contains("SlotStart", StringComparison.Ordinal)
+                && recentSql.Contains("PlannedCheckIn", StringComparison.Ordinal),
+            "Recent appointments query must translate to a single Npgsql query with LIMIT.");
+
+        return Task.CompletedTask;
+    }),
 };
 
 tests = [..tests, ..ResilienceAndMiddlewareTests.All];
