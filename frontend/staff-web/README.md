@@ -1,0 +1,120 @@
+# Web Nhân viên
+
+Ứng dụng Next.js độc lập cho lễ tân và nhân viên spa.
+Khởi tạo TypeScript, TailwindCSS, Axios, TanStack Query và React Hook Form.
+
+Yêu cầu Node.js >= 20.9 và npm. Chạy các lệnh sau tại `frontend/staff-web`:
+
+```powershell
+npm ci
+npm run dev -- --port 3001
+```
+
+Mở http://localhost:3001 và đăng nhập bằng tài khoản nhân viên do Quản lý cấp. Sau đăng nhập, cả hai vai trò vào `/lich-hen`. Lễ tân thấy lịch cửa hàng theo ngày. Nhân viên spa thấy lịch được phân công. Các màn nghiệp vụ gọi API của backend. Dữ liệu mô phỏng trong thư mục tính năng phục vụ bộ kiểm thử.
+
+Dừng server bằng Ctrl+C trong terminal đã khởi chạy.
+
+Ứng dụng dùng Be Vietnam Pro và token màu chung với Web Khách hàng, Web Quản lý (`app/globals.css`).
+Lễ tân và Nhân viên spa dùng chung một khung: thanh trên nền `lagoon-700` cao 64px, nội dung tối đa 1320px.
+Dưới 980px menu cuộn ngang được; dưới 640px menu chỉ còn biểu tượng (nhãn vẫn có cho trình đọc màn hình).
+Liên kết “Đến nội dung chính” hỗ trợ bàn phím.
+
+Menu hiển thị theo vai trò: Lễ tân có Lịch hẹn, Tiếp nhận, Trả thú cưng, Khách hàng, Đặt lịch thay, Chuồng,
+Thanh toán; Nhân viên spa có Lịch hẹn, Lịch sử công việc, Dịch vụ và nút Thông báo. Menu tài khoản có Hồ sơ cá nhân,
+Danh mục dịch vụ (chỉ Lễ tân) và Đăng xuất. `(main)/layout.tsx` dùng `SessionSiteHeader`: trong lúc khôi phục phiên khung chỉ hiện
+logo và ô “Đang tải…”, chưa hiện mục menu nào; có phiên thì truyền vai trò thật (`staffRole` của `GET /me`) vào `SiteHeader`.
+Các mục menu dẫn tới màn tương ứng. Nút Đăng xuất gọi phiên hiện hành qua `SessionSiteHeader`.
+
+- `app/(main)` chứa layout có thanh trên, `SessionGate` và trang gốc chuyển đến lịch hẹn.
+- `app/(auth)/dang-nhap`: màn Đăng nhập nhân viên, không có khung; `features/auth` chứa form và màn hình.
+- `app/api/session/{login,refresh,logout}`, `proxy.ts`, `lib/auth`: phiên đăng nhập (xem mục “Đăng nhập và phiên”).
+- `components/layout`: thanh trên, menu theo vai trò, menu tài khoản; phần đọc đường dẫn nằm trong `Suspense`.
+- `components/icons.tsx`: biểu tượng SVG và logo theo UI demo.
+- `lib/routes.ts`: đường dẫn các màn của Web Nhân viên.
+- `lib/api/types.ts`, `lib/labels.ts`: vai trò nhân viên (`Receptionist`, `SpaStaff`), lịch hẹn, thú cưng, ảnh lịch hẹn, thông báo và nhãn tiếng Việt.
+- `lib/api`: Axios client và chuẩn hóa lỗi thành `ApiError`; đủ 25 mã lỗi, cùng nội dung với Web Quản lý.
+- `app/providers.tsx`, `lib/query-client.ts`: Query Provider và cấu hình retry; cache server tách riêng, trình duyệt giữ cùng client.
+- `components/feedback`: lỗi nội tuyến, cảnh báo nghiệp vụ, lỗi trường, trạng thái không có quyền và toast.
+- `components/ui`, `components/domain`, `components/layout/page-header.tsx`: thành phần giao diện dùng chung, sao chép từ Web Khách hàng (riêng `pet-avatar.tsx` từ Web Quản lý); `button.tsx`, `select.tsx` theo vùng chạm 44px của Web Nhân viên.
+- `features/work-history`, `features/notifications`, `features/service-execution`: màn Lịch sử công việc, Thông báo và Thực hiện dịch vụ; cả ba màn gọi API thật (`mock-data.ts` của Lịch sử công việc và Thông báo chỉ còn dùng làm dữ liệu mẫu cho test).
+- `features/reception-appointments`: màn Lịch hẹn của Lễ tân (toàn cửa hàng, gọi `GET /appointments`, `GET /appointments/{id}`, `GET /pets/{id}` qua `lib/api/endpoints` và `lib/queries`); `mock-data.ts` chỉ còn dữ liệu mẫu cho kiểm thử.
+- `features/spa-appointments`: màn Lịch hẹn của Nhân viên spa (`/lich-hen`, lịch được phân công, gọi `GET /appointments`, `GET /appointments/{id}`, `GET /pets/{id}` qua `lib/api/endpoints/appointments.ts`, `lib/api/endpoints/pets.ts` và `lib/queries`) và màn Chi tiết lịch hẹn (`/lich-hen/[appointmentId]`, hồ sơ chỉ xem, vòng đời, dịch vụ, phân công và thanh toán).
+- `features/reception-booking`: màn Đặt lịch thay khách của Lễ tân (tab Lịch spa và tab Lưu trú, gọi API thật).
+- `features/reception-check-in`: màn Tiếp nhận của Lễ tân (ghi nhận cân nặng thực tế, phản hồi chi phí mới, khoản tiền lưu trú `GET /appointments/{id}/payments`, mã chuồng `GET /cages`, đơn giá `GET /hotel/pricing` và xác nhận tiếp nhận lưu trú `POST /appointments/{id}/check-in` đều gọi API thật qua `lib/api/endpoints/appointments.ts`, `lib/api/endpoints/cages.ts`, `lib/api/endpoints/hotel.ts`, `lib/api/endpoints/payments.ts` và `lib/queries`); `mock-data.ts` và `mock-api.ts` chỉ còn là dữ liệu mẫu cho test.
+- `features/reception-customers`: màn Khách hàng và Hồ sơ thú cưng của Lễ tân (tìm khách, ghi nhận khách vãng lai, tạo/sửa hồ sơ thú cưng) gọi API qua `lib/api/endpoints/customers.ts`, `lib/api/endpoints/pets.ts` và `lib/queries`; `mock-data.ts` và `mock-api.ts` chứa mẫu cho test. Lịch hẹn gần đây lấy theo `petId` từ `GET /appointments`, gộp năm lịch mới nhất của khách.
+- `features/reception-payments`: màn Thanh toán tại quầy của Lễ tân (ghi nhận tiền mặt hoặc chuyển khoản QR); `load-payments.ts` tải khoản cần thu từ API, `mock-data.ts` chỉ còn là dữ liệu mẫu cho test.
+- `features/reception-cages`: màn Tình trạng chuồng của Lễ tân gọi `GET /cages` và `GET /appointments?type=Hotel&status=InStay&pageSize=100` qua `lib/api/endpoints` và `lib/queries`; `mock-data.ts` và `mock-api.ts` chỉ còn là dữ liệu mẫu cho test.
+- `features/reception-check-out`: màn Trả thú cưng lưu trú của Lễ tân (ghi nhận giờ trả, phí trả muộn, bàn giao) gọi `GET /appointments?type=Hotel&status=InStay&pageSize=100`, `GET /appointments/{id}`, `GET /appointments/{id}/payments`, `GET /pets/{id}`, `GET /cages` và `POST /appointments/{id}/check-out` qua `lib/api/endpoints` và `lib/queries`; nhận 409 `PAYMENT_NOT_DUE` nghĩa là phát sinh phí trả muộn cần thu rồi xác nhận lại; `mock-data.ts` và `mock-api.ts` chỉ còn là dữ liệu mẫu cho test.
+- `lib/serving-customer.tsx`: khách đang phục vụ của Lễ tân, giữ trong `sessionStorage`.
+- `lib/format.ts`, `lib/time.ts`: định dạng ngày giờ theo múi giờ cửa hàng.
+
+## Đăng nhập và phiên
+
+Tài khoản đăng nhập bằng số điện thoại và mật khẩu qua route handler của chính web này (`/api/session/login`,
+`/api/session/refresh`, `/api/session/logout`); các route này gọi backend `/auth/*` ở phía server của Next.js.
+Refresh token chỉ nằm trong cookie `ps_staff_rt` (httpOnly, SameSite=Lax, Secure khi chạy https, sống 7 ngày), trình duyệt không đọc được.
+Access token chỉ nằm trong bộ nhớ trình duyệt và mất khi tải lại trang; `SessionGate` lấy lại bằng `/api/session/refresh`
+rồi gọi `GET /me`. Không lưu token vào `localStorage` hay `sessionStorage`.
+
+- `proxy.ts` chỉ kiểm tra có cookie `ps_staff_rt` khác rỗng hay không: chưa có thì chuyển về `/dang-nhap?next=…`; đã có thì chuyển khỏi `/dang-nhap` về `/`.
+  Quyền thật luôn do backend kiểm tra.
+- Chỉ tài khoản `role = Staff` có `staffRole` hợp lệ được vào. Tài khoản khác đăng nhập đúng vẫn bị từ chối (403) và không được lưu phiên.
+- `RoleGate allow={[…]}` bọc các màn chỉ dành cho một vai trò; sai vai trò thì hiện `ForbiddenState` trong khung. `/lich-hen` chọn màn theo vai trò nên không bọc `RoleGate`; `/lich-hen/[appointmentId]` hiện chi tiết và thao tác theo vai trò. Sau đăng nhập cả Lễ tân và Nhân viên spa vào `/lich-hen`.
+- Đăng xuất hoặc hết phiên tải lại trang `/dang-nhap` để xóa sạch token, bộ đệm Query và khách đang phục vụ.
+- Mỗi lần làm mới, backend thu hồi refresh token cũ; hai lời gọi làm mới cùng một token sẽ bị coi là lộ token và thu hồi cả phiên.
+  Vì vậy `refreshAccessToken` dùng `singleFlight` trong tab và Web Lock liên tab (`navigator.locks`) để tránh gửi trùng refresh token cũ.
+- Backend giới hạn đăng nhập/làm mới theo IP; route handler chuyển `X-Forwarded-For` của người dùng để không dùng chung một giới hạn.
+
+Để gọi backend, sao chép `.env.example` thành `.env.local` và điền `NEXT_PUBLIC_API_BASE_URL`
+gồm tiền tố `/api/v1`. Biến này công khai trong bundle trình duyệt; không chứa secret.
+Nếu thiếu URL, client dừng trước khi gửi request và trả `ApiError` loại `configuration`, không retry.
+Development hiển thị tên biến cần cấu hình; production hiển thị câu lỗi chung.
+Khung sau đăng nhập gọi `GET /me` khi khôi phục phiên.
+
+`apiClient` và `setAccessTokenProvider` chỉ dùng trong trình duyệt, sau khi component đã mount hoặc
+trong event handler; gọi khi SSR/Server Component/Server Action sẽ bị chặn trước khi đọc token hay gửi request.
+Module có ranh giới `use client` và kiểm tra runtime, vì Client Component vẫn có thể được render trên server.
+Dùng `useQuery`/`useMutation` trong client component. Chưa dùng `useSuspenseQuery` hay prefetch ở
+Server Component với `apiClient` cho tới khi có API client phía server. Chưa cung cấp API client phía server.
+
+Mọi lời gọi backend từ trình duyệt dùng `apiClient`. Lỗi mất mạng và 5xx hiển thị câu chung; 429 hiển thị cảnh báo
+thử lại sau; 403 `FORBIDDEN` dùng `ForbiddenState`, khác với 403 `BOOKING_LOCKED` là lỗi nghiệp vụ.
+Các lỗi còn lại ưu tiên `detail`, rồi `title`. Query không retry 4xx; mạng/5xx retry tối đa 3 lần;
+mutation không tự retry. `setAccessTokenProvider` nhận hàm lấy token trong bộ nhớ; `setSessionHandlers` đăng ký cách làm mới phiên khi API trả 401 (làm mới rồi gửi lại đúng một lần).
+
+Form dùng React Hook Form đã cài, luật validation đặt tại form nghiệp vụ.
+Gắn `FieldError` với ô nhập qua `id` và `aria-describedby`, đặt `aria-invalid` khi có lỗi.
+Backend hiện trả validation trong `detail`, chưa có lỗi theo trường: hiển thị bằng `ErrorAlert`, giữ dữ liệu đã nhập.
+`useToast().showSuccess(message)` tự ẩn sau 3,4 giây; `showError(error)` giữ tới khi người dùng đóng.
+
+Kiểm tra trước khi commit:
+
+```powershell
+npm run lint
+npm run build
+npx tsc --noEmit
+npm test
+```
+
+Build sinh kiểu Next.js trước khi kiểm tra TypeScript. Để chạy bản production:
+
+```powershell
+npm run start -- --port 3001
+```
+
+Trong terminal khác, kiểm tra chuyển hướng đăng nhập và khung của server đang chạy:
+
+```powershell
+npm run test:smoke
+```
+
+`npm test` chạy test infrastructure với HTTP stub tự khởi động và tự dừng trong tiến trình test, cùng test menu theo vai trò của `HeaderNav`, đường dẫn và `proxy` đăng nhập, route handler phiên, làm mới phiên khi API trả 401, form đăng nhập, hàm định dạng, hai màn Lịch sử công việc, Thông báo, màn Lịch hẹn, màn Đặt lịch thay khách, màn Tiếp nhận, các hàm gọi API khách hàng và thú cưng (với HTTP stub), các màn Khách hàng và Hồ sơ thú cưng, màn Thanh toán tại quầy của Lễ tân, các hàm gọi API chuồng và trả thú cưng (với HTTP stub), các màn Chuồng và Trả thú cưng. Lệnh này không cần backend, Next.js server hoặc source ngoài thư mục app.
+Loader ESM của Node biên dịch TypeScript/TSX trong bộ nhớ bằng dependency TypeScript đã có, không sinh file build cho test.
+
+`npm run test:smoke` kiểm tra chuyển hướng về `/dang-nhap` khi chưa đăng nhập, khung chờ khi có cookie phiên giả, liên kết
+không dẫn tới 404, route handler phiên từ chối yêu cầu không có `Origin`, icon và đường dẫn không tồn tại; cần production server
+đang chạy như hướng dẫn trên. Mặc định dùng
+`http://127.0.0.1:3001`; đặt biến `SMOKE_BASE_URL` để kiểm tra server ở địa chỉ khác.
+Các test này không xác nhận backend thật hay đăng nhập thật (cookie phiên giả chỉ để qua `proxy.ts`).
+
+Build cần truy cập Google Fonts để tải Be Vietnam Pro.

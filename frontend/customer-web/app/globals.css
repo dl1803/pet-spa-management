@@ -1,0 +1,153 @@
+@import "tailwindcss";
+
+/* PetSpa redesign: existing utility names remain the public design tokens. */
+@theme {
+  --color-lagoon: #244b3a;
+  --color-lagoon-700: #19392b;
+  --color-lagoon-800: #1a2d25;
+  --color-lagoon-50: #dfeae1;
+  --color-lagoon-25: #f0f5ef;
+  --color-apricot: #d5a386;
+  --color-apricot-50: #fbf1de;
+  --color-apricot-100: #ece5d9;
+  --color-apricot-700: #785019;
+  --color-ink: #202b25;
+  --color-muted: #505d54;
+  --color-mist: #f6f4ef;
+  --color-line: #dbdcd3;
+  --color-line-soft: #eaeae2;
+  --color-success: #2a6546;
+  --color-success-50: #e5f0e8;
+  --color-danger: #a33231;
+  --color-danger-50: #f9e9e6;
+  --color-info: #345a7a;
+  --color-info-50: #e8f0f7;
+
+  /* Màu trạng thái lịch hẹn – luôn đi kèm chữ */
+  --color-st-pending-bg: #fbf1de;
+  --color-st-pending: #785019;
+  --color-st-confirmed-bg: #e8f0f7;
+  --color-st-confirmed: #345a7a;
+  --color-st-received-bg: #efeaf4;
+  --color-st-received: #59496b;
+  --color-st-active-bg: #dfeae1;
+  --color-st-active: #244b3a;
+  --color-st-completed-bg: #e5f0e8;
+  --color-st-completed: #2a6546;
+  --color-st-cancelled-bg: #f9e9e6;
+  --color-st-cancelled: #a33231;
+
+  /* Sắc nền ô hình thú cưng theo loài */
+  --color-sp-dog: #f1e2cd;
+  --color-sp-cat: #dde8e5;
+  --color-sp-rabbit: #eee5ef;
+  --color-sp-guinea: #e5ecd9;
+
+  /* Viền ô chọn (nút tròn, ô kiểm) */
+  --color-control: #777f74;
+
+  --color-oat: #f2ece2;
+  --color-hero: #e8dccb;
+  --color-hero-line: #d9c8b4;
+  --color-chrome: #22392f;
+  --color-on-dark: #e4eee5;
+  --color-on-dark-muted: #b9cbbe;
+  --color-disabled: #ecede7;
+  --color-disabled-ink: #59635a;
+  --color-warning-line: #e6cca0;
+  --color-success-line: #bcd5c2;
+  --color-danger-line: #e6c0b9;
+  --color-info-line: #c5d6e4;
+
+  --radius-label: 4px;
+  --radius-control: 6px;
+  --radius-surface: 10px;
+  --radius-panel: 14px;
+  --ease-standard: cubic-bezier(.2,.65,.3,1);
+
+  --shadow-pop: 0 16px 40px rgb(26 45 37 / .16), 0 3px 8px rgb(26 45 37 / .07);
+
+  --animate-toast-in: toast-in 180ms var(--ease-standard);
+  --animate-dialog-in: dialog-in 180ms var(--ease-standard);
+
+  @keyframes toast-in {
+    from {
+      transform: translateY(8px);
+      opacity: 0;
+    }
+    to {
+      transform: none;
+      opacity: 1;
+    }
+  }
+
+  @keyframes dialog-in {
+    from {
+      transform: scale(0.96);
+      opacity: 0;
+    }
+    to {
+      transform: none;
+      opacity: 1;
+    }
+  }
+}
+
+@theme inline {
+  --font-display: "SF Pro Display", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --font-sans: "SF Pro Text", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif;
+}
+
+@layer base {
+  body {
+    background-color: var(--color-mist);
+    color: var(--color-ink);
+    font-size: 14px;
+    line-height: 1.6;
+  }
+
+  h1 {
+    font-family: var(--font-display);
+    font-size: 32px;
+    line-height: 1.26;
+    font-weight: 700;
+    letter-spacing: -0.045em;
+    text-wrap: balance;
+  }
+  h2 {
+    font-size: 19px;
+    line-height: 1.32;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+  }
+  h3 {
+    font-size: 15px;
+    line-height: 1.44;
+    font-weight: 700;
+  }
+
+  h4, h5, h6, [role="heading"] {
+    font-weight: 700;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-lagoon);
+    outline-offset: 3px;
+  }
+
+  input[type="checkbox"], input[type="radio"] {
+    accent-color: var(--color-lagoon);
+  }
+
+  @media (max-width: 640px) {
+    h1 { font-size: 27px; }
+    h2 { font-size: 18px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * {
+      transition: none !important;
+      animation: none !important;
+    }
+  }
+}
