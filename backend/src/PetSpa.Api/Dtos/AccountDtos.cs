@@ -1,3 +1,4 @@
+using PetSpa.Application.Ports;
 using PetSpa.Domain.Enums;
 
 namespace PetSpa.Api.Dtos;
@@ -19,6 +20,9 @@ public sealed record WalkInResponse(Guid CustomerId);
 public sealed class ListCustomersQuery
 {
     public string? Search { get; init; }
+    public CustomerAccountStatus? AccountStatus { get; init; }
+    public bool? BookingLocked { get; init; }
+    public CustomerSort? Sort { get; init; }
     public int Page { get; init; } = 1;
     public int PageSize { get; init; } = 20;
 }

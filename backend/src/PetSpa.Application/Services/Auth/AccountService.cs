@@ -53,7 +53,21 @@ public sealed class AccountService(IAccountRepository accounts)
 
         var term = PhoneNumber.Normalize(search);
         return await accounts.SearchCustomersAsync(
-            term.Length == 0 ? null : term, user.Role == UserRole.Manager, page, pageSize, ct);
+            term.Length == 0 ? null : term, false, page, pageSize, ct);
+    }
+
+    public async Task<CustomerPage> ListCustomersForManagerAsync(
+        CurrentUser user, CustomerListFilter filter, CancellationToken ct = default)
+    {
+        if (user.Role != UserRole.Manager) throw new BusinessException(ErrorCodes.Forbidden);
+
+        var normalizedSearch = string.IsNullOrWhiteSpace(filter.Search) ? null : filter.Search.Trim();
+        var cleanFilter = filter with { Search = normalizedSearch };
+
+        var paged = await accounts.ListCustomersForManagerAsync(cleanFilter, ct);
+        var counts = await accounts.GetCustomerCountsAsync(ct);
+
+        return new CustomerPage(paged.Items, paged.Page, paged.PageSize, paged.Total, counts);
     }
 
     // FR-BOOK-07 (BR-15): chỉ quản lý gỡ khóa. Gỡ khóa chỉ đặt Customer.IsBookingLocked = false; luồng đặt lịch

@@ -2,7 +2,9 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using PetSpa.Api.Dtos;
 using PetSpa.Api.Security;
+using PetSpa.Application.Ports;
 using PetSpa.Application.Services.Auth;
+using PetSpa.Domain.Enums;
 
 namespace PetSpa.Api.Controllers;
 
@@ -12,12 +14,25 @@ public sealed class CustomersController(AccountService accountService) : Control
 {
     [HttpGet]
     [Authorize(Policy = AuthorizationPolicies.ReceptionistOrManager)]
-    [EndpointSummary("Lễ tân tìm khách hàng; quản lý xem khách bị khóa tự đặt lịch")]
-    [EndpointDescription("search là số điện thoại (khớp một phần). Lễ tân nhận mọi khách; quản lý chỉ nhận khách đang bị khóa tự đặt lịch (search vẫn áp dụng). Mặc định page = 1, pageSize = 20 (tối đa 100).")]
+    [EndpointSummary("Lễ tân tìm khách hàng; quản lý xem, tìm kiếm và lọc danh sách khách hàng")]
+    [EndpointDescription("Lễ tân: tìm theo một phần số điện thoại (các tham số accountStatus, bookingLocked, sort bị bỏ qua), không trả counts. Quản lý: xem toàn bộ khách hàng có phân trang; tìm theo họ tên, số điện thoại hoặc email qua search; lọc theo accountStatus (Active, Locked, NoAccount) và bookingLocked; sắp xếp theo sort (CreatedAtDesc, NameAsc, LastAppointmentDesc); trả thêm số liệu tổng hợp và counts. Mặc định page = 1, pageSize = 20 (tối đa 100); tham số không hợp lệ trả 400 VALIDATION_ERROR.")]
     public async Task<IActionResult> Search([FromQuery] ListCustomersQuery query, CancellationToken ct)
     {
+        var currentUser = User.ToCurrentUser();
+        if (currentUser.Role == UserRole.Manager)
+        {
+            var filter = new CustomerListFilter(
+                query.Search,
+                query.AccountStatus,
+                query.BookingLocked,
+                query.Sort ?? CustomerSort.CreatedAtDesc,
+                query.Page,
+                query.PageSize);
+            return Ok(await accountService.ListCustomersForManagerAsync(currentUser, filter, ct));
+        }
+
         var result = await accountService.SearchCustomersAsync(
-            User.ToCurrentUser(), query.Search, query.Page, query.PageSize, ct);
+            currentUser, query.Search, query.Page, query.PageSize, ct);
         return Ok(result);
     }
 

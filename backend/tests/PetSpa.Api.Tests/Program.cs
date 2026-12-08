@@ -9965,7 +9965,7 @@ var tests = new (string Name, Func<Task> Run)[]
         Check(post?.Template == "{id}/unlock-booking", "UnlockBooking must be bound to POST {id}/unlock-booking.");
         Check(authorize?.Policy == AuthorizationPolicies.Manager, "UnlockBooking must require the Manager policy.");
     }),
-    ("AccountService.SearchCustomersAsync gives a manager only locked customers, a receptionist every customer and refuses a customer", async () =>
+    ("AccountService.ListCustomersForManagerAsync gives a manager all customers with filters/counts, SearchCustomersAsync keeps receptionist behavior and refuses a customer", async () =>
     {
         var lockedId = Guid.NewGuid();
         var openId = Guid.NewGuid();
@@ -9974,39 +9974,64 @@ var tests = new (string Name, Func<Task> Run)[]
         accounts.KnownCustomerIds.Add(openId);
         var service = new AccountService(accounts);
 
-        var asManager = await service.SearchCustomersAsync(
-            new CurrentUser(Guid.NewGuid(), UserRole.Manager), " 0908 112-456 ", 2, 10);
+        var asManager = await service.ListCustomersForManagerAsync(
+            new CurrentUser(Guid.NewGuid(), UserRole.Manager),
+            new CustomerListFilter("  Nguyễn  ", CustomerAccountStatus.Active, true, CustomerSort.NameAsc, 2, 10));
         var asReceptionist = await service.SearchCustomersAsync(
-            new CurrentUser(Guid.NewGuid(), UserRole.Staff), null, 1, 20);
+            new CurrentUser(Guid.NewGuid(), UserRole.Staff), " 0908 112-456 ", 1, 20);
         var asCustomer = await FailureCodeAsync(() => service.SearchCustomersAsync(
             new CurrentUser(Guid.NewGuid(), UserRole.Customer), null, 1, 20));
+        var asStaffForManagerList = await FailureCodeAsync(() => service.ListCustomersForManagerAsync(
+            new CurrentUser(Guid.NewGuid(), UserRole.Staff),
+            new CustomerListFilter(null, null, null, CustomerSort.CreatedAtDesc, 1, 20)));
 
-        Check(accounts.Searches.Count == 2, "A refused customer must not reach the repository.");
-        Check(accounts.Searches[0].Phone == "0908112456" && accounts.Searches[0].OnlyLocked
-                && accounts.Searches[0].Page == 2 && accounts.Searches[0].PageSize == 10,
-            "A manager search must be normalized, paged and limited to locked customers.");
-        Check(accounts.Searches[1].Phone is null && !accounts.Searches[1].OnlyLocked,
-            "A receptionist search without a term must not be limited.");
-        Check(asManager.Items.Select(x => x.CustomerId).SequenceEqual(new[] { lockedId })
-                && asManager.Items.All(x => x.IsBookingLocked),
-            "A manager must only receive locked customers.");
+        Check(accounts.ManagerSearches.Count == 1 && accounts.Searches.Count == 1,
+            "A refused caller must not reach the repository.");
+        Check(accounts.ManagerSearches[0].Search == "Nguyễn"
+                && accounts.ManagerSearches[0].AccountStatus == CustomerAccountStatus.Active
+                && accounts.ManagerSearches[0].BookingLocked == true
+                && accounts.ManagerSearches[0].Sort == CustomerSort.NameAsc
+                && accounts.ManagerSearches[0].Page == 2
+                && accounts.ManagerSearches[0].PageSize == 10,
+            "Manager list must trim search and forward filters, sort and paging.");
+        Check(accounts.Searches[0].Phone == "0908112456" && !accounts.Searches[0].OnlyLocked,
+            "A receptionist search must normalize phone and not restrict to locked customers.");
+        Check(asManager.Counts.All == 2 && asManager.Counts.BookingLocked == 1,
+            "Manager list must include customer counts.");
         Check(asReceptionist.Items.Count == 2, "A receptionist must receive every customer.");
-        Check(asCustomer == ErrorCodes.Forbidden, "A customer must be refused with FORBIDDEN.");
+        Check(asCustomer == ErrorCodes.Forbidden && asStaffForManagerList == ErrorCodes.Forbidden,
+            "Unauthorized callers must be refused with FORBIDDEN.");
     }),
-    ("CustomersController.Search requires ReceptionistOrManager, keeps walk-in receptionist-only and gives a manager only locked customers", async () =>
+    ("CustomersController.Search requires ReceptionistOrManager, keeps walk-in receptionist-only, returns CustomerPage for Manager and ignores manager filters for Receptionist", async () =>
     {
         var lockedId = Guid.NewGuid();
         var openId = Guid.NewGuid();
         var accounts = new TestAccountRepo(new List<Guid> { lockedId });
         accounts.KnownCustomerIds.Add(lockedId);
         accounts.KnownCustomerIds.Add(openId);
-        var controller = CreateCustomersController(
+        var managerController = CreateCustomersController(
             new AccountService(accounts), new CurrentUser(Guid.NewGuid(), UserRole.Manager));
 
-        var result = await controller.Search(new ListCustomersQuery(), CancellationToken.None) as OkObjectResult;
-        var page = result?.Value as PagedResult<CustomerSummary>;
-        Check(page is not null && page.Items.Count == 1 && page.Items[0].CustomerId == lockedId && page.Items[0].IsBookingLocked,
-            "A manager must receive only the locked customer with 200.");
+        var managerResult = await managerController.Search(new ListCustomersQuery(), CancellationToken.None) as OkObjectResult;
+        var managerPage = managerResult?.Value as CustomerPage;
+        Check(managerPage is not null && managerPage.Items.Count == 2 && managerPage.Counts.BookingLocked == 1,
+            "A manager must receive all customers and counts with 200.");
+
+        var receptionistController = CreateCustomersController(
+            new AccountService(accounts), new CurrentUser(Guid.NewGuid(), UserRole.Staff));
+        var receptionistResult = await receptionistController.Search(
+            new ListCustomersQuery
+            {
+                Search = "0901",
+                AccountStatus = CustomerAccountStatus.Locked,
+                BookingLocked = true,
+                Sort = CustomerSort.NameAsc,
+            },
+            CancellationToken.None) as OkObjectResult;
+        var receptionistPage = receptionistResult?.Value as PagedResult<CustomerSummary>;
+        Check(receptionistPage is not null && receptionistPage.Items.Count == 2
+                && accounts.Searches.Last().Phone == "0901" && !accounts.Searches.Last().OnlyLocked,
+            "A receptionist must receive the legacy PagedResult<CustomerSummary> and ignore manager-only filters.");
 
         Microsoft.AspNetCore.Authorization.AuthorizeAttribute? PolicyOf(string name) =>
             typeof(CustomersController).GetMethod(name)?.GetCustomAttributes(typeof(Microsoft.AspNetCore.Authorization.AuthorizeAttribute), true)
@@ -12608,6 +12633,7 @@ sealed class TestAccountRepo(List<Guid>? lockedCustomerIds = null) : IAccountRep
     public List<Guid> KnownCustomerIds { get; } = [];
     public List<Guid> UnlockCalls { get; } = [];
     public List<(string? Phone, bool OnlyLocked, int Page, int PageSize)> Searches { get; } = [];
+    public List<CustomerListFilter> ManagerSearches { get; } = [];
 
     public Task<UnlockBookingResult> UnlockBookingAsync(Guid customerId, CancellationToken ct = default)
     {
@@ -12629,6 +12655,36 @@ sealed class TestAccountRepo(List<Guid>? lockedCustomerIds = null) : IAccountRep
             .ToList();
         return Task.FromResult(new PagedResult<CustomerSummary>(items, page, pageSize, items.Count));
     }
+
+    public Task<PagedResult<CustomerListItem>> ListCustomersForManagerAsync(
+        CustomerListFilter filter, CancellationToken ct = default)
+    {
+        ManagerSearches.Add(filter);
+        var items = KnownCustomerIds
+            .Where(id => filter.BookingLocked is null || locked.Contains(id) == filter.BookingLocked.Value)
+            .Select(id => new CustomerListItem(
+                id,
+                "Khách hàng",
+                "0900000000",
+                null,
+                true,
+                CustomerAccountStatus.Active,
+                locked.Contains(id),
+                DateTimeOffset.UtcNow,
+                0,
+                0,
+                null))
+            .ToList();
+        return Task.FromResult(new PagedResult<CustomerListItem>(items, filter.Page, filter.PageSize, items.Count));
+    }
+
+    public Task<CustomerCounts> GetCustomerCountsAsync(CancellationToken ct = default) =>
+        Task.FromResult(new CustomerCounts(
+            KnownCustomerIds.Count,
+            KnownCustomerIds.Count,
+            0,
+            0,
+            locked.Count));
 
     public Task<Guid> CreateCustomerAccountAsync(
         string phone, string fullName, string? email, string password, CancellationToken ct = default) =>

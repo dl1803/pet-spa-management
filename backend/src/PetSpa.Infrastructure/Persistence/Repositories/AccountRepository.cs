@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -160,6 +162,143 @@ public sealed class AccountRepository(UserManager<AppUser> userManager, AppDbCon
             .ToListAsync(ct);
 
         return new PagedResult<CustomerSummary>(items, page, pageSize, total);
+    }
+
+    public async Task<PagedResult<CustomerListItem>> ListCustomersForManagerAsync(
+        CustomerListFilter filter, CancellationToken ct = default)
+    {
+        var baseQuery =
+            from c in db.Set<Customer>().AsNoTracking()
+            join u in db.Users.AsNoTracking() on c.UserId equals u.Id into users
+            from u in users.DefaultIfEmpty()
+            select new
+            {
+                Customer = c,
+                IsAccountActive = u != null ? (bool?)u.IsActive : null,
+            };
+
+        if (!string.IsNullOrWhiteSpace(filter.Search))
+        {
+            var trimmed = filter.Search.Trim();
+            var escaped = EscapeLike(trimmed);
+            var unaccentTerm = EscapeLike(RemoveDiacritics(trimmed));
+            var phoneTerm = PhoneNumber.Normalize(trimmed);
+
+            baseQuery = baseQuery.Where(x =>
+                EF.Functions.ILike(EF.Functions.Unaccent(x.Customer.FullName), $"%{unaccentTerm}%", "\\")
+                || (phoneTerm.Length > 0 && x.Customer.Phone.Contains(phoneTerm))
+                || (x.Customer.Email != null && EF.Functions.ILike(x.Customer.Email, $"%{escaped}%", "\\")));
+        }
+
+        baseQuery = filter.AccountStatus switch
+        {
+            CustomerAccountStatus.Active => baseQuery.Where(x => x.Customer.UserId != null && x.IsAccountActive == true),
+            CustomerAccountStatus.Locked => baseQuery.Where(x => x.Customer.UserId != null && x.IsAccountActive == false),
+            CustomerAccountStatus.NoAccount => baseQuery.Where(x => x.Customer.UserId == null),
+            _ => baseQuery,
+        };
+
+        if (filter.BookingLocked is { } bookingLocked)
+            baseQuery = baseQuery.Where(x => x.Customer.IsBookingLocked == bookingLocked);
+
+        var total = await baseQuery.CountAsync(ct);
+
+        var projected = baseQuery.Select(x => new
+        {
+            x.Customer.CustomerId,
+            x.Customer.FullName,
+            x.Customer.Phone,
+            x.Customer.Email,
+            HasAccount = x.Customer.UserId != null,
+            x.IsAccountActive,
+            x.Customer.IsBookingLocked,
+            x.Customer.CreatedAt,
+            PetCount = db.Set<Pet>().Count(p => p.CustomerId == x.Customer.CustomerId && p.IsActive),
+            AppointmentCount = db.Set<Appointment>().Count(a => a.CustomerId == x.Customer.CustomerId),
+            LastAppointmentAt = db.Set<Appointment>()
+                .Where(a => a.CustomerId == x.Customer.CustomerId)
+                .Max(a => a is SpaAppointment
+                    ? (DateTimeOffset?)((SpaAppointment)a).SlotStart
+                    : ((HotelAppointment)a).PlannedCheckIn),
+        });
+
+        var ordered = filter.Sort switch
+        {
+            CustomerSort.NameAsc => projected.OrderBy(x => x.FullName).ThenBy(x => x.CustomerId),
+            CustomerSort.LastAppointmentDesc => projected
+                .OrderByDescending(x => x.LastAppointmentAt != null)
+                .ThenByDescending(x => x.LastAppointmentAt)
+                .ThenBy(x => x.CustomerId),
+            _ => projected.OrderByDescending(x => x.CreatedAt).ThenBy(x => x.CustomerId),
+        };
+
+        var rows = await ordered
+            .Skip((filter.Page - 1) * filter.PageSize)
+            .Take(filter.PageSize)
+            .ToListAsync(ct);
+
+        var items = rows.Select(x => new CustomerListItem(
+            x.CustomerId,
+            x.FullName,
+            x.Phone,
+            x.Email,
+            x.HasAccount,
+            !x.HasAccount
+                ? CustomerAccountStatus.NoAccount
+                : x.IsAccountActive == true
+                    ? CustomerAccountStatus.Active
+                    : CustomerAccountStatus.Locked,
+            x.IsBookingLocked,
+            x.CreatedAt,
+            x.PetCount,
+            x.AppointmentCount,
+            x.LastAppointmentAt)).ToList();
+
+        return new PagedResult<CustomerListItem>(items, filter.Page, filter.PageSize, total);
+    }
+
+    public async Task<CustomerCounts> GetCustomerCountsAsync(CancellationToken ct = default)
+    {
+        var row = await (
+            from c in db.Set<Customer>().AsNoTracking()
+            join u in db.Users.AsNoTracking() on c.UserId equals u.Id into users
+            from u in users.DefaultIfEmpty()
+            group new { c, u } by 1 into g
+            select new CustomerCounts(
+                g.Count(),
+                g.Count(x => x.c.UserId != null && x.u!.IsActive),
+                g.Count(x => x.c.UserId != null && !x.u!.IsActive),
+                g.Count(x => x.c.UserId == null),
+                g.Count(x => x.c.IsBookingLocked)))
+            .FirstOrDefaultAsync(ct);
+
+        return row ?? new CustomerCounts(0, 0, 0, 0, 0);
+    }
+
+    private static string EscapeLike(string value) =>
+        value
+            .Replace("\\", "\\\\", StringComparison.Ordinal)
+            .Replace("%", "\\%", StringComparison.Ordinal)
+            .Replace("_", "\\_", StringComparison.Ordinal);
+
+    private static string RemoveDiacritics(string value)
+    {
+        var normalized = value.Normalize(NormalizationForm.FormD);
+        var builder = new StringBuilder(normalized.Length);
+        foreach (var ch in normalized)
+        {
+            if (CharUnicodeInfo.GetUnicodeCategory(ch) == UnicodeCategory.NonSpacingMark)
+                continue;
+
+            builder.Append(ch switch
+            {
+                'đ' => 'd',
+                'Đ' => 'D',
+                _ => ch,
+            });
+        }
+
+        return builder.ToString().Normalize(NormalizationForm.FormC);
     }
 
     public async Task<UnlockBookingResult> UnlockBookingAsync(Guid customerId, CancellationToken ct = default)

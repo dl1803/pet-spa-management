@@ -10,6 +10,50 @@ public sealed record MeProfile(
 
 public sealed record CustomerSummary(Guid CustomerId, string FullName, string Phone, string? Email, bool IsBookingLocked);
 
+public enum CustomerAccountStatus
+{
+    Active,
+    Locked,
+    NoAccount,
+}
+
+public enum CustomerSort
+{
+    CreatedAtDesc,
+    NameAsc,
+    LastAppointmentDesc,
+}
+
+public sealed record CustomerListFilter(
+    string? Search,
+    CustomerAccountStatus? AccountStatus,
+    bool? BookingLocked,
+    CustomerSort Sort,
+    int Page,
+    int PageSize);
+
+public sealed record CustomerListItem(
+    Guid CustomerId,
+    string FullName,
+    string Phone,
+    string? Email,
+    bool HasAccount,
+    CustomerAccountStatus AccountStatus,
+    bool IsBookingLocked,
+    DateTimeOffset CreatedAt,
+    int PetCount,
+    int AppointmentCount,
+    DateTimeOffset? LastAppointmentAt);
+
+public sealed record CustomerCounts(int All, int Active, int Locked, int NoAccount, int BookingLocked);
+
+public sealed record CustomerPage(
+    IReadOnlyList<CustomerListItem> Items,
+    int Page,
+    int PageSize,
+    int Total,
+    CustomerCounts Counts);
+
 // Kết quả gỡ khóa quyền tự đặt lịch (FR-BOOK-07).
 public enum UnlockBookingResult
 {
@@ -42,6 +86,11 @@ public interface IAccountRepository
     // onlyLocked = true: chỉ khách đang bị khóa tự đặt lịch (quản lý, FR-BOOK-07).
     Task<PagedResult<CustomerSummary>> SearchCustomersAsync(
         string? phone, bool onlyLocked, int page, int pageSize, CancellationToken ct = default);
+
+    Task<PagedResult<CustomerListItem>> ListCustomersForManagerAsync(
+        CustomerListFilter filter, CancellationToken ct = default);
+
+    Task<CustomerCounts> GetCustomerCountsAsync(CancellationToken ct = default);
 
     // Đặt Customer.IsBookingLocked = false bằng một câu cập nhật có điều kiện (chỉ khi đang bị khóa).
     // Không có khách -> NotFound; khách không bị khóa -> NotLocked.

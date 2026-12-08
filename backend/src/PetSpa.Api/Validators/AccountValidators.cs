@@ -44,6 +44,12 @@ public sealed class ListCustomersQueryValidator : AbstractValidator<ListCustomer
     public ListCustomersQueryValidator()
     {
         // Giống PetListQueryValidator đã merge.
+        RuleFor(x => x.AccountStatus)
+            .IsInEnum().WithMessage("accountStatus phải là Active, Locked hoặc NoAccount.");
+
+        RuleFor(x => x.Sort)
+            .IsInEnum().WithMessage("sort phải là CreatedAtDesc, NameAsc hoặc LastAppointmentDesc.");
+
         RuleFor(x => x.Page)
             .InclusiveBetween(1, 1_000_000).WithMessage("page phải từ 1 đến 1.000.000.");
 
