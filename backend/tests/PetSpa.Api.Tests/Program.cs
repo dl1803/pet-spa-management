@@ -12576,6 +12576,7 @@ sealed class TestNoShowStatisticsRepo(int windowDays, int count, int lockThresho
 {
     public Guid? LastCustomerId { get; private set; }
     public DateTimeOffset? LastSince { get; private set; }
+    public DateTimeOffset? LastLockedAt { get; private set; }
     public Func<bool> InsideTransaction { get; init; } = () => false;
     public List<Guid> LockedCustomerIds { get; init; } = [];
     public List<bool> LockedInsideTransaction { get; } = [];
@@ -12591,8 +12592,9 @@ sealed class TestNoShowStatisticsRepo(int windowDays, int count, int lockThresho
 
     public Task<int> GetLockThresholdAsync(CancellationToken ct = default) => Task.FromResult(lockThreshold);
 
-    public Task LockBookingAsync(Guid customerId, CancellationToken ct = default)
+    public Task LockBookingAsync(Guid customerId, DateTimeOffset lockedAt, CancellationToken ct = default)
     {
+        LastLockedAt = lockedAt;
         LockedCustomerIds.Add(customerId);
         LockedInsideTransaction.Add(InsideTransaction());
         return Task.CompletedTask;

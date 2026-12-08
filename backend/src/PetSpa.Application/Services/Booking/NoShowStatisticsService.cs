@@ -19,7 +19,7 @@ public sealed class NoShowStatisticsService(INoShowStatisticsRepository noShows)
         var count = await CountRecentNoShowsAsync(customerId, now, ct);
         if (count <= threshold) return false;
 
-        await noShows.LockBookingAsync(customerId, ct);
+        await noShows.LockBookingAsync(customerId, now, ct);
         return true;
     }
 }

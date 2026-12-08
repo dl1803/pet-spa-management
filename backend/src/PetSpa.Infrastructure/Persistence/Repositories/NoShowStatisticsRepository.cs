@@ -36,10 +36,12 @@ public sealed class NoShowStatisticsRepository(AppDbContext db) : INoShowStatist
             : defaultLockThreshold;
     }
 
-    public Task LockBookingAsync(Guid customerId, CancellationToken ct = default) =>
+    public Task LockBookingAsync(Guid customerId, DateTimeOffset lockedAt, CancellationToken ct = default) =>
         db.Set<Customer>()
             .Where(c => c.CustomerId == customerId && !c.IsBookingLocked)
-            .ExecuteUpdateAsync(s => s.SetProperty(c => c.IsBookingLocked, true), ct);
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(c => c.IsBookingLocked, true)
+                .SetProperty(c => c.BookingLockedAt, lockedAt.ToUniversalTime()), ct);
 
     public Task<int> CountNoShowsSinceAsync(Guid customerId, DateTimeOffset since, CancellationToken ct = default) =>
         NoShowsSince(db.Set<Appointment>().AsNoTracking(), customerId, since).CountAsync(ct);

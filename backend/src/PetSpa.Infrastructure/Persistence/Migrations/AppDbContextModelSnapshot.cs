@@ -17,10 +17,11 @@ namespace PetSpa.Infrastructure.Persistence.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "9.0.22")
+                .HasAnnotation("ProductVersion", "9.0.23")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "btree_gist");
+            NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "unaccent");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
             modelBuilder.Entity("PetSpa.Domain.Entities.Appointment", b =>
@@ -291,6 +292,16 @@ namespace PetSpa.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<string>("AccountLockReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTimeOffset?>("AccountLockedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("BookingLockedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -318,13 +329,18 @@ namespace PetSpa.Infrastructure.Persistence.Migrations
 
                     b.HasKey("CustomerId");
 
+                    b.HasIndex("CreatedAt");
+
                     b.HasIndex("Phone")
                         .IsUnique();
 
                     b.HasIndex("UserId")
                         .IsUnique();
 
-                    b.ToTable("Customer", (string)null);
+                    b.ToTable("Customer", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Customer_AccountLock", "(\"AccountLockedAt\" IS NULL) = (\"AccountLockReason\" IS NULL)");
+                        });
                 });
 
             modelBuilder.Entity("PetSpa.Domain.Entities.HotelPricing", b =>

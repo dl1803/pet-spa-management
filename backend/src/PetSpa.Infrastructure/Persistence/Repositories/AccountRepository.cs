@@ -167,7 +167,9 @@ public sealed class AccountRepository(UserManager<AppUser> userManager, AppDbCon
         // Cập nhật có điều kiện: hai quản lý gỡ cùng lúc thì chỉ một người thành công, người còn lại nhận NotLocked.
         var updated = await db.Set<Customer>()
             .Where(c => c.CustomerId == customerId && c.IsBookingLocked)
-            .ExecuteUpdateAsync(s => s.SetProperty(c => c.IsBookingLocked, false), ct);
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(c => c.IsBookingLocked, false)
+                .SetProperty(c => c.BookingLockedAt, (DateTimeOffset?)null), ct);
 
         if (updated > 0) return UnlockBookingResult.Unlocked;
 

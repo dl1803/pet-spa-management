@@ -8,5 +8,5 @@ public interface INoShowStatisticsRepository
 
     Task<int> GetLockThresholdAsync(CancellationToken ct = default);
 
-    Task LockBookingAsync(Guid customerId, CancellationToken ct = default);
+    Task LockBookingAsync(Guid customerId, DateTimeOffset lockedAt, CancellationToken ct = default);
 }
