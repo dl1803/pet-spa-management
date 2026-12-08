@@ -275,6 +275,138 @@ public sealed class AccountRepository(UserManager<AppUser> userManager, AppDbCon
         return row ?? new CustomerCounts(0, 0, 0, 0, 0);
     }
 
+    public async Task<CustomerDetail?> GetCustomerDetailAsync(Guid customerId, CancellationToken ct = default)
+    {
+        var customerRow = await (
+            from c in db.Set<Customer>().AsNoTracking()
+            join u in db.Users.AsNoTracking() on c.UserId equals u.Id into users
+            from u in users.DefaultIfEmpty()
+            where c.CustomerId == customerId
+            select new
+            {
+                c.CustomerId,
+                c.FullName,
+                c.Phone,
+                c.Email,
+                c.CreatedAt,
+                HasAccount = c.UserId != null,
+                IsAccountActive = u != null ? (bool?)u.IsActive : null,
+                c.AccountLockedAt,
+                c.AccountLockReason,
+                c.IsBookingLocked,
+                c.BookingLockedAt,
+            })
+            .FirstOrDefaultAsync(ct);
+
+        if (customerRow is null) return null;
+
+        var statsRow = await db.Set<Appointment>().AsNoTracking()
+            .Where(a => a.CustomerId == customerId)
+            .GroupBy(_ => 1)
+            .Select(g => new
+            {
+                TotalAppointments = g.Count(),
+                Upcoming = g.Count(a =>
+                    a.Status == AppointmentStatus.Pending
+                    || a.Status == AppointmentStatus.Confirmed
+                    || a.Status == AppointmentStatus.Received
+                    || a.Status == AppointmentStatus.InProgress
+                    || a.Status == AppointmentStatus.InStay),
+                Completed = g.Count(a => a.Status == AppointmentStatus.Completed),
+                Cancelled = g.Count(a => a.Status == AppointmentStatus.Cancelled),
+                NoShowTotal = g.Count(a => a.CancelReason == CancelReason.NoShow),
+            })
+            .FirstOrDefaultAsync(ct);
+
+        var totalPaid = await (
+            from p in db.Set<Payment>().AsNoTracking()
+            join a in db.Set<Appointment>().AsNoTracking() on p.AppointmentId equals a.AppointmentId
+            where a.CustomerId == customerId && p.Status == PaymentStatus.Paid
+            select (decimal?)p.Amount)
+            .SumAsync(ct) ?? 0m;
+
+        var pets = await db.Set<Pet>().AsNoTracking()
+            .Where(p => p.CustomerId == customerId)
+            .OrderByDescending(p => p.IsActive)
+            .ThenBy(p => p.Name)
+            .ThenBy(p => p.PetId)
+            .Select(p => new CustomerPetItem(
+                p.PetId,
+                p.Name,
+                p.Species,
+                p.Breed,
+                p.SizeGroup,
+                p.WeightKg,
+                p.IsActive))
+            .ToListAsync(ct);
+
+        var recentRows = await (
+            from a in db.Set<Appointment>().AsNoTracking()
+            join p in db.Set<Pet>().AsNoTracking() on a.PetId equals p.PetId
+            where a.CustomerId == customerId
+            select new
+            {
+                a.AppointmentId,
+                IsSpa = a is SpaAppointment,
+                PetName = p.Name,
+                a.Status,
+                a.CancelReason,
+                StartAt = a is SpaAppointment
+                    ? ((SpaAppointment)a).SlotStart
+                    : ((HotelAppointment)a).PlannedCheckIn,
+                EndAt = a is SpaAppointment
+                    ? ((SpaAppointment)a).SlotEnd
+                    : ((HotelAppointment)a).PlannedCheckOut,
+            })
+            .OrderByDescending(x => x.StartAt)
+            .ThenByDescending(x => x.AppointmentId)
+            .Take(10)
+            .ToListAsync(ct);
+
+        var recentAppointments = recentRows
+            .Select(x => new CustomerAppointmentItem(
+                x.AppointmentId,
+                x.IsSpa ? AppointmentType.Spa : AppointmentType.Hotel,
+                x.PetName,
+                x.Status,
+                x.CancelReason,
+                x.StartAt,
+                x.EndAt))
+            .ToList();
+
+        var accountStatus = !customerRow.HasAccount
+            ? CustomerAccountStatus.NoAccount
+            : customerRow.IsAccountActive == true
+                ? CustomerAccountStatus.Active
+                : CustomerAccountStatus.Locked;
+
+        var stats = new CustomerStats(
+            statsRow?.TotalAppointments ?? 0,
+            statsRow?.Upcoming ?? 0,
+            statsRow?.Completed ?? 0,
+            statsRow?.Cancelled ?? 0,
+            statsRow?.NoShowTotal ?? 0,
+            (long)totalPaid);
+
+        return new CustomerDetail(
+            customerRow.CustomerId,
+            customerRow.FullName,
+            customerRow.Phone,
+            customerRow.Email,
+            customerRow.CreatedAt,
+            customerRow.HasAccount,
+            accountStatus,
+            customerRow.AccountLockedAt,
+            customerRow.AccountLockReason,
+            customerRow.IsBookingLocked,
+            customerRow.BookingLockedAt,
+            0,
+            0,
+            stats,
+            pets,
+            recentAppointments);
+    }
+
     private static string EscapeLike(string value) =>
         value
             .Replace("\\", "\\\\", StringComparison.Ordinal)

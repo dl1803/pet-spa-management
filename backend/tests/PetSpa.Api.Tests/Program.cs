@@ -9917,7 +9917,7 @@ var tests = new (string Name, Func<Task> Run)[]
         var locked = new List<Guid> { target, other };
         var accounts = new TestAccountRepo(locked);
         foreach (var id in new[] { target, other, open }) accounts.KnownCustomerIds.Add(id);
-        var service = new AccountService(accounts);
+        var service = new AccountService(accounts, new TestNoShowStatisticsRepo(30, 0));
 
         var asCustomer = await FailureCodeAsync(() =>
             service.UnlockBookingAsync(new CurrentUser(Guid.NewGuid(), UserRole.Customer), target));
@@ -9950,7 +9950,7 @@ var tests = new (string Name, Func<Task> Run)[]
         var accounts = new TestAccountRepo(locked);
         accounts.KnownCustomerIds.Add(lockedId);
         var controller = CreateCustomersController(
-            new AccountService(accounts), new CurrentUser(Guid.NewGuid(), UserRole.Manager));
+            new AccountService(accounts, new TestNoShowStatisticsRepo(30, 0)), new CurrentUser(Guid.NewGuid(), UserRole.Manager));
 
         var result = await controller.UnlockBooking(lockedId, CancellationToken.None);
         Check(result is NoContentResult && locked.Count == 0,
@@ -9972,7 +9972,7 @@ var tests = new (string Name, Func<Task> Run)[]
         var accounts = new TestAccountRepo(new List<Guid> { lockedId });
         accounts.KnownCustomerIds.Add(lockedId);
         accounts.KnownCustomerIds.Add(openId);
-        var service = new AccountService(accounts);
+        var service = new AccountService(accounts, new TestNoShowStatisticsRepo(30, 0));
 
         var asManager = await service.ListCustomersForManagerAsync(
             new CurrentUser(Guid.NewGuid(), UserRole.Manager),
@@ -10010,7 +10010,7 @@ var tests = new (string Name, Func<Task> Run)[]
         accounts.KnownCustomerIds.Add(lockedId);
         accounts.KnownCustomerIds.Add(openId);
         var managerController = CreateCustomersController(
-            new AccountService(accounts), new CurrentUser(Guid.NewGuid(), UserRole.Manager));
+            new AccountService(accounts, new TestNoShowStatisticsRepo(30, 0)), new CurrentUser(Guid.NewGuid(), UserRole.Manager));
 
         var managerResult = await managerController.Search(new ListCustomersQuery(), CancellationToken.None) as OkObjectResult;
         var managerPage = managerResult?.Value as CustomerPage;
@@ -10018,7 +10018,7 @@ var tests = new (string Name, Func<Task> Run)[]
             "A manager must receive all customers and counts with 200.");
 
         var receptionistController = CreateCustomersController(
-            new AccountService(accounts), new CurrentUser(Guid.NewGuid(), UserRole.Staff));
+            new AccountService(accounts, new TestNoShowStatisticsRepo(30, 0)), new CurrentUser(Guid.NewGuid(), UserRole.Staff));
         var receptionistResult = await receptionistController.Search(
             new ListCustomersQuery
             {
@@ -10066,7 +10066,7 @@ var tests = new (string Name, Func<Task> Run)[]
         var lockedIds = new List<Guid>();
         var accounts = new TestAccountRepo(lockedIds);
         accounts.KnownCustomerIds.Add(customerId);
-        var accountService = new AccountService(accounts);
+        var accountService = new AccountService(accounts, new TestNoShowStatisticsRepo(30, 0));
 
         var customer = new CurrentUser(ownerUserId, UserRole.Customer);
         var receptionist = new CurrentUser(Guid.NewGuid(), UserRole.Staff);
@@ -12685,6 +12685,35 @@ sealed class TestAccountRepo(List<Guid>? lockedCustomerIds = null) : IAccountRep
             0,
             0,
             locked.Count));
+
+    public CustomerDetail? DetailResult { get; set; }
+
+    public Task<CustomerDetail?> GetCustomerDetailAsync(Guid customerId, CancellationToken ct = default)
+    {
+        if (DetailResult is not null && DetailResult.CustomerId == customerId)
+            return Task.FromResult<CustomerDetail?>(DetailResult);
+
+        if (!KnownCustomerIds.Contains(customerId))
+            return Task.FromResult<CustomerDetail?>(null);
+
+        return Task.FromResult<CustomerDetail?>(new CustomerDetail(
+            customerId,
+            "Khách hàng",
+            "0900000000",
+            null,
+            DateTimeOffset.UtcNow,
+            true,
+            CustomerAccountStatus.Active,
+            null,
+            null,
+            locked.Contains(customerId),
+            locked.Contains(customerId) ? DateTimeOffset.UtcNow : null,
+            0,
+            0,
+            new CustomerStats(0, 0, 0, 0, 0, 0),
+            [],
+            []));
+    }
 
     public Task<Guid> CreateCustomerAccountAsync(
         string phone, string fullName, string? email, string password, CancellationToken ct = default) =>

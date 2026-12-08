@@ -7,7 +7,7 @@ using PetSpa.Domain.Exceptions;
 namespace PetSpa.Application.Services.Auth;
 
 // Nhóm Auth (Backend-Conventions 3.2): đăng ký, thông tin cá nhân, khách vãng lai.
-public sealed class AccountService(IAccountRepository accounts)
+public sealed class AccountService(IAccountRepository accounts, INoShowStatisticsRepository noShows)
 {
     // FR-ACC-01: Role luôn là Customer do adapter đặt, không nhận từ client.
     public Task<Guid> RegisterAsync(
@@ -68,6 +68,25 @@ public sealed class AccountService(IAccountRepository accounts)
         var counts = await accounts.GetCustomerCountsAsync(ct);
 
         return new CustomerPage(paged.Items, paged.Page, paged.PageSize, paged.Total, counts);
+    }
+
+    public async Task<CustomerDetail> GetCustomerDetailAsync(
+        CurrentUser user, Guid customerId, CancellationToken ct = default)
+    {
+        if (user.Role != UserRole.Manager) throw new BusinessException(ErrorCodes.Forbidden);
+
+        var detail = await accounts.GetCustomerDetailAsync(customerId, ct)
+            ?? throw new BusinessException(ErrorCodes.NotFound);
+
+        var windowDays = await noShows.GetWindowDaysAsync(ct);
+        var noShowCountInWindow = await noShows.CountNoShowsSinceAsync(
+            customerId, DateTimeOffset.UtcNow.AddDays(-windowDays), ct);
+
+        return detail with
+        {
+            NoShowCountInWindow = noShowCountInWindow,
+            NoShowWindowDays = windowDays,
+        };
     }
 
     // FR-BOOK-07 (BR-15): chỉ quản lý gỡ khóa. Gỡ khóa chỉ đặt Customer.IsBookingLocked = false; luồng đặt lịch
