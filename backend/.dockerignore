@@ -1,0 +1,13 @@
+**/bin/
+**/obj/
+tests/
+docs/
+scripts/
+.env
+.env.*
+!.env.example
+.vscode/
+.vs/
+*.user
+*.suo
+*.log
