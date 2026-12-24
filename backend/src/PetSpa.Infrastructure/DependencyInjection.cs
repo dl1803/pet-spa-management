@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -25,8 +26,11 @@ public static class DependencyInjection
 
         services.AddDbContext<AppDbContext>(o => o.UseNpgsql(connectionString));
 
+        services.AddDataProtection();
+
         services.AddIdentityCore<AppUser>()
-            .AddEntityFrameworkStores<AppDbContext>();
+            .AddEntityFrameworkStores<AppDbContext>()
+            .AddDefaultTokenProviders();
 
         var jwt = config.GetSection("Jwt").Get<JwtOptions>() ?? new JwtOptions();
 
@@ -50,6 +54,22 @@ public static class DependencyInjection
 
         if (jwt.AccessTokenMinutes <= 0 || jwt.RefreshTokenDays <= 0)
             throw new InvalidOperationException("Jwt__AccessTokenMinutes và Jwt__RefreshTokenDays phải lớn hơn 0.");
+        var challengeOptions = config.GetSection("AccountChallenge").Get<AccountChallengeOptions>() ?? new AccountChallengeOptions();
+        if (Encoding.UTF8.GetByteCount(challengeOptions.HmacSecret) < 32)
+        {
+            if (isDevelopmentOrDesignTime)
+            {
+                challengeOptions.HmacSecret = "DevelopmentFallbackChallengeHmacSecret_AtLeast32Bytes!";
+            }
+            else
+            {
+                throw new InvalidOperationException("Thiếu hoặc quá ngắn biến môi trường AccountChallenge__HmacSecret (tối thiểu 32 ký tự).");
+            }
+        }
+        if (challengeOptions.CodeTtlMinutes <= 0 || challengeOptions.MaxFailedAttempts <= 0)
+            throw new InvalidOperationException("AccountChallenge__CodeTtlMinutes và AccountChallenge__MaxFailedAttempts phải lớn hơn 0.");
+        services.AddSingleton(challengeOptions);
+
         services.AddSingleton(jwt);
         var shopTimeZoneId = config["App:TimeZone"] ?? "Asia/Ho_Chi_Minh";
         services.AddSingleton(new ShopTimeZone(TimeZoneInfo.FindSystemTimeZoneById(shopTimeZoneId)));
@@ -73,25 +93,29 @@ public static class DependencyInjection
                     RoleClaimType = TokenClaims.Role,
                 };
 
-                // Mỗi request đã xác thực kiểm tra thêm AppUser.IsActive (FR-STF-03).
-                // Token hợp lệ nhưng tài khoản không còn hoạt động -> xác thực thất bại -> 401.
+                // Mỗi request đã xác thực kiểm tra thêm AppUser.IsActive (FR-STF-03) và SessionVersion (claim sv).
+                // Token hợp lệ nhưng thiếu sv, sv lệch hoặc tài khoản bị vô hiệu hóa -> xác thực thất bại -> 401.
                 options.Events = new JwtBearerEvents
                 {
                     OnTokenValidated = async context =>
                     {
                         var identity = context.HttpContext.RequestServices.GetRequiredService<IIdentityTokenService>();
                         var userIdText = context.Principal?.FindFirst(TokenClaims.UserId)?.Value;
+                        var versionText = context.Principal?.FindFirst(TokenClaims.SessionVersion)?.Value;
 
                         if (!Guid.TryParse(userIdText, out var userId)
-                            || !await identity.IsActiveAsync(userId, context.HttpContext.RequestAborted))
+                            || !int.TryParse(versionText, out var sessionVersion)
+                            || !await identity.IsSessionValidAsync(userId, sessionVersion, context.HttpContext.RequestAborted))
                         {
-                            context.Fail("Tài khoản không hợp lệ hoặc đã bị vô hiệu hóa.");
+                            context.Fail("Tài khoản không hợp lệ, phiên đã hết hiệu lực hoặc tài khoản đã bị vô hiệu hóa.");
                         }
                     },
                 };
             });
 
         services.AddScoped<IIdentityTokenService, IdentityTokenService>();
+        services.AddScoped<IAccountAuditLogger, AccountAuditLogger>();
+        services.AddScoped<IAccountChallengeRepository, AccountChallengeRepository>();
         services.AddScoped<IStaffRoleReader, StaffRoleReader>();
         services.AddScoped<IPetRepository, PetRepository>();
         services.AddScoped<IStaffRepository, StaffRepository>();

@@ -23,6 +23,7 @@ public static class DependencyInjection
         services.AddScoped<HotelCatalogService>();
         services.AddScoped<BookingService>();
         services.AddScoped<AccountService>();
+        services.AddScoped<AccountChallengeService>();
         services.AddScoped<AuthService>();
         services.AddScoped<NotificationService>();
         services.AddScoped<AppointmentNotifier>();
