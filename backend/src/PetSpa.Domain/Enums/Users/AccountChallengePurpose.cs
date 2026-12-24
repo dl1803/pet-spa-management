@@ -5,3 +5,4 @@ public enum AccountChallengePurpose
     ResetPassword,
     Activate,
 }
+

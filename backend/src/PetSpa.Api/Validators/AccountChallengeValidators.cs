@@ -76,3 +76,4 @@ public sealed class CompleteAccountActionRequestValidator : AbstractValidator<Co
             .Equal(x => x.NewPassword).WithMessage("Mật khẩu xác nhận không khớp.");
     }
 }
+

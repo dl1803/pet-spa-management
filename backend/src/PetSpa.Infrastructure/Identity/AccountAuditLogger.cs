@@ -19,3 +19,4 @@ public sealed class AccountAuditLogger(ILogger<AccountAuditLogger> logger) : IAc
             DateTimeOffset.UtcNow);
     }
 }
+

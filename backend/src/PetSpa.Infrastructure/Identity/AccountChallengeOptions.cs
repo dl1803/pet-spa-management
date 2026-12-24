@@ -6,3 +6,4 @@ public sealed class AccountChallengeOptions
     public int CodeTtlMinutes { get; set; } = 15;
     public int MaxFailedAttempts { get; set; } = 5;
 }
+

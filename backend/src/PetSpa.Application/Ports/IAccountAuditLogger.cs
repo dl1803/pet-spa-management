@@ -14,3 +14,4 @@ public interface IAccountAuditLogger
 {
     void Log(AccountAuditEntry entry);
 }
+

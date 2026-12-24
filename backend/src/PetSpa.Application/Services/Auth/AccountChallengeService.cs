@@ -98,3 +98,4 @@ public sealed class AccountChallengeService(IAccountChallengeRepository challeng
     public static bool IsValidCode(string? code) =>
         code is { Length: 8 } && code.All(char.IsAsciiDigit);
 }
+

@@ -50,3 +50,4 @@ public class AccountChallengeConfiguration : IEntityTypeConfiguration<AccountCha
         b.HasOne<AppUser>().WithMany().HasForeignKey(c => c.UserId);
     }
 }
+

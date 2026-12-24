@@ -19,3 +19,4 @@ public sealed record CompleteAccountActionRequest(
     string Code,
     string NewPassword,
     string ConfirmPassword);
+

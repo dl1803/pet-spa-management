@@ -52,3 +52,4 @@ public sealed class AccountCodesController(AccountChallengeService challengeServ
         return Ok(new IssueCodeResponse(issued.Code, issued.ExpiresAt));
     }
 }
+

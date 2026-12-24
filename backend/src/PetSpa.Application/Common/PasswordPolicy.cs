@@ -31,3 +31,4 @@ public static class PasswordPolicy
         return hasUpper && hasLower && hasDigit && hasSymbol;
     }
 }
+

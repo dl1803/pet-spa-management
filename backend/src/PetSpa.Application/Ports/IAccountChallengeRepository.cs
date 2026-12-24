@@ -46,3 +46,4 @@ public interface IAccountChallengeRepository
     Task RevokePendingForStaffAsync(Guid staffId, CancellationToken ct = default);
     Task RevokePendingForUserAsync(Guid userId, CancellationToken ct = default);
 }
+

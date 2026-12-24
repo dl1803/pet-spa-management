@@ -22,3 +22,4 @@ public class AccountChallenge
     public DateTimeOffset? ConsumedAt { get; set; }
     public DateTimeOffset? RevokedAt { get; set; }
 }
+
