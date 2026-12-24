@@ -31,7 +31,7 @@ export function LiveAppointmentDetail({ appointmentId, listSearch }: { appointme
     if (toApiError(error).status === 404) {
       return (
         <EmptyState
-          icon="clipboard"
+          icon="calendar"
           title="Không tìm thấy lịch hẹn"
           description="Lịch hẹn không tồn tại hoặc đã bị thay đổi."
           action={

@@ -67,7 +67,7 @@ export function LiveAppointmentHeader({ appointment }: { appointment: Appointmen
           </p>
         </div>
         {(canReschedule || canCancel) && (
-          <div className="flex flex-wrap gap-2.5 sm:ml-auto">
+          <div className="flex flex-wrap gap-2.5 max-sm:w-full max-sm:[&>button]:flex-1 sm:ml-auto">
             {canReschedule && (
               <Button variant="secondary" onClick={() => setActiveModal("reschedule")}>
                 Đổi lịch
