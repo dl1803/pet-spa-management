@@ -2,6 +2,8 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using PetSpa.Api.Dtos;
 using PetSpa.Api.Security;
+using PetSpa.Application.Common;
+using PetSpa.Application.Ports;
 using PetSpa.Application.Services.Auth;
 
 namespace PetSpa.Api.Controllers;
@@ -19,6 +21,35 @@ public sealed class CustomersController(AccountService accountService) : Control
         var result = await accountService.SearchCustomersAsync(
             User.ToCurrentUser(), query.Search, query.Page, query.PageSize, ct);
         return Ok(result);
+    }
+
+    [HttpGet("directory")]
+    [Authorize(Policy = AuthorizationPolicies.Manager)]
+    [EndpointSummary("Quản lý xem danh bạ khách hàng")]
+    [EndpointDescription("Chỉ quản lý. Lọc theo search (tên không phân biệt hoa thường hoặc một phần số điện thoại chuẩn hóa), accountStatus (WalkIn, Active, Disabled), isBookingLocked (true/false). Kết hợp bộ lọc bằng AND. Sắp xếp createdAt giảm dần, customerId tăng dần. Mặc định page = 1, pageSize = 20 (tối đa 100).")]
+    public async Task<IActionResult> Directory([FromQuery] ListCustomerDirectoryQuery query, CancellationToken ct)
+    {
+        var result = await accountService.GetCustomerDirectoryAsync(
+            User.ToCurrentUser(),
+            query.Search,
+            query.AccountStatus,
+            query.IsBookingLocked,
+            query.Page,
+            query.PageSize,
+            ct);
+
+        var items = result.Items.Select(ToDetailResponse).ToList();
+        return Ok(new PagedResult<CustomerDetailResponse>(items, result.Page, result.PageSize, result.Total));
+    }
+
+    [HttpGet("{id:guid}")]
+    [Authorize(Policy = AuthorizationPolicies.Manager)]
+    [EndpointSummary("Quản lý xem chi tiết hồ sơ khách hàng")]
+    [EndpointDescription("Chỉ quản lý. Không tìm thấy trả 404 NOT_FOUND. Không trả mã xác minh, mật khẩu băm hoặc thông tin phiên.")]
+    public async Task<IActionResult> GetById(Guid id, CancellationToken ct)
+    {
+        var detail = await accountService.GetCustomerDetailAsync(User.ToCurrentUser(), id, ct);
+        return Ok(ToDetailResponse(detail));
     }
 
     [HttpPost("walk-in")]
@@ -40,4 +71,14 @@ public sealed class CustomersController(AccountService accountService) : Control
         await accountService.UnlockBookingAsync(User.ToCurrentUser(), id, ct);
         return NoContent();
     }
+
+    private static CustomerDetailResponse ToDetailResponse(CustomerDetail detail) =>
+        new(
+            detail.CustomerId,
+            detail.FullName,
+            detail.Phone,
+            detail.Email,
+            detail.AccountStatus,
+            detail.IsBookingLocked,
+            detail.CreatedAt);
 }

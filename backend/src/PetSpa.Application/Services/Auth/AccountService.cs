@@ -56,6 +56,36 @@ public sealed class AccountService(IAccountRepository accounts)
             term.Length == 0 ? null : term, user.Role == UserRole.Manager, page, pageSize, ct);
     }
 
+    // C1: Danh bạ khách hàng dành riêng cho quản lý.
+    public async Task<PagedResult<CustomerDetail>> GetCustomerDirectoryAsync(
+        CurrentUser user,
+        string? search,
+        CustomerAccountStatus? accountStatus,
+        bool? isBookingLocked,
+        int page,
+        int pageSize,
+        CancellationToken ct = default)
+    {
+        if (user.Role != UserRole.Manager) throw new BusinessException(ErrorCodes.Forbidden);
+
+        var trimmed = string.IsNullOrWhiteSpace(search) ? null : search.Trim();
+        var normalizedPhone = trimmed is null ? null : PhoneNumber.Normalize(trimmed);
+        if (string.IsNullOrEmpty(normalizedPhone)) normalizedPhone = null;
+
+        return await accounts.GetCustomerDirectoryAsync(
+            trimmed, normalizedPhone, accountStatus, isBookingLocked, page, pageSize, ct);
+    }
+
+    // C2: Chi tiết khách hàng dành riêng cho quản lý.
+    public async Task<CustomerDetail> GetCustomerDetailAsync(
+        CurrentUser user, Guid customerId, CancellationToken ct = default)
+    {
+        if (user.Role != UserRole.Manager) throw new BusinessException(ErrorCodes.Forbidden);
+
+        return await accounts.GetCustomerDetailAsync(customerId, ct)
+            ?? throw new BusinessException(ErrorCodes.NotFound);
+    }
+
     // FR-BOOK-07 (BR-15): chỉ quản lý gỡ khóa. Gỡ khóa chỉ đặt Customer.IsBookingLocked = false; luồng đặt lịch
     // chỉ đọc cờ này nên khách đặt lại được ngay. Lịch sử vắng mặt giữ nguyên.
     public async Task UnlockBookingAsync(CurrentUser user, Guid customerId, CancellationToken ct = default)

@@ -10,6 +10,16 @@ public sealed record MeProfile(
 
 public sealed record CustomerSummary(Guid CustomerId, string FullName, string Phone, string? Email, bool IsBookingLocked);
 
+// Chi tiết khách hàng dành riêng cho quản lý (C1, C2).
+public sealed record CustomerDetail(
+    Guid CustomerId,
+    string FullName,
+    string Phone,
+    string? Email,
+    CustomerAccountStatus AccountStatus,
+    bool IsBookingLocked,
+    DateTimeOffset CreatedAt);
+
 // Kết quả gỡ khóa quyền tự đặt lịch (FR-BOOK-07).
 public enum UnlockBookingResult
 {
@@ -42,6 +52,19 @@ public interface IAccountRepository
     // onlyLocked = true: chỉ khách đang bị khóa tự đặt lịch (quản lý, FR-BOOK-07).
     Task<PagedResult<CustomerSummary>> SearchCustomersAsync(
         string? phone, bool onlyLocked, int page, int pageSize, CancellationToken ct = default);
+
+    // Danh bạ khách hàng cho quản lý (C1): AsNoTracking + left join AppUser, phát hiện lỗi toàn vẹn.
+    Task<PagedResult<CustomerDetail>> GetCustomerDirectoryAsync(
+        string? search,
+        string? normalizedPhoneSearch,
+        CustomerAccountStatus? accountStatus,
+        bool? isBookingLocked,
+        int page,
+        int pageSize,
+        CancellationToken ct = default);
+
+    // Chi tiết khách hàng cho quản lý (C2): trả null nếu không tồn tại; phát hiện lỗi toàn vẹn.
+    Task<CustomerDetail?> GetCustomerDetailAsync(Guid customerId, CancellationToken ct = default);
 
     // Đặt Customer.IsBookingLocked = false bằng một câu cập nhật có điều kiện (chỉ khi đang bị khóa).
     // Không có khách -> NotFound; khách không bị khóa -> NotLocked.
