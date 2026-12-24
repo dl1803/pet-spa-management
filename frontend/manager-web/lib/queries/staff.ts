@@ -1,6 +1,14 @@
 import { readAllPages } from "@/lib/pagination";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createStaff, deactivateStaff, listStaff, updateStaff, type ListStaffParams } from "@/lib/api/endpoints/staff";
+import {
+  activateStaff,
+  createStaff,
+  deactivateStaff,
+  issueStaffResetCode,
+  listStaff,
+  updateStaff,
+  type ListStaffParams,
+} from "@/lib/api/endpoints/staff";
 import type { StaffCreateRequest, StaffUpdateRequest } from "@/lib/api/types";
 import { useRefreshAppointments } from "@/lib/queries/appointments";
 
@@ -29,6 +37,11 @@ function useRefreshStaff() {
   return () => queryClient.invalidateQueries({ queryKey: staffKeys.all, refetchType: "all" });
 }
 
+function useRefreshWorkShifts() {
+  const queryClient = useQueryClient();
+  return () => queryClient.invalidateQueries({ queryKey: ["work-shifts"] });
+}
+
 export function useCreateStaff() {
   const refreshStaff = useRefreshStaff();
   return useMutation({
@@ -45,13 +58,34 @@ export function useUpdateStaff() {
   });
 }
 
-// Vô hiệu hóa nhân viên spa đưa lịch Đã xác nhận của họ về Chờ xác nhận (BR-27): làm mới cả danh sách lịch hẹn
-// để màn Chờ xác nhận và đề xuất phân công hiện kết quả server (Frontend-Architecture 5.1).
+// Vô hiệu hóa nhân viên spa đưa lịch Đã xác nhận của họ về Chờ xác nhận (BR-27): làm mới cả danh sách lịch hẹn,
+// gợi ý phân công, ca làm và tổng quan để màn hình hiện đúng kết quả server.
 export function useDeactivateStaff() {
   const refreshStaff = useRefreshStaff();
   const refreshAppointments = useRefreshAppointments();
+  const refreshWorkShifts = useRefreshWorkShifts();
   return useMutation({
     mutationFn: (staffId: string) => deactivateStaff(staffId),
-    onSettled: () => Promise.all([refreshStaff(), refreshAppointments()]),
+    retry: false,
+    onSettled: () => Promise.all([refreshStaff(), refreshAppointments(), refreshWorkShifts()]),
+  });
+}
+
+export function useActivateStaff() {
+  const refreshStaff = useRefreshStaff();
+  const refreshAppointments = useRefreshAppointments();
+  const refreshWorkShifts = useRefreshWorkShifts();
+  return useMutation({
+    mutationFn: (staffId: string) => activateStaff(staffId),
+    retry: false,
+    onSettled: () => Promise.all([refreshStaff(), refreshAppointments(), refreshWorkShifts()]),
+  });
+}
+
+export function useIssueStaffResetCode() {
+  return useMutation({
+    mutationFn: (staffId: string) => issueStaffResetCode(staffId),
+    retry: false,
+    gcTime: 0,
   });
 }

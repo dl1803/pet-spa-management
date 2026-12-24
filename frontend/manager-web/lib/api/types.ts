@@ -185,6 +185,8 @@ export type DeactivateResult = {
   returnedToPending: number;
 };
 
+export type CustomerAccountStatus = "WalkIn" | "Active" | "Disabled";
+
 export type Customer = {
   customerId: string;
   fullName: string;
@@ -193,11 +195,37 @@ export type Customer = {
   isBookingLocked: boolean;
 };
 
+export type CustomerDetail = {
+  customerId: string;
+  fullName: string;
+  phone: string;
+  email: string | null;
+  accountStatus: CustomerAccountStatus;
+  isBookingLocked: boolean;
+  createdAt: string;
+};
+
 export type CustomerPage = {
   page: number;
   pageSize: number;
   total: number;
   items: Customer[];
+};
+
+export type CustomerDirectoryPage = {
+  page: number;
+  pageSize: number;
+  total: number;
+  items: CustomerDetail[];
+};
+
+export type IssueCodeRequest = {
+  identityVerified: true;
+};
+
+export type IssueCodeResponse = {
+  code: string;
+  expiresAt: string;
 };
 
 export type PaymentKind = "Spa" | "Stay" | "LateFee";
