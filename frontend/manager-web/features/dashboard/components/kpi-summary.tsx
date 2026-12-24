@@ -12,7 +12,7 @@ import { SectionFeedback } from "./section-feedback";
 
 function TileLink({ href, label, children }: { href: string; label: string; children: ReactNode }) {
   return (
-    <Link href={href} aria-label={label} className="block rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lagoon">
+    <Link href={href} aria-label={label} className="block min-w-0 rounded-surface hover:ring-1 hover:ring-line focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lagoon">
       {children}
     </Link>
   );
@@ -23,7 +23,7 @@ export function KpiSummary({ snapshot, issues = {} }: { snapshot: DashboardSnaps
   const kpis = summarizeKpis(snapshot);
 
   return (
-    <section aria-label="Số liệu hôm nay" className="grid grid-cols-4 gap-4 max-[1100px]:grid-cols-2 max-[640px]:grid-cols-1">
+    <section aria-label="Số liệu hôm nay" className="grid grid-cols-4 gap-4 max-[1200px]:grid-cols-2 max-sm:gap-2 max-[360px]:grid-cols-1">
       {issues.pending ? <SectionFeedback label="Chờ xác nhận" issue={issues.pending} /> : <TileLink href={ROUTES.pending} label={`Chờ xác nhận: ${kpis.pending.total}. Mở danh sách chờ xác nhận`}>
         <KpiTile icon="clipboard" label="Chờ xác nhận" value={String(kpis.pending.total)} caption={kpis.pending.caption} accent={kpis.pending.total > 0} />
       </TileLink>}

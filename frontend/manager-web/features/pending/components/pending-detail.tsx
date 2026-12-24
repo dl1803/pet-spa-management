@@ -115,7 +115,7 @@ export function PendingDetail({ appointment, onProcessed }: PendingDetailProps) 
         </div>
         <CardBody>
           {infoCells.length > 0 && (
-            <div className="mb-5 grid grid-cols-2 gap-2.5 max-[640px]:grid-cols-1">
+            <div className="mb-5 grid grid-cols-[repeat(auto-fit,minmax(min(100%,150px),1fr))] gap-2.5">
               {infoCells.map((cell) => (
                 <InfoCell key={cell.label} {...cell} />
               ))}

@@ -41,13 +41,13 @@ export function HotelPricingPanel({ register, problems, lateFeeError, submitErro
       <ErrorAlert error={submitError} />
       {problems.length > 0 && <Alert tone="danger">{problems[0].message}</Alert>}
 
-      <div className="grid grid-cols-[minmax(0,1fr)_340px] items-start gap-5 max-[980px]:grid-cols-1">
+      <div className="grid grid-cols-[minmax(0,1fr)_340px] items-start gap-5 max-[1260px]:grid-cols-1">
         <Card>
           <CardHeader title="Giá mỗi đêm theo loài và nhóm kích cỡ" />
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[560px] border-collapse">
+            <table className="w-full border-collapse max-sm:block">
               <caption className="sr-only">Giá chỗ ở và giá thức ăn mỗi đêm theo loài và nhóm kích cỡ</caption>
-              <thead className="bg-oat">
+              <thead className="bg-oat max-sm:sr-only">
                 <tr>
                   <th scope="col" className={`${headerClass} pl-5`}>Loài</th>
                   <th scope="col" className={headerClass}>Nhóm</th>
@@ -55,7 +55,7 @@ export function HotelPricingPanel({ register, problems, lateFeeError, submitErro
                   <th scope="col" className={headerClass}>Thức ăn / đêm</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="max-sm:block">
                 {PRICING_SLOTS.map((slot, index) => {
                   const species = SPECIES_LABELS[slot.species];
                   const group = SIZE_GROUP_LABELS[slot.sizeGroup];
@@ -63,14 +63,17 @@ export function HotelPricingPanel({ register, problems, lateFeeError, submitErro
                   const isFirstOfSpecies = groups[0] === slot.sizeGroup;
                   const isInvalid = problems.some((problem) => problem.species === slot.species && problem.sizeGroup === slot.sizeGroup);
                   return (
-                    <tr key={`${slot.species}-${slot.sizeGroup}`} className={isFirstOfSpecies ? "border-t border-line-soft" : ""}>
+                    <tr key={`${slot.species}-${slot.sizeGroup}`} className="border-t border-line-soft max-sm:grid max-sm:grid-cols-2 max-sm:gap-2 max-sm:p-4">
                       {isFirstOfSpecies && (
-                        <th scope="row" rowSpan={groups.length} className="py-2 pl-5 pr-3 text-left align-top font-semibold">
+                        <th scope="row" rowSpan={groups.length} className="max-sm:sr-only py-2 pl-5 pr-3 text-left align-top font-semibold">
                           <span className="inline-block pt-2.5">{species}</span>
                         </th>
                       )}
-                      <th scope="row" className="px-3 py-1.5 text-left font-medium">{group}</th>
-                      <td className="px-3 py-1.5">
+                      <th scope="row" className="px-3 py-1.5 text-left font-medium max-sm:col-span-2 max-sm:p-0">
+                        <span className="sm:hidden">{species} · Nhóm </span>{group}
+                      </th>
+                      <td className="min-w-0 sm:px-3 sm:py-1.5">
+                        <span className="mb-1 block text-xs text-muted sm:hidden" aria-hidden="true">Chỗ ở / đêm</span>
                         <Input
                           suffix="đ"
                           inputMode="numeric"
@@ -80,7 +83,8 @@ export function HotelPricingPanel({ register, problems, lateFeeError, submitErro
                           {...register(`rows.${index}.pricePerNight`)}
                         />
                       </td>
-                      <td className="px-3 py-1.5">
+                      <td className="min-w-0 sm:px-3 sm:py-1.5">
+                        <span className="mb-1 block text-xs text-muted sm:hidden" aria-hidden="true">Thức ăn / đêm</span>
                         <Input
                           suffix="đ"
                           inputMode="numeric"

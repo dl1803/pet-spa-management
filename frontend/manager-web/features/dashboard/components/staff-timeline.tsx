@@ -85,9 +85,9 @@ export function StaffTimeline({ snapshot }: { snapshot: DashboardSnapshot }) {
         </span>
       </CardHeader>
       <CardBody>
-        <div className="overflow-x-auto">
-          <div className="min-w-[792px]">
-            <div className="grid grid-cols-[184px_1fr]">
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Khung giờ làm việc">
+          <div className="min-w-[570px] pr-3">
+            <div className="grid grid-cols-[148px_1fr]">
               <div />
               <div className="relative h-12" aria-hidden="true">
                 {TIMELINE_HOUR_LABELS.map((label, index) => (
@@ -111,7 +111,7 @@ export function StaffTimeline({ snapshot }: { snapshot: DashboardSnapshot }) {
             </div>
             <ul aria-label="Tiến độ spa theo nhân viên">
               {rows.map((row) => (
-                <li key={row.staffId ?? "unassigned"} className="grid grid-cols-[184px_1fr] border-t border-line-soft">
+                <li key={row.staffId ?? "unassigned"} className="grid grid-cols-[148px_1fr] border-t border-line-soft">
                   <div className="flex items-center gap-2 pr-2">
                     {row.fullName ? (
                       <>

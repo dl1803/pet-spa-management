@@ -40,7 +40,7 @@ export function CageAssignmentPanel({
         Chuồng phù hợp {SPECIES_LABELS[species].toLocaleLowerCase("vi-VN")} nhóm {SIZE_GROUP_LABELS[sizeGroup]}, trống trong cả {nights} đêm.
         {hasAlternatives && " Bạn có thể chọn chuồng khác phù hợp."}
       </p>
-      <div role="radiogroup" aria-labelledby={titleId} className="grid grid-cols-2 gap-2.5 max-[640px]:grid-cols-1">
+      <div role="radiogroup" aria-labelledby={titleId} className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,240px),1fr))] gap-2.5">
         {choices.map((choice) => (
           <CageOption
             key={choice.cage.cageId}

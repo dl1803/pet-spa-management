@@ -47,7 +47,7 @@ export function Tabs<T extends string>({ label, items, value, onChange }: TabsPr
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) setFocusedTab(null);
       }}
-      className="mb-5 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-line [scrollbar-width:none]"
+      className="mb-5 flex gap-1 border-b border-line"
     >
       {items.map((item, index) => {
         const isActive = item.value === value;
@@ -61,7 +61,7 @@ export function Tabs<T extends string>({ label, items, value, onChange }: TabsPr
             onFocus={() => setFocusedTab(item.value)}
             onKeyDown={(event) => moveFocus(event, index)}
             onClick={() => onChange(item.value)}
-            className={`-mb-px inline-flex cursor-pointer items-center gap-2 whitespace-nowrap border-b-2 px-3.5 py-2.5 text-sm focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-lagoon-700 ${
+            className={`-mb-px inline-flex cursor-pointer items-center justify-center gap-2 text-balance max-sm:min-h-11 max-sm:grow max-sm:flex-col max-sm:gap-1 max-sm:px-1 max-sm:text-[13px] border-b-2 px-3.5 py-2.5 text-sm focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-lagoon-700 ${
               isActive ? "border-lagoon font-semibold text-lagoon-700" : "border-transparent font-medium text-muted hover:text-ink"
             }`}
           >
