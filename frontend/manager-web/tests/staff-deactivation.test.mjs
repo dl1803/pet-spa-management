@@ -10,6 +10,6 @@ test("có lịch về Chờ xác nhận: nêu số lịch và chuyển tới mà
   assert.equal(describeDeactivation("Lê Minh Tâm", 1).openPending, true);
 });
 
-test("không có lịch về Chờ xác nhận (lễ tân hoặc nhân viên spa chưa có lịch): không nêu số lịch, ở lại màn Nhân viên", () => {
-  assert.deepEqual(describeDeactivation("Phạm Thu Hà", 0), { message: "Đã vô hiệu hóa Phạm Thu Hà.", openPending: false });
+test("không có lịch về Chờ xác nhận: vẫn nêu rõ 0 lịch, ở lại màn Nhân viên", () => {
+  assert.deepEqual(describeDeactivation("Phạm Thu Hà", 0), { message: "Đã vô hiệu hóa Phạm Thu Hà. 0 lịch đã về Chờ xác nhận.", openPending: false });
 });

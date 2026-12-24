@@ -104,10 +104,12 @@ export function CustomerDetailScreen({ customerId }: { customerId: string }) {
     return (
       <div className="flex flex-col gap-5">
         {backLink}
-        <Card className="p-6">
-          <p role="status" aria-busy="true" className="text-muted">
-            Đang tải chi tiết khách hàng…
-          </p>
+        <Card>
+          <CardBody>
+            <p role="status" aria-busy="true" className="text-muted">
+              Đang tải chi tiết khách hàng…
+            </p>
+          </CardBody>
         </Card>
       </div>
     );
@@ -160,10 +162,12 @@ export function CustomerDetailScreen({ customerId }: { customerId: string }) {
     return (
       <div className="flex flex-col gap-5">
         {backLink}
-        <Card className="p-6">
-          <p role="status" aria-busy="true" className="text-muted">
-            Đang tải chi tiết khách hàng…
-          </p>
+        <Card>
+          <CardBody>
+            <p role="status" aria-busy="true" className="text-muted">
+              Đang tải chi tiết khách hàng…
+            </p>
+          </CardBody>
         </Card>
       </div>
     );

@@ -32,7 +32,7 @@ const LOGIN_AFTER_CHANGE_URL = withQuery(ROUTES.login, {
 export function ChangePasswordCard() {
   const queryClient = useQueryClient();
   const { mutate, isPending } = useChangePassword();
-  const [statusMessage, setStatusMessage] = useState<{ tone: "warn" | "danger" | "ok"; text: string } | null>(null);
+  const [statusMessage, setStatusMessage] = useState<{ tone: "warn" | "danger" | "success"; text: string } | null>(null);
   const [needsClearRetry, setNeedsClearRetry] = useState(false);
   const [isClearingLocal, setIsClearingLocal] = useState(false);
 
@@ -76,7 +76,7 @@ export function ChangePasswordCard() {
     mutate(toChangePasswordRequest(values), {
       onSuccess: async () => {
         reset(CHANGE_PASSWORD_DEFAULT_VALUES);
-        setStatusMessage({ tone: "ok", text: CHANGE_PASSWORD_SUCCESS_MESSAGE });
+        setStatusMessage({ tone: "success", text: CHANGE_PASSWORD_SUCCESS_MESSAGE });
         await queryClient.cancelQueries();
         queryClient.clear();
         await finishClearAndRedirect();
@@ -109,8 +109,11 @@ export function ChangePasswordCard() {
     <section aria-label="Bảo mật và đổi mật khẩu">
       <form onSubmit={handleSubmit(onSubmit)} noValidate>
         <Card>
-          <CardHeader title="Bảo mật · Đổi mật khẩu" description="Xác nhận mật khẩu hiện tại trước khi đặt mật khẩu mới." />
+          <CardHeader title="Bảo mật · Đổi mật khẩu" />
           <CardBody>
+            <p className="mb-4 text-sm text-muted">
+              Xác nhận mật khẩu hiện tại trước khi đặt mật khẩu mới.
+            </p>
             <div role="status" aria-live="polite">
               {statusMessage && (
                 <Alert tone={statusMessage.tone} className="mb-4">

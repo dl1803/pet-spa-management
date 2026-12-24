@@ -58,7 +58,7 @@ export function StaffTable({
           </thead>
           <tbody>
             {staff.map((member) => (
-              <tr key={member.staffId} className={`border-t border-line-soft align-middle ${member.isActive ? "" : "opacity-80"}`}>
+              <tr key={member.staffId} className={`border-t border-line-soft align-middle ${member.isActive ? "" : "opacity-70"}`}>
                 <td className="px-4 py-3.5">
                   <div className="flex items-center gap-3">
                     <Avatar name={member.fullName} tone={member.staffRole === "SpaStaff" ? "teal" : "apricot"} />

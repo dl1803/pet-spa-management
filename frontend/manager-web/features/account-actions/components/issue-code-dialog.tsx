@@ -75,12 +75,7 @@ export function IssueCodeDialog({
 
   // Tự kiểm tra hết hạn để ẩn mã khỏi màn hình khi quá expiresAt.
   useEffect(() => {
-    if (!issued) return;
-    if (isCodeExpired(issued.expiresAt)) {
-      setExpired(true);
-      setShowCode(false);
-      return;
-    }
+    if (!issued || expired) return;
     const timer = window.setInterval(() => {
       if (isCodeExpired(issued.expiresAt)) {
         setExpired(true);
@@ -88,7 +83,7 @@ export function IssueCodeDialog({
       }
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [issued]);
+  }, [issued, expired]);
 
   // Xóa mã khỏi bộ nhớ component khi đóng hoặc unmount.
   useEffect(() => {
@@ -190,8 +185,8 @@ export function IssueCodeDialog({
               <Button variant="secondary" data-initial-focus="" disabled={isIssuing} onClick={handleSafeClose}>
                 Hủy
               </Button>
-              <Button loading={isIssuing} disabled={!verified} onClick={() => void handleSubmit()}>
-                {copy.issueLabel}
+              <Button disabled={!verified || isIssuing} aria-busy={isIssuing || undefined} onClick={() => void handleSubmit()}>
+                {isIssuing ? "Đang cấp mã…" : copy.issueLabel}
               </Button>
             </div>
           </>

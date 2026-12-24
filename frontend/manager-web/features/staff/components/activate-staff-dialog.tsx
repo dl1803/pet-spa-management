@@ -42,8 +42,8 @@ export function ActivateStaffDialog({
           <Button variant="secondary" data-initial-focus="" disabled={isSubmitting} onClick={onCancel}>
             Hủy
           </Button>
-          <Button loading={isSubmitting} onClick={onConfirm}>
-            Mở khóa đăng nhập
+          <Button disabled={isSubmitting} aria-busy={isSubmitting || undefined} onClick={onConfirm}>
+            {isSubmitting ? "Đang mở khóa…" : "Mở khóa đăng nhập"}
           </Button>
         </div>
       </div>

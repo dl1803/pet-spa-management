@@ -109,57 +109,67 @@ export function ResetPasswordScreen() {
             )}
           </Field>
 
-          <Field
-            id="staff-reset-code"
-            label="Mã xác minh 8 chữ số"
-            required
-            hint="Giữ nguyên số 0 ở đầu (nếu có). Mã có hiệu lực trong 15 phút."
-            error={errors.code?.message}
-          >
-            {(control) => (
-              <Input
-                {...control}
-                prefixIcon="key"
-                type="text"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                maxLength={12}
-                {...register("code", {
-                  validate: validateVerificationCode,
-                  onChange: (event) => {
-                    const cleaned = normalizeVerificationCode(event.target.value);
-                    if (cleaned !== event.target.value) {
-                      setValue("code", cleaned.slice(0, 8), { shouldValidate: false });
-                    }
-                  },
-                })}
-              />
-            )}
-          </Field>
+          <div>
+            <Field
+              id="staff-reset-code"
+              label="Mã xác minh 8 chữ số"
+              required
+              error={errors.code?.message}
+            >
+              {(control) => (
+                <Input
+                  {...control}
+                  aria-describedby={[control["aria-describedby"], "staff-reset-code-hint"].filter(Boolean).join(" ")}
+                  prefixIcon="key"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={12}
+                  {...register("code", {
+                    validate: validateVerificationCode,
+                    onChange: (event) => {
+                      const cleaned = normalizeVerificationCode(event.target.value);
+                      if (cleaned !== event.target.value) {
+                        setValue("code", cleaned.slice(0, 8), { shouldValidate: false });
+                      }
+                    },
+                  })}
+                />
+              )}
+            </Field>
+            <p id="staff-reset-code-hint" className="mt-1.5 text-xs text-muted">
+              Giữ nguyên số 0 ở đầu (nếu có). Mã có hiệu lực trong 15 phút.
+            </p>
+          </div>
 
-          <Field
-            id="staff-reset-new-password"
-            label="Mật khẩu mới"
-            required
-            hint={ACCOUNT_PASSWORD_HINT}
-            error={errors.newPassword?.message}
-          >
-            {(control) => (
-              <PasswordInput
-                {...control}
-                autoComplete="new-password"
-                toggleLabel="mật khẩu mới"
-                {...register("newPassword", {
-                  validate: validateNewPassword,
-                  onChange: () => {
-                    if (getValues("confirmPassword") !== "") {
-                      void trigger("confirmPassword");
-                    }
-                  },
-                })}
-              />
-            )}
-          </Field>
+          <div>
+            <Field
+              id="staff-reset-new-password"
+              label="Mật khẩu mới"
+              required
+              error={errors.newPassword?.message}
+            >
+              {(control) => (
+                <PasswordInput
+                  {...control}
+                  aria-describedby={[control["aria-describedby"], "staff-reset-new-password-hint"].filter(Boolean).join(" ")}
+                  autoComplete="new-password"
+                  toggleLabel="mật khẩu mới"
+                  {...register("newPassword", {
+                    validate: validateNewPassword,
+                    onChange: () => {
+                      if (getValues("confirmPassword") !== "") {
+                        void trigger("confirmPassword");
+                      }
+                    },
+                  })}
+                />
+              )}
+            </Field>
+            <p id="staff-reset-new-password-hint" className="mt-1.5 text-xs text-muted">
+              {ACCOUNT_PASSWORD_HINT}
+            </p>
+          </div>
 
           <Field
             id="staff-reset-confirm-password"

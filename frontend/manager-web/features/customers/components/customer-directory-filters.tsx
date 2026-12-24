@@ -82,7 +82,6 @@ export function CustomerDirectoryFilters({
         variant="secondary"
         disabled={!hasFilters}
         onClick={onClearFilters}
-        className="h-11"
       >
         Xóa lọc
       </Button>

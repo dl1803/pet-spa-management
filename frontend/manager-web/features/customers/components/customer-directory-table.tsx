@@ -42,8 +42,9 @@ export function CustomerDirectoryTable({ customers, hasFilters, onClearFilters }
 
   return (
     <>
-      <Card className="hidden md:block">
-        <div className="overflow-x-auto">
+      <div className="hidden md:block">
+        <Card>
+          <div className="overflow-x-auto">
           <table className="w-full min-w-[780px] border-collapse">
             <caption className="sr-only">Danh bạ khách hàng</caption>
             <thead className="bg-oat">
@@ -91,37 +92,40 @@ export function CustomerDirectoryTable({ customers, hasFilters, onClearFilters }
             </tbody>
           </table>
         </div>
-      </Card>
+        </Card>
+      </div>
 
       <div className="grid gap-3 md:hidden">
         {customers.map((customer) => (
-          <Card key={customer.customerId} className="p-4">
-            <div className="flex items-center gap-3">
-              <Avatar name={customer.fullName} tone={customer.accountStatus === "WalkIn" ? "apricot" : "teal"} />
-              <div className="min-w-0 flex-1">
-                <p className="truncate font-semibold">{customer.fullName}</p>
-                <p className="text-sm text-muted tabular-nums">{formatPhone(customer.phone)}</p>
+          <Card key={customer.customerId}>
+            <div className="p-4">
+              <div className="flex items-center gap-3">
+                <Avatar name={customer.fullName} tone={customer.accountStatus === "WalkIn" ? "apricot" : "teal"} />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-semibold">{customer.fullName}</p>
+                  <p className="text-sm text-muted tabular-nums">{formatPhone(customer.phone)}</p>
+                </div>
               </div>
+
+              <p className="mt-2.5 text-sm text-muted break-all">
+                Email: {customer.email ? <span className="text-ink">{customer.email}</span> : "Chưa cung cấp"}
+              </p>
+
+              <div className="mt-3 flex flex-wrap gap-2">
+                <CustomerAccountStatusTag status={customer.accountStatus} />
+                <CustomerBookingLockTag
+                  accountStatus={customer.accountStatus}
+                  isBookingLocked={customer.isBookingLocked}
+                />
+              </div>
+
+              <Link
+                href={ROUTES.customerDetail(customer.customerId)}
+                className="mt-3 flex h-11 w-full items-center justify-center rounded-control border border-control bg-white px-3 text-sm font-semibold text-ink hover:bg-mist"
+              >
+                Xem chi tiết
+              </Link>
             </div>
-
-            <p className="mt-2.5 text-sm text-muted break-all">
-              Email: {customer.email ? <span className="text-ink">{customer.email}</span> : "Chưa cung cấp"}
-            </p>
-
-            <div className="mt-3 flex flex-wrap gap-2">
-              <CustomerAccountStatusTag status={customer.accountStatus} />
-              <CustomerBookingLockTag
-                accountStatus={customer.accountStatus}
-                isBookingLocked={customer.isBookingLocked}
-              />
-            </div>
-
-            <Link
-              href={ROUTES.customerDetail(customer.customerId)}
-              className="mt-3 flex h-11 w-full items-center justify-center rounded-control border border-control bg-white px-3 text-sm font-semibold text-ink hover:bg-mist"
-            >
-              Xem chi tiết
-            </Link>
           </Card>
         ))}
       </div>

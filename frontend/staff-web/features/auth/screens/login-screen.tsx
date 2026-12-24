@@ -74,7 +74,7 @@ export function LoginScreen() {
       <p className="mt-2 text-center text-muted">Dành cho lễ tân và nhân viên spa.</p>
 
       {noticeMessage && error === null && (
-        <Alert tone="ok" className="mt-4">
+        <Alert tone="success" className="mt-4">
           {noticeMessage}
         </Alert>
       )}

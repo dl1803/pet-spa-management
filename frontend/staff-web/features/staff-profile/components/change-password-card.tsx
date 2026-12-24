@@ -26,7 +26,7 @@ import {
 
 export function ChangePasswordCard() {
   const { clearAfterPasswordChange, forceLeaveExpired } = useSession();
-  const [statusMessage, setStatusMessage] = useState<{ tone: "warn" | "danger" | "ok"; text: string } | null>(null);
+  const [statusMessage, setStatusMessage] = useState<{ tone: "warn" | "danger" | "success"; text: string } | null>(null);
   const [needsClearRetry, setNeedsClearRetry] = useState(false);
   const [isClearingLocal, setIsClearingLocal] = useState(false);
 
@@ -74,7 +74,7 @@ export function ChangePasswordCard() {
     mutate(toChangePasswordRequest(values), {
       onSuccess: async () => {
         reset(CHANGE_PASSWORD_DEFAULT_VALUES);
-        setStatusMessage({ tone: "ok", text: CHANGE_PASSWORD_SUCCESS_MESSAGE });
+        setStatusMessage({ tone: "success", text: CHANGE_PASSWORD_SUCCESS_MESSAGE });
         await finishClearAndRedirect();
       },
       onError: (failure) => {
@@ -105,8 +105,11 @@ export function ChangePasswordCard() {
     <section aria-label="Bảo mật và đổi mật khẩu">
       <form onSubmit={handleSubmit(onSubmit)} noValidate>
         <Card>
-          <CardHeader title="Bảo mật · Đổi mật khẩu" description="Xác nhận mật khẩu hiện tại trước khi đặt mật khẩu mới." />
+          <CardHeader title="Bảo mật · Đổi mật khẩu" />
           <CardBody>
+            <p className="mb-4 text-sm text-muted">
+              Xác nhận mật khẩu hiện tại trước khi đặt mật khẩu mới.
+            </p>
             <div role="status" aria-live="polite">
               {statusMessage && (
                 <Alert tone={statusMessage.tone} className="mb-4">
@@ -140,30 +143,35 @@ export function ChangePasswordCard() {
                   )}
                 </Field>
 
-                <Field
-                  id="staff-change-new-password"
-                  label="Mật khẩu mới"
-                  required
-                  hint={ACCOUNT_PASSWORD_HINT}
-                  error={errors.newPassword?.message}
-                >
-                  {(control) => (
-                    <PasswordInput
-                      {...control}
-                      autoComplete="new-password"
-                      toggleLabel="mật khẩu mới"
-                      disabled={formDisabled}
-                      {...register("newPassword", {
-                        validate: validateNewPassword,
-                        onChange: () => {
-                          if (getValues("confirmPassword") !== "") {
-                            void trigger("confirmPassword");
-                          }
-                        },
-                      })}
-                    />
-                  )}
-                </Field>
+                <div>
+                  <Field
+                    id="staff-change-new-password"
+                    label="Mật khẩu mới"
+                    required
+                    error={errors.newPassword?.message}
+                  >
+                    {(control) => (
+                      <PasswordInput
+                        {...control}
+                        aria-describedby={[control["aria-describedby"], "staff-change-new-password-hint"].filter(Boolean).join(" ")}
+                        autoComplete="new-password"
+                        toggleLabel="mật khẩu mới"
+                        disabled={formDisabled}
+                        {...register("newPassword", {
+                          validate: validateNewPassword,
+                          onChange: () => {
+                            if (getValues("confirmPassword") !== "") {
+                              void trigger("confirmPassword");
+                            }
+                          },
+                        })}
+                      />
+                    )}
+                  </Field>
+                  <p id="staff-change-new-password-hint" className="mt-1.5 text-xs text-muted">
+                    {ACCOUNT_PASSWORD_HINT}
+                  </p>
+                </div>
 
                 <Field
                   id="staff-change-confirm-password"

@@ -18,14 +18,14 @@ test("khung chờ của Suspense: có tiêu đề Chuồng và giá lưu trú v�
   assert.ok(!html.includes("<table") && !html.includes("Thêm chuồng") && !html.includes("Lưu bảng giá"));
 });
 
-test("menu: Lịch hẹn, Chuồng & giá và Khách bị khóa là liên kết", () => {
+test("menu: Lịch hẹn, Chuồng & giá, Khách hàng và Khóa đặt lịch là liên kết", () => {
   const html = renderToStaticMarkup(React.createElement(HeaderNav, { pathname: "/", pendingCount: null }));
-  assert.equal(count(html, /<a\b/g), 10);
+  assert.equal(count(html, /<a\b/g), 11);
   assert.equal(count(html, /aria-disabled="true"/g), 0);
   const links = html.match(/<a\b[^>]*>[\s\S]*?<\/a>/g);
   for (const [href, label] of [
-    ["/lich-hen", "Lịch hẹn"], ["/chuong-va-gia", "Chuồng &amp; giá"], ["/go-khoa-dat-lich", "Khách bị khóa"],
-    ["/lich-lam-viec", "Lịch làm việc"], ["/cau-hinh", "Cấu hình"],
+    ["/lich-hen", "Lịch hẹn"], ["/chuong-va-gia", "Chuồng &amp; giá"], ["/khach-hang", "Khách hàng"],
+    ["/go-khoa-dat-lich", "Khóa đặt lịch"], ["/lich-lam-viec", "Lịch làm việc"], ["/cau-hinh", "Cấu hình"],
   ]) {
     assert.ok(links.some((link) => link.includes(`href="${href}"`) && link.includes(`>${label}<`)), label);
   }

@@ -49,13 +49,13 @@ export function CustomerDirectoryScreen() {
 
   // Nếu sau cập nhật trang hiện tại rỗng nhưng tổng vẫn > 0, lùi về trang hợp lệ cuối cùng.
   useEffect(() => {
-    if (!data) return;
-    if (data.items.length === 0 && data.total > 0 && state.page > 1) {
-      const nextPage = clampDirectoryPage(state.page, data.total, CUSTOMER_DIRECTORY_PAGE_SIZE);
-      if (nextPage !== state.page) {
-        setState((current) => ({ ...current, page: nextPage }));
-      }
-    }
+    if (!data || data.items.length > 0 || data.total === 0 || state.page <= 1) return;
+    const nextPage = clampDirectoryPage(state.page, data.total, CUSTOMER_DIRECTORY_PAGE_SIZE);
+    if (nextPage === state.page) return;
+    const timer = window.setTimeout(() => {
+      setState((current) => ({ ...current, page: nextPage }));
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [data, state.page]);
 
   const hasFilters = hasActiveDirectoryFilters({ ...state, search: debouncedSearch });
@@ -102,10 +102,12 @@ export function CustomerDirectoryScreen() {
       />
 
       {directoryQuery.isPending ? (
-        <Card className="p-6">
-          <p role="status" aria-busy="true" className="text-muted">
-            Đang tải danh bạ khách hàng…
-          </p>
+        <Card>
+          <div className="p-6">
+            <p role="status" aria-busy="true" className="text-muted">
+              Đang tải danh bạ khách hàng…
+            </p>
+          </div>
         </Card>
       ) : directoryQuery.isError ? (
         isForbiddenError(directoryQuery.error) ? (

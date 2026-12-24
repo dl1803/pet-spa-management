@@ -76,7 +76,7 @@ export function LoginScreen() {
       <h1 className="text-[clamp(28px,3vw,36px)]">Đăng nhập khách hàng</h1>
       <p className="mt-2 text-muted">Dùng số điện thoại bạn đã đăng ký.</p>
 
-      {noticeMessage && <Alert tone="ok" className="mt-4">{noticeMessage}</Alert>}
+      {noticeMessage && <Alert tone="success" className="mt-4">{noticeMessage}</Alert>}
       {isSessionExpired && <Alert tone="warn" className="mt-4">{SESSION_EXPIRED_MESSAGE}</Alert>}
       {error !== null &&
         (isWrongWebError(error) ? (
