@@ -27,7 +27,8 @@ const more: NavItem[] = [
   { href: ROUTES.config, label: "Cấu hình", icon: "sliders" },
 ];
 
-const tabClass = "relative inline-flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-control px-1.5 text-xs font-medium hover:bg-mist max-md:whitespace-nowrap max-[370px]:px-0.5 md:py-1 md:max-lg:px-1 lg:px-2 lg:text-[13px] 2xl:flex-row 2xl:gap-1.5";
+const tabClass =
+  "relative inline-flex min-h-11 flex-col items-center justify-center gap-0.5 whitespace-nowrap rounded-control px-1.5 text-[11px] font-medium hover:bg-mist max-[370px]:px-0.5 md:py-1 md:max-lg:px-1 lg:px-2 lg:text-xs xl:px-1.5 2xl:flex-row 2xl:gap-1.5 2xl:px-2 2xl:text-[13px]";
 const activeClass = "bg-mist font-semibold";
 
 export function HeaderNav({ pathname, pendingCount }: { pathname: string | null; pendingCount: number | null }) {

@@ -137,7 +137,7 @@ export function CustomerDetailScreen({ customerId }: { customerId: string }) {
               action={
                 <Link
                   href={ROUTES.customers}
-                  className="inline-flex h-10 items-center justify-center rounded-control border border-control bg-white px-4 text-sm font-semibold text-ink hover:bg-mist"
+                  className="inline-flex min-h-11 items-center justify-center rounded-full border border-control bg-white px-4 text-sm font-medium text-ink transition-colors hover:bg-mist"
                 >
                   Về danh sách khách hàng
                 </Link>

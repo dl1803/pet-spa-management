@@ -82,7 +82,7 @@ export function CustomerDirectoryTable({ customers, hasFilters, onClearFilters }
                   <td className="px-4 py-3.5 text-right">
                     <Link
                       href={ROUTES.customerDetail(customer.customerId)}
-                      className="inline-flex h-9 items-center justify-center rounded-control border border-control bg-white px-3 text-xs font-semibold text-ink hover:bg-mist"
+                      className="inline-flex min-h-9 items-center justify-center rounded-full border border-control bg-white px-3 text-[13px] font-medium text-ink transition-colors hover:bg-mist"
                     >
                       Xem chi tiết
                     </Link>
@@ -121,7 +121,7 @@ export function CustomerDirectoryTable({ customers, hasFilters, onClearFilters }
 
               <Link
                 href={ROUTES.customerDetail(customer.customerId)}
-                className="mt-3 flex h-11 w-full items-center justify-center rounded-control border border-control bg-white px-3 text-sm font-semibold text-ink hover:bg-mist"
+                className="mt-3 flex min-h-11 w-full items-center justify-center rounded-full border border-control bg-white px-4 text-sm font-medium text-ink transition-colors hover:bg-mist"
               >
                 Xem chi tiết
               </Link>
