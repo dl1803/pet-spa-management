@@ -19,7 +19,8 @@ export const REGISTER_DEFAULT_VALUES: RegisterFormValues = {
 };
 
 export const REGISTER_SUCCESS_MESSAGE = "Đã tạo tài khoản. Mời bạn đăng nhập.";
-export const DUPLICATE_PHONE_MESSAGE = "Thông tin liên hệ này đã được sử dụng. Hãy đăng nhập hoặc dùng số khác.";
+export const DUPLICATE_PHONE_MESSAGE =
+  "Thông tin liên hệ này đã được sử dụng. Hãy đăng nhập, dùng số khác hoặc nhờ quản lý tại quầy xác minh nếu bạn đã từng đến spa.";
 export const CONFIRM_PASSWORD_REQUIRED_MESSAGE = "Vui lòng nhập lại mật khẩu.";
 export const CONFIRM_PASSWORD_MISMATCH_MESSAGE = "Mật khẩu nhập lại không khớp.";
 export const REGISTER_PASSWORD_HINT = "Ít nhất 6 ký tự, gồm chữ hoa, chữ thường, chữ số và ký tự đặc biệt.";

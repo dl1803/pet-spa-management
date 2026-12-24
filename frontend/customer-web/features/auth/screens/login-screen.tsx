@@ -118,9 +118,20 @@ export function LoginScreen() {
             Đăng nhập
           </Button>
 
-          <p className="text-center text-muted">
-            Chưa có tài khoản? <AuthSwitchLink href={ROUTES.register}>Đăng ký</AuthSwitchLink>
-          </p>
+          <div className="space-y-2 text-center text-sm text-muted">
+            <p>
+              <AuthSwitchLink href={ROUTES.resetPassword}>Đã có mã đặt lại mật khẩu?</AuthSwitchLink>
+            </p>
+            <p className="text-xs">
+              Liên hệ quản lý tại quầy để xác minh tài khoản và nhận mã.
+            </p>
+            <p>
+              Đã từng đến spa? <AuthSwitchLink href={ROUTES.activate}>Kích hoạt tài khoản</AuthSwitchLink>
+            </p>
+            <p>
+              Chưa có tài khoản? <AuthSwitchLink href={ROUTES.register}>Đăng ký</AuthSwitchLink>
+            </p>
+          </div>
         </fieldset>
       </form>
     </AuthLayout>
