@@ -60,3 +60,11 @@ test("isCounterMethod: chỉ Cash và BankQR; Online do cổng thanh toán đặ
   assert.equal(isCounterMethod("Online"), false);
   assert.equal(isCounterMethod(""), false);
 });
+
+test("Excel giữ số tiền dạng số, trạng thái và giờ thu theo múi giờ cửa hàng", async () => {
+  const { paymentSheet } = await import("../features/payments/export.ts");
+  const rows = paymentSheet([{ appointmentId: "abcde123-4567", paymentId: "p1", kind: "Spa",
+    amount: 120000, status: "Paid", method: "Cash", paidAt: "2026-12-23T19:00:00Z" }]);
+  assert.equal(rows.length, 2);
+  assert.deepEqual(rows[1].slice(2), [120000, "Đã thanh toán", "Tiền mặt", "24/12/2026", "02:00", "p1"]);
+});
