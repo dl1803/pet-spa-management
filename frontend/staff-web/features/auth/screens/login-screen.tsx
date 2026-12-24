@@ -56,12 +56,9 @@ export function LoginScreen() {
   }
 
   return (
-    <AuthLayout
-      heading="Bắt đầu ca làm việc."
-      description="Dùng tài khoản lễ tân hoặc nhân viên spa do cửa hàng cấp."
-    >
-      <h1>Đăng nhập nhân viên</h1>
-      <p className="mt-1 text-muted">Tài khoản do quản lý cửa hàng cấp.</p>
+    <AuthLayout>
+      <h1 className="text-center text-[32px]">Đăng nhập nhân viên</h1>
+      <p className="mt-2 text-center text-muted">Dành cho lễ tân và nhân viên spa.</p>
 
       {sessionExpired && error === null && (
         <Alert tone="info" className="mt-4">

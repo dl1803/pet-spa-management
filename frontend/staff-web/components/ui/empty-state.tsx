@@ -11,8 +11,8 @@ type EmptyStateProps = {
 export function EmptyState({ icon, title, description, action }: EmptyStateProps) {
   return (
     <div className="flex flex-col items-center gap-2.5 px-5 py-10 text-center">
-      <span className="grid size-10 place-items-center rounded-control bg-lagoon-50 text-lagoon">
-        <Icon name={icon} className="size-5" />
+      <span className="mb-1 grid size-14 place-items-center rounded-full bg-mist text-muted">
+        <Icon name={icon} className="size-7" />
       </span>
       <h2>{title}</h2>
       {description && <p className="max-w-[340px] text-muted">{description}</p>}
@@ -20,4 +20,3 @@ export function EmptyState({ icon, title, description, action }: EmptyStateProps
     </div>
   );
 }
-

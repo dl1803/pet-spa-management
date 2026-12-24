@@ -33,108 +33,102 @@ export function ReceptionAppointmentsTable({ rows, dateKey, filter = "all" }: {
   filter?: AppointmentFilter;
 }) {
   return (
-    <>
-      <p id="reception-table-scroll" className="border-b border-line-soft px-4 py-2 text-xs text-muted min-[980px]:sr-only">
-        Cuộn ngang để xem trạng thái và thao tác của từng lịch hẹn.
-      </p>
-      <div className="relative overflow-x-auto [scrollbar-color:var(--color-muted)_transparent]" role="region" aria-label="Bảng lịch hẹn" aria-describedby="reception-table-scroll" tabIndex={0}>
-        <table className="w-full min-w-[920px] border-collapse">
-          <thead className="bg-oat">
-            <tr>
-              <th scope="col" className={headerClass}>Giờ</th>
-              <th scope="col" className={headerClass}>Thú cưng</th>
-              <th scope="col" className={headerClass}>Khách hàng</th>
-              <th scope="col" className={headerClass}>Loại</th>
-              <th scope="col" className={headerClass}>Nhân viên / chuồng</th>
-              <th scope="col" className={headerClass}>Trạng thái</th>
-              <th scope="col" className={`${headerClass} text-right`}>
-                <span className="sr-only">Thao tác</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => {
-              const { appointment, species, breed } = row;
-              const { appointmentId, type, status, petName, customerName, plannedCheckIn, plannedCheckOut } = appointment;
-              const name = petName ?? "—";
-              const time = getRowTime(appointment, dateKey);
-              const event = getHotelEvent(appointment, dateKey);
-              const nights = type === "Hotel" && plannedCheckIn && plannedCheckOut ? countNights(plannedCheckIn, plannedCheckOut) : undefined;
-              const canCheckIn = (type === "Spa" && status === "Confirmed") || (type === "Hotel" && status === "Confirmed" && event === "checkIn");
-              const canCheckOut = type === "Hotel" && status === "InStay" && event === "checkOut";
-              return (
-                <tr key={appointmentId} className="border-t border-line-soft align-middle hover:bg-lagoon-25">
-                  <td className="whitespace-nowrap px-4 py-3 tabular-nums">
-                    <span className="font-semibold">{time ? formatTime(time) : "—"}</span>
-                    {event && <span className="block text-xs text-muted">{HOTEL_EVENT_LABELS[event]}</span>}
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-2.5">
-                      {species ? (
-                        <PetAvatar species={species} size="sm" />
-                      ) : (
-                        <span aria-hidden="true" className="size-[34px] shrink-0 rounded-[11px] bg-mist" />
-                      )}
-                      <div>
-                        <span className="block font-semibold">{name}</span>
-                        <span className="block text-xs text-muted">
-                          {species ? `${SPECIES_LABELS[species]} ${breed ?? ""}`.trim() : "—"}
-                        </span>
-                      </div>
+    <div className="overflow-x-auto rounded-panel">
+      <table className="w-full border-collapse max-[980px]:block" aria-label="Bảng lịch hẹn">
+        <thead className="bg-oat max-[980px]:sr-only">
+          <tr>
+            <th scope="col" className={headerClass}>Giờ</th>
+            <th scope="col" className={headerClass}>Thú cưng</th>
+            <th scope="col" className={headerClass}>Khách hàng</th>
+            <th scope="col" className={headerClass}>Loại</th>
+            <th scope="col" className={headerClass}>Nhân viên / chuồng</th>
+            <th scope="col" className={headerClass}>Trạng thái</th>
+            <th scope="col" className={`${headerClass} text-right`}>
+              <span className="sr-only">Thao tác</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody className="max-[980px]:block">
+          {rows.map((row) => {
+            const { appointment, species, breed } = row;
+            const { appointmentId, type, status, petName, customerName, plannedCheckIn, plannedCheckOut } = appointment;
+            const name = petName ?? "—";
+            const time = getRowTime(appointment, dateKey);
+            const event = getHotelEvent(appointment, dateKey);
+            const nights = type === "Hotel" && plannedCheckIn && plannedCheckOut ? countNights(plannedCheckIn, plannedCheckOut) : undefined;
+            const canCheckIn = (type === "Spa" && status === "Confirmed") || (type === "Hotel" && status === "Confirmed" && event === "checkIn");
+            const canCheckOut = type === "Hotel" && status === "InStay" && event === "checkOut";
+            return (
+              <tr key={appointmentId} className="border-t border-line-soft align-middle hover:bg-oat max-[980px]:grid max-[980px]:grid-cols-[auto_minmax(0,1fr)] max-[980px]:items-center max-[980px]:gap-3 max-[980px]:p-4 max-[980px]:first:border-t-0 max-[980px]:[&>td]:p-0">
+                <td className="whitespace-nowrap px-4 py-3 tabular-nums max-[980px]:text-[17px]">
+                  <span className="font-semibold">{time ? formatTime(time) : "—"}</span>
+                  {event && <span className="block text-xs text-muted">{HOTEL_EVENT_LABELS[event]}</span>}
+                </td>
+                <td className="px-4 py-3">
+                  <div className="flex items-center gap-2.5">
+                    {species ? (
+                      <PetAvatar species={species} size="sm" />
+                    ) : (
+                      <span aria-hidden="true" className="size-[34px] shrink-0 rounded-[11px] bg-mist" />
+                    )}
+                    <div className="min-w-0 wrap-anywhere">
+                      <span className="block font-semibold">{name}</span>
+                      <span className="block text-xs text-muted">
+                        {species ? `${SPECIES_LABELS[species]} ${breed ?? ""}`.trim() : "—"}
+                      </span>
                     </div>
-                  </td>
-                  <td className="px-4 py-3">{customerName ?? "—"}</td>
-                  <td className="px-4 py-3">
-                    <AppointmentTypeLabel type={type} nights={nights} />
-                  </td>
-                  <td className="px-4 py-3">
-                    <Assignee row={row} />
-                  </td>
-                  <td className="px-4 py-3">
-                    <StatusBadge status={status} />
-                  </td>
-                  <td className="px-4 py-3 text-right">
-                    {canCheckIn && (
-                      <ButtonLink
-                        href={withQuery(ROUTES.checkIn, { appointmentId })}
-                        variant="secondary"
-                        size="sm"
-                        aria-label={`Tiếp nhận ${name}`}
-                      >
-                        Tiếp nhận
-                      </ButtonLink>
-                    )}
-                    {row.unpaidSpa && (
-                      <ButtonLink href={withQuery(ROUTES.payments, { appointmentId })} variant="secondary" size="sm">
-                        Thu tiền
-                      </ButtonLink>
-                    )}
-                    {canCheckOut && (
-                      <ButtonLink
-                        href={withQuery(ROUTES.checkOut, { appointmentId })}
-                        variant="secondary"
-                        size="sm"
-                        aria-label={`Trả thú cưng ${name}`}
-                      >
-                        Trả thú cưng
-                      </ButtonLink>
-                    )}
+                  </div>
+                </td>
+                <td className="px-4 py-3 max-[980px]:col-span-2 max-[980px]:wrap-anywhere"><span className="text-muted min-[980px]:hidden">Khách hàng · </span>{customerName ?? "—"}</td>
+                <td className="px-4 py-3">
+                  <AppointmentTypeLabel type={type} nights={nights} />
+                </td>
+                <td className="px-4 py-3 max-[980px]:wrap-anywhere">
+                  <Assignee row={row} />
+                </td>
+                <td className="px-4 py-3 max-[980px]:col-span-2">
+                  <StatusBadge status={status} />
+                </td>
+                <td className="px-4 py-3 text-right max-[980px]:col-span-2 max-[980px]:flex max-[980px]:flex-wrap max-[980px]:gap-2">
+                  {canCheckIn && (
                     <ButtonLink
-                      href={withQuery(ROUTES.appointmentDetail(appointmentId), { date: dateKey, filter: filter === "all" ? null : filter })}
-                      variant="ghost"
+                      href={withQuery(ROUTES.checkIn, { appointmentId })}
+                      variant="secondary"
                       size="sm"
-                      aria-label={`Xem lịch hẹn của ${name}`}
+                      aria-label={`Tiếp nhận ${name}`}
                     >
-                      Xem
+                      Tiếp nhận
                     </ButtonLink>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-    </>
+                  )}
+                  {row.unpaidSpa && (
+                    <ButtonLink href={withQuery(ROUTES.payments, { appointmentId })} variant="secondary" size="sm">
+                      Thu tiền
+                    </ButtonLink>
+                  )}
+                  {canCheckOut && (
+                    <ButtonLink
+                      href={withQuery(ROUTES.checkOut, { appointmentId })}
+                      variant="secondary"
+                      size="sm"
+                      aria-label={`Trả thú cưng ${name}`}
+                    >
+                      Trả thú cưng
+                    </ButtonLink>
+                  )}
+                  <ButtonLink
+                    href={withQuery(ROUTES.appointmentDetail(appointmentId), { date: dateKey, filter: filter === "all" ? null : filter })}
+                    variant="ghost"
+                    size="sm"
+                    aria-label={`Xem lịch hẹn của ${name}`}
+                  >
+                    Xem
+                  </ButtonLink>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
   );
 }
-
