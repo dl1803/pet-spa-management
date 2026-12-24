@@ -3,7 +3,7 @@ import { PawLogo } from "@/components/icons";
 
 export function AuthLayout({ children }: { children: ReactNode }) {
   return (
-    <main className="flex min-h-dvh items-center bg-white px-5 py-10">
+    <main className="flex flex-1 items-center bg-white px-5 py-10">
       <div className="mx-auto grid w-full max-w-[1080px] items-center justify-items-center gap-10 min-[901px]:grid-cols-2">
         <div
           aria-hidden="true"

@@ -25,7 +25,6 @@ import {
 } from "@/features/auth/forms";
 import { useLogin } from "@/lib/queries/auth";
 import { getSafeNextPath, ROUTES, SESSION_EXPIRED_PARAM, SESSION_EXPIRED_VALUE } from "@/lib/routes";
-import { STORE_HOTLINE } from "@/lib/store-info";
 import { validatePasswordRequired } from "@/lib/validation";
 
 export function LoginScreen() {
@@ -104,9 +103,6 @@ export function LoginScreen() {
 
           <p className="text-center text-muted">
             Chưa có tài khoản? <AuthSwitchLink href={ROUTES.register}>Đăng ký</AuthSwitchLink>
-          </p>
-          <p className="text-center text-xs text-muted">
-            Cần hỗ trợ tài khoản? {STORE_HOTLINE ? <a className="font-semibold underline" href={`tel:${STORE_HOTLINE.replace(/\s/g, "")}`}>Gọi {STORE_HOTLINE}</a> : "Liên hệ cửa hàng."}
           </p>
         </fieldset>
       </form>

@@ -6,7 +6,6 @@ import { ServiceCatalogSection } from "@/features/home/components/service-catalo
 import { CurrentAppointment } from "@/features/home/components/current-appointment";
 import { useMe } from "@/lib/queries/me";
 import { ROUTES } from "@/lib/routes";
-import { STORE_ADDRESS, STORE_HOTLINE, STORE_HOURS } from "@/lib/store-info";
 
 export function HomeScreen() {
   const { data: me } = useMe();
@@ -32,13 +31,6 @@ export function HomeScreen() {
         <HotelRates />
         <BookingGuide />
       </div>
-      {(STORE_ADDRESS || STORE_HOTLINE || STORE_HOURS) && (
-        <footer aria-label="Thông tin cửa hàng" className="mt-6 flex flex-wrap gap-5 border-t border-line pt-4 text-sm text-muted">
-          {STORE_ADDRESS && <span>{STORE_ADDRESS}</span>}
-          {STORE_HOTLINE && <span>Hotline {STORE_HOTLINE}</span>}
-          {STORE_HOURS && <span>Giờ mở cửa: {STORE_HOURS}</span>}
-        </footer>
-      )}
     </>
   );
 }
