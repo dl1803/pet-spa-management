@@ -6,6 +6,7 @@ import { getMe } from "@/lib/api/endpoints/accounts";
 import { setAccessTokenProvider, setSessionHandlers } from "@/lib/api/client";
 import { ApiError, toApiError } from "@/lib/api/errors";
 import type { LoginRequest, Me } from "@/lib/api/types";
+import { resetSavedDirectoryState } from "@/features/customers/directory-state";
 import { buildLoginPath } from "./paths";
 import { isManagerMe } from "./roles";
 import { refreshAccessToken, requestLogin, requestLogout } from "./session-client";
@@ -35,6 +36,7 @@ const SessionContext = createContext<SessionContextValue | null>(null);
 // Xóa mọi dấu vết phiên rồi tải lại trang đăng nhập: bộ nhớ (token, bộ đệm Query) sạch hoàn toàn.
 function leaveSession(options: { expired: boolean }) {
   storeAccessToken(null);
+  resetSavedDirectoryState();
   const next = options.expired ? window.location.pathname + window.location.search : null;
   window.location.replace(buildLoginPath({ next, expired: options.expired }));
 }
