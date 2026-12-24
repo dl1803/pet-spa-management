@@ -11,7 +11,7 @@ import { ROUTES, withQuery } from "@/lib/routes";
 import { CANCEL_REASON_LABELS, mayHaveAppointmentPayments, needsAppointmentDetail } from "../list";
 
 const HEADERS = ["Mã lịch", "Thú cưng / Khách hàng", "Thời gian", "Nhân viên / Chuồng", "Trạng thái", "Thanh toán", "Thao tác"];
-const ACTION_CELL = "px-4 py-3 text-right max-[640px]:sticky max-[640px]:right-0 max-[640px]:border-l max-[640px]:z-10 max-[640px]:border-control max-[640px]:shadow-[-4px_0_6px_-4px_var(--color-muted)]";
+const ACTION_CELL = "px-4 py-3 text-right sticky right-0 border-l z-10 border-control shadow-[-4px_0_6px_-4px_var(--color-muted)]";
 
 function AppointmentTime({ appointment }: { appointment: Appointment }) {
   if (appointment.type === "Spa") {
@@ -94,7 +94,7 @@ function AppointmentRow({ appointment, cageCode, listSearch }: { appointment: Ap
           </ul>
         ) : <span className="text-xs text-muted">{payments.isPending ? "Đang tải…" : "–"}</span>}
       </td>
-      <td className={`${ACTION_CELL} max-[640px]:bg-white`}>
+      <td className={`${ACTION_CELL} bg-white`}>
         <Link
           href={href}
           aria-label={`${action} lịch hẹn ${code}`}
@@ -122,7 +122,7 @@ export function AppointmentsTable({ rows, listSearch }: { rows: Appointment[]; l
           <thead className="bg-mist text-xs font-semibold text-muted">
             <tr>
               {HEADERS.map((header) => (
-                <th scope="col" key={header} className={header === "Thao tác" ? `${ACTION_CELL} max-[640px]:bg-mist` : "px-4 py-3"}>{header}</th>
+                <th scope="col" key={header} className={header === "Thao tác" ? `${ACTION_CELL} bg-mist` : "px-4 py-3"}>{header}</th>
               ))}
             </tr>
           </thead>
