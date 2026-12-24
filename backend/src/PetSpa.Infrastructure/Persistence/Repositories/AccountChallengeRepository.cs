@@ -417,14 +417,16 @@ public sealed class AccountChallengeRepository(
 
         if (purpose == AccountChallengePurpose.ResetPassword)
         {
-            await CompleteResetPasswordAsync(challenge, lockedCustomer, lockedStaff, lockedUser, normalizedUserName, newPassword, now, ct);
+            var resetAudit = await CompleteResetPasswordAsync(challenge, lockedCustomer, lockedStaff, lockedUser, normalizedUserName, newPassword, now, ct);
             await transaction.CommitAsync(ct);
+            audit.Log(resetAudit);
             return;
         }
 
+        AccountAuditEntry activationAudit;
         try
         {
-            await CompleteActivationAsync(challenge, lockedCustomer, normalizedUserName, newPassword, now, ct);
+            activationAudit = await CompleteActivationAsync(challenge, lockedCustomer, normalizedUserName, newPassword, now, ct);
             await transaction.CommitAsync(ct);
         }
         catch (DbUpdateException ex) when (IsUniqueViolation(ex))
@@ -432,6 +434,8 @@ public sealed class AccountChallengeRepository(
             await transaction.RollbackAsync(ct);
             throw new BusinessException(ErrorCodes.DuplicateContact);
         }
+
+        audit.Log(activationAudit);
     }
 
     public Task RevokePendingForCustomerAsync(Guid customerId, CancellationToken ct = default)
@@ -453,7 +457,7 @@ public sealed class AccountChallengeRepository(
     public Task RevokePendingForUserAsync(Guid userId, CancellationToken ct = default) =>
         RevokePendingForUserInternalAsync(userId, DateTimeOffset.UtcNow, ct);
 
-    private async Task CompleteResetPasswordAsync(
+    private async Task<AccountAuditEntry> CompleteResetPasswordAsync(
         AccountChallenge challenge,
         Customer? customer,
         Staff? staff,
@@ -514,16 +518,16 @@ public sealed class AccountChallengeRepository(
         await RevokePendingForUserInternalAsync(user.Id, now, ct);
         await RevokeAllRefreshTokensAsync(user.Id, now, ct);
 
-        audit.Log(new AccountAuditEntry(
+        return new AccountAuditEntry(
             "PasswordResetCompleted",
             user.Id,
             challenge.SubjectType.ToString(),
             challenge.CustomerId ?? challenge.StaffId ?? user.Id,
             $"sv={previousVersion}",
-            $"sv={user.SessionVersion}"));
+            $"sv={user.SessionVersion}");
     }
 
-    private async Task CompleteActivationAsync(
+    private async Task<AccountAuditEntry> CompleteActivationAsync(
         AccountChallenge challenge,
         Customer? customer,
         string normalizedUserName,
@@ -567,13 +571,13 @@ public sealed class AccountChallengeRepository(
         challenge.ConsumedAt = now;
         await db.SaveChangesAsync(ct);
 
-        audit.Log(new AccountAuditEntry(
+        return new AccountAuditEntry(
             "WalkInActivated",
             user.Id,
             "Customer",
             customer.CustomerId,
             "WalkIn",
-            "Active"));
+            "Active");
     }
 
     private Task RevokeAllRefreshTokensAsync(Guid userId, DateTimeOffset now, CancellationToken ct) =>

@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Npgsql;
 using PetSpa.Application.Common;
 using PetSpa.Application.Ports;
@@ -13,7 +14,11 @@ namespace PetSpa.Infrastructure.Persistence.Repositories;
 // Adapter của IStaffRepository. Thao tác chạm cả AppUser và Staff chạy trong một giao dịch.
 // Số điện thoại là AppUser.UserName (SA 4.2.4); bảng Staff không có cột số điện thoại.
 public sealed class StaffRepository(
-    UserManager<AppUser> userManager, AppDbContext db, IIdentityTokenService identity) : IStaffRepository
+    UserManager<AppUser> userManager,
+    AppDbContext db,
+    IIdentityTokenService identity,
+    IAccountChallengeRepository challenges,
+    ILogger<StaffRepository> logger) : IStaffRepository
 {
     public async Task<Guid> CreateAsync(
         string phone, string fullName, StaffRole staffRole, string password, CancellationToken ct = default)
@@ -50,15 +55,44 @@ public sealed class StaffRepository(
 
     public async Task<PagedResult<StaffSummary>> ListAsync(int page, int pageSize, CancellationToken ct = default)
     {
-        // Số điện thoại và trạng thái hoạt động nằm ở AppUser nên phải nối với bảng Staff.
+        // Số điện thoại và trạng thái hoạt động nằm ở AppUser; dùng left join để phát hiện lỗi toàn vẹn.
         var query = from s in db.Set<Staff>().AsNoTracking()
-                    join u in db.Users.AsNoTracking() on s.UserId equals u.Id
-                    select new { s.StaffId, u.UserName, s.FullName, s.StaffRole, u.IsActive };
+                    join u in db.Users.AsNoTracking() on s.UserId equals u.Id into users
+                    from u in users.DefaultIfEmpty()
+                    select new { Staff = s, User = u };
+
+        var brokenRows = await query
+            .Where(x => x.User == null || x.User.Role != UserRole.Staff)
+            .Select(x => new { x.Staff.StaffId, x.Staff.UserId, Role = x.User != null ? (UserRole?)x.User.Role : null })
+            .Take(50)
+            .ToListAsync(ct);
+
+        foreach (var broken in brokenRows)
+        {
+            logger.LogError(
+                "Lỗi toàn vẹn liên kết nhân viên (đã bỏ qua khỏi danh sách): StaffId={StaffId}, UserId={UserId}, UserExists={UserExists}, UserRole={UserRole}",
+                broken.StaffId,
+                broken.UserId,
+                broken.Role.HasValue,
+                broken.Role?.ToString() ?? "null");
+        }
+
+        // Loại bản ghi lỗi toàn vẹn khỏi danh sách và tổng đếm để không làm 500 cả trang.
+        // Các endpoint thao tác từng bản ghi (B3, B4) vẫn chặn và trả 500.
+        query = query.Where(x => x.User != null && x.User.Role == UserRole.Staff);
 
         var total = await query.CountAsync(ct);
         var rows = await query
-            .OrderBy(x => x.FullName).ThenBy(x => x.StaffId)
+            .OrderBy(x => x.Staff.FullName).ThenBy(x => x.Staff.StaffId)
             .Skip((page - 1) * pageSize).Take(pageSize)
+            .Select(x => new
+            {
+                x.Staff.StaffId,
+                x.User!.UserName,
+                x.Staff.FullName,
+                x.Staff.StaffRole,
+                x.User.IsActive,
+            })
             .ToListAsync(ct);
 
         var items = rows
@@ -78,16 +112,81 @@ public sealed class StaffRepository(
         await db.SaveChangesAsync(ct);
     }
 
-    public async Task DeactivateAsync(Guid staffId, CancellationToken ct = default)
+    public async Task<AccountStateChangeResult> DeactivateAsync(Guid staffId, CancellationToken ct = default)
     {
-        var staff = await db.Set<Staff>().AsNoTracking().FirstOrDefaultAsync(s => s.StaffId == staffId, ct)
+        // Chạy bên trong giao dịch của IConcurrencyGuard.RunAsync (không mở giao dịch lồng).
+        // Thứ tự khóa chuẩn: Staff -> AppUser -> AccountChallenge -> RefreshToken
+        var staff = await db.Set<Staff>()
+            .FromSqlInterpolated($"SELECT * FROM \"Staff\" WHERE \"StaffId\" = {staffId} FOR UPDATE")
+            .FirstOrDefaultAsync(ct)
             ?? throw new BusinessException(ErrorCodes.NotFound);
 
-        var user = await db.Users.FirstAsync(u => u.Id == staff.UserId, ct);
+        var user = await db.Users
+            .FromSqlInterpolated($"SELECT * FROM \"AppUser\" WHERE \"UserId\" = {staff.UserId} FOR UPDATE")
+            .FirstOrDefaultAsync(ct);
+
+        if (user is null || user.Role != UserRole.Staff)
+        {
+            logger.LogError(
+                "Lỗi toàn vẹn khi khóa tài khoản nhân viên: StaffId={StaffId}, UserId={UserId}, UserExists={UserExists}, UserRole={UserRole}",
+                staffId,
+                staff.UserId,
+                user is not null,
+                user?.Role.ToString() ?? "null");
+            throw new InvalidOperationException("Dữ liệu liên kết tài khoản nhân viên không toàn vẹn.");
+        }
+
+        if (!user.IsActive)
+            return new AccountStateChangeResult(false, user.SessionVersion, user.SessionVersion);
+
+        var previousVersion = user.SessionVersion;
         user.IsActive = false;
+        user.SessionVersion += 1;
         await db.SaveChangesAsync(ct);
 
+        await challenges.RevokePendingForStaffAsync(staffId, ct);
         await identity.RevokeAllAsync(staff.UserId, ct);
+
+        return new AccountStateChangeResult(true, previousVersion, user.SessionVersion);
+    }
+
+    public async Task<AccountStateChangeResult> ActivateAsync(Guid staffId, CancellationToken ct = default)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+
+        // Thứ tự khóa chuẩn: Staff -> AppUser
+        var staff = await db.Set<Staff>()
+            .FromSqlInterpolated($"SELECT * FROM \"Staff\" WHERE \"StaffId\" = {staffId} FOR UPDATE")
+            .FirstOrDefaultAsync(ct)
+            ?? throw new BusinessException(ErrorCodes.NotFound);
+
+        var user = await db.Users
+            .FromSqlInterpolated($"SELECT * FROM \"AppUser\" WHERE \"UserId\" = {staff.UserId} FOR UPDATE")
+            .FirstOrDefaultAsync(ct);
+
+        if (user is null || user.Role != UserRole.Staff)
+        {
+            logger.LogError(
+                "Lỗi toàn vẹn khi mở khóa tài khoản nhân viên: StaffId={StaffId}, UserId={UserId}, UserExists={UserExists}, UserRole={UserRole}",
+                staffId,
+                staff.UserId,
+                user is not null,
+                user?.Role.ToString() ?? "null");
+            throw new InvalidOperationException("Dữ liệu liên kết tài khoản nhân viên không toàn vẹn.");
+        }
+
+        if (user.IsActive)
+        {
+            await transaction.CommitAsync(ct);
+            return new AccountStateChangeResult(false, user.SessionVersion, user.SessionVersion);
+        }
+
+        // Giữ nguyên vai trò, ca làm và SessionVersion; không tự gán lại lịch cũ.
+        user.IsActive = true;
+        await db.SaveChangesAsync(ct);
+
+        await transaction.CommitAsync(ct);
+        return new AccountStateChangeResult(true, user.SessionVersion, user.SessionVersion);
     }
 
     public async Task<IReadOnlyList<Guid>> ListConfirmedSpaAppointmentIdsAsync(

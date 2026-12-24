@@ -41,10 +41,19 @@ public sealed class StaffController(StaffService staffService) : ControllerBase
 
     [HttpPost("{id}/deactivate")]
     [EndpointSummary("Quản lý vô hiệu hóa tài khoản nhân viên")]
-    [EndpointDescription("IsActive = false, thu hồi mọi refresh token, nhân viên mất quyền đăng nhập ngay. returnedToPending là số lịch spa Đã xác nhận có nhân viên này đã chuyển về Chờ xác nhận (xóa toàn bộ phân công của lịch đó; khách hàng có tài khoản được thông báo). Gọi lại trên nhân viên đã vô hiệu hóa vẫn trả 200 với returnedToPending = 0. Không tìm thấy nhân viên trả 404 NOT_FOUND.")]
+    [EndpointDescription("IsActive = false, tăng SessionVersion, hủy mã đang chờ, thu hồi mọi refresh token, nhân viên mất quyền đăng nhập ngay. returnedToPending là số lịch spa Đã xác nhận có nhân viên này đã chuyển về Chờ xác nhận (xóa toàn bộ phân công của lịch đó; khách hàng có tài khoản được thông báo). Gọi lại trên nhân viên đã vô hiệu hóa vẫn trả 200 với returnedToPending = 0. Không tìm thấy nhân viên trả 404 NOT_FOUND.")]
     public async Task<IActionResult> Deactivate(Guid id, CancellationToken ct)
     {
-        var returnedToPending = await staffService.DeactivateAsync(id, ct);
+        var returnedToPending = await staffService.DeactivateAsync(User.ToCurrentUser(), id, ct);
         return Ok(new DeactivateStaffResponse(returnedToPending));
+    }
+
+    [HttpPost("{id:guid}/activate")]
+    [EndpointSummary("Quản lý mở lại tài khoản nhân viên")]
+    [EndpointDescription("Chỉ quản lý. Đặt IsActive = true; giữ nguyên vai trò, ca làm và SessionVersion, không tự gán lại lịch cũ. Không tìm thấy nhân viên trả 404 NOT_FOUND. Lặp lệnh trả 204 không tạo thêm tác dụng phụ.")]
+    public async Task<IActionResult> Activate(Guid id, CancellationToken ct)
+    {
+        await staffService.ActivateAsync(User.ToCurrentUser(), id, ct);
+        return NoContent();
     }
 }

@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Npgsql;
 using PetSpa.Application.Common;
 using PetSpa.Application.Ports;
@@ -12,7 +13,12 @@ namespace PetSpa.Infrastructure.Persistence.Repositories;
 
 // Adapter của IAccountRepository. Thao tác chạm cả AppUser và Customer chạy trong một giao dịch (X-02).
 // Email chỉ lưu ở Customer.Email; AppUser.Email không dùng (DatabaseDesign 3.1).
-public sealed class AccountRepository(UserManager<AppUser> userManager, AppDbContext db) : IAccountRepository
+public sealed class AccountRepository(
+    UserManager<AppUser> userManager,
+    AppDbContext db,
+    IIdentityTokenService identity,
+    IAccountChallengeRepository challenges,
+    ILogger<AccountRepository> logger) : IAccountRepository
 {
     public async Task<Guid> CreateCustomerAccountAsync(
         string phone, string fullName, string? email, string password, CancellationToken ct = default)
@@ -177,6 +183,170 @@ public sealed class AccountRepository(UserManager<AppUser> userManager, AppDbCon
         return new PagedResult<CustomerSummary>(items, page, pageSize, total);
     }
 
+    public async Task<PagedResult<CustomerDetail>> GetCustomerDirectoryAsync(
+        string? search,
+        string? normalizedPhoneSearch,
+        CustomerAccountStatus? accountStatus,
+        bool? isBookingLocked,
+        int page,
+        int pageSize,
+        CancellationToken ct = default)
+    {
+        var baseQuery =
+            from c in db.Set<Customer>().AsNoTracking()
+            join u in db.Users.AsNoTracking() on c.UserId equals (Guid?)u.Id into users
+            from u in users.DefaultIfEmpty()
+            select new { Customer = c, User = u };
+
+        if (!string.IsNullOrEmpty(search))
+        {
+            var namePattern = $"%{EscapeLikePattern(search)}%";
+            if (!string.IsNullOrEmpty(normalizedPhoneSearch))
+            {
+                var phonePattern = $"%{EscapeLikePattern(normalizedPhoneSearch)}%";
+                baseQuery = baseQuery.Where(x =>
+                    EF.Functions.ILike(x.Customer.FullName, namePattern, "\\")
+                    || EF.Functions.Like(x.Customer.Phone, phonePattern, "\\"));
+            }
+            else
+            {
+                baseQuery = baseQuery.Where(x =>
+                    EF.Functions.ILike(x.Customer.FullName, namePattern, "\\"));
+            }
+        }
+
+        if (isBookingLocked.HasValue)
+            baseQuery = baseQuery.Where(x => x.Customer.IsBookingLocked == isBookingLocked.Value);
+
+        if (accountStatus != CustomerAccountStatus.WalkIn)
+        {
+            var brokenRows = await baseQuery
+                .Where(x => x.Customer.UserId != null && (x.User == null || x.User.Role != UserRole.Customer))
+                .Select(x => new { x.Customer.CustomerId, x.Customer.UserId, Role = x.User != null ? (UserRole?)x.User.Role : null })
+                .Take(50)
+                .ToListAsync(ct);
+
+            foreach (var broken in brokenRows)
+            {
+                logger.LogError(
+                    "Lỗi toàn vẹn liên kết khách hàng (đã bỏ qua khỏi danh bạ): CustomerId={CustomerId}, UserId={UserId}, UserExists={UserExists}, UserRole={UserRole}",
+                    broken.CustomerId,
+                    broken.UserId,
+                    broken.Role.HasValue,
+                    broken.Role?.ToString() ?? "null");
+            }
+
+            // Loại bản ghi lỗi toàn vẹn khỏi danh bạ và tổng đếm để không làm 500 cả trang; không coi là WalkIn.
+            // Các endpoint chi tiết/thao tác từng bản ghi (C2, B1, B2) vẫn chặn và trả 500.
+            baseQuery = baseQuery.Where(x =>
+                x.Customer.UserId == null || (x.User != null && x.User.Role == UserRole.Customer));
+        }
+
+        var filtered = accountStatus switch
+        {
+            CustomerAccountStatus.WalkIn => baseQuery.Where(x => x.Customer.UserId == null),
+            CustomerAccountStatus.Active => baseQuery.Where(x => x.Customer.UserId != null && x.User != null && x.User.Role == UserRole.Customer && x.User.IsActive),
+            CustomerAccountStatus.Disabled => baseQuery.Where(x => x.Customer.UserId != null && x.User != null && x.User.Role == UserRole.Customer && !x.User.IsActive),
+            _ => baseQuery,
+        };
+
+        var total = await filtered.CountAsync(ct);
+        var rows = await filtered
+            .OrderByDescending(x => x.Customer.CreatedAt)
+            .ThenBy(x => x.Customer.CustomerId)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .Select(x => new
+            {
+                x.Customer.CustomerId,
+                x.Customer.FullName,
+                x.Customer.Phone,
+                x.Customer.Email,
+                x.Customer.UserId,
+                x.Customer.IsBookingLocked,
+                x.Customer.CreatedAt,
+                UserExists = x.User != null,
+                UserRole = x.User != null ? (UserRole?)x.User.Role : null,
+                UserIsActive = x.User != null && x.User.IsActive,
+            })
+            .ToListAsync(ct);
+
+        var items = rows
+            .Select(r => new CustomerDetail(
+                r.CustomerId,
+                r.FullName,
+                r.Phone,
+                r.Email,
+                ResolveCustomerAccountStatus(r.CustomerId, r.UserId, r.UserExists, r.UserRole, r.UserIsActive),
+                r.IsBookingLocked,
+                r.CreatedAt))
+            .ToList();
+
+        return new PagedResult<CustomerDetail>(items, page, pageSize, total);
+    }
+
+    public async Task<CustomerDetail?> GetCustomerDetailAsync(Guid customerId, CancellationToken ct = default)
+    {
+        var row = await (
+            from c in db.Set<Customer>().AsNoTracking()
+            where c.CustomerId == customerId
+            join u in db.Users.AsNoTracking() on c.UserId equals (Guid?)u.Id into users
+            from u in users.DefaultIfEmpty()
+            select new
+            {
+                c.CustomerId,
+                c.FullName,
+                c.Phone,
+                c.Email,
+                c.UserId,
+                c.IsBookingLocked,
+                c.CreatedAt,
+                UserExists = u != null,
+                UserRole = u != null ? (UserRole?)u.Role : null,
+                UserIsActive = u != null && u.IsActive,
+            })
+            .FirstOrDefaultAsync(ct);
+
+        if (row is null) return null;
+
+        var status = ResolveCustomerAccountStatus(
+            row.CustomerId, row.UserId, row.UserExists, row.UserRole, row.UserIsActive);
+
+        return new CustomerDetail(
+            row.CustomerId,
+            row.FullName,
+            row.Phone,
+            row.Email,
+            status,
+            row.IsBookingLocked,
+            row.CreatedAt);
+    }
+
+    private CustomerAccountStatus ResolveCustomerAccountStatus(
+        Guid customerId, Guid? userId, bool userExists, UserRole? userRole, bool userIsActive)
+    {
+        if (userId is null) return CustomerAccountStatus.WalkIn;
+
+        if (!userExists || userRole != UserRole.Customer)
+        {
+            logger.LogError(
+                "Lỗi toàn vẹn liên kết khách hàng: CustomerId={CustomerId}, UserId={UserId}, UserExists={UserExists}, UserRole={UserRole}",
+                customerId,
+                userId,
+                userExists,
+                userRole?.ToString() ?? "null");
+            throw new InvalidOperationException("Dữ liệu liên kết tài khoản khách hàng không toàn vẹn.");
+        }
+
+        return userIsActive ? CustomerAccountStatus.Active : CustomerAccountStatus.Disabled;
+    }
+
+    private static string EscapeLikePattern(string value) =>
+        value
+            .Replace("\\", "\\\\", StringComparison.Ordinal)
+            .Replace("%", "\\%", StringComparison.Ordinal)
+            .Replace("_", "\\_", StringComparison.Ordinal);
+
     public async Task<UnlockBookingResult> UnlockBookingAsync(Guid customerId, CancellationToken ct = default)
     {
         // Cập nhật có điều kiện: hai quản lý gỡ cùng lúc thì chỉ một người thành công, người còn lại nhận NotLocked.
@@ -189,6 +359,96 @@ public sealed class AccountRepository(UserManager<AppUser> userManager, AppDbCon
         return await db.Set<Customer>().AsNoTracking().AnyAsync(c => c.CustomerId == customerId, ct)
             ? UnlockBookingResult.NotLocked
             : UnlockBookingResult.NotFound;
+    }
+
+    public async Task<AccountStateChangeResult> DeactivateCustomerAsync(
+        Guid customerId, CancellationToken ct = default)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+
+        // Thứ tự khóa chuẩn: Customer -> AppUser -> AccountChallenge -> RefreshToken
+        var customer = await db.Set<Customer>()
+            .FromSqlInterpolated($"SELECT * FROM \"Customer\" WHERE \"CustomerId\" = {customerId} FOR UPDATE")
+            .FirstOrDefaultAsync(ct)
+            ?? throw new BusinessException(ErrorCodes.NotFound);
+
+        if (customer.UserId is null)
+            throw new BusinessException(ErrorCodes.AccountNotLinked);
+
+        var user = await db.Users
+            .FromSqlInterpolated($"SELECT * FROM \"AppUser\" WHERE \"UserId\" = {customer.UserId.Value} FOR UPDATE")
+            .FirstOrDefaultAsync(ct);
+
+        if (user is null || user.Role != UserRole.Customer)
+        {
+            logger.LogError(
+                "Lỗi toàn vẹn khi khóa đăng nhập khách hàng: CustomerId={CustomerId}, UserId={UserId}, UserExists={UserExists}, UserRole={UserRole}",
+                customerId,
+                customer.UserId.Value,
+                user is not null,
+                user?.Role.ToString() ?? "null");
+            throw new InvalidOperationException("Dữ liệu liên kết tài khoản khách hàng không toàn vẹn.");
+        }
+
+        if (!user.IsActive)
+        {
+            await transaction.CommitAsync(ct);
+            return new AccountStateChangeResult(false, user.SessionVersion, user.SessionVersion);
+        }
+
+        var previousVersion = user.SessionVersion;
+        user.IsActive = false;
+        user.SessionVersion += 1;
+        await db.SaveChangesAsync(ct);
+
+        await challenges.RevokePendingForCustomerAsync(customerId, ct);
+        await identity.RevokeAllAsync(user.Id, ct);
+
+        await transaction.CommitAsync(ct);
+        return new AccountStateChangeResult(true, previousVersion, user.SessionVersion);
+    }
+
+    public async Task<AccountStateChangeResult> ActivateCustomerAsync(
+        Guid customerId, CancellationToken ct = default)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+
+        // Thứ tự khóa chuẩn: Customer -> AppUser
+        var customer = await db.Set<Customer>()
+            .FromSqlInterpolated($"SELECT * FROM \"Customer\" WHERE \"CustomerId\" = {customerId} FOR UPDATE")
+            .FirstOrDefaultAsync(ct)
+            ?? throw new BusinessException(ErrorCodes.NotFound);
+
+        if (customer.UserId is null)
+            throw new BusinessException(ErrorCodes.AccountNotLinked);
+
+        var user = await db.Users
+            .FromSqlInterpolated($"SELECT * FROM \"AppUser\" WHERE \"UserId\" = {customer.UserId.Value} FOR UPDATE")
+            .FirstOrDefaultAsync(ct);
+
+        if (user is null || user.Role != UserRole.Customer)
+        {
+            logger.LogError(
+                "Lỗi toàn vẹn khi mở khóa đăng nhập khách hàng: CustomerId={CustomerId}, UserId={UserId}, UserExists={UserExists}, UserRole={UserRole}",
+                customerId,
+                customer.UserId.Value,
+                user is not null,
+                user?.Role.ToString() ?? "null");
+            throw new InvalidOperationException("Dữ liệu liên kết tài khoản khách hàng không toàn vẹn.");
+        }
+
+        if (user.IsActive)
+        {
+            await transaction.CommitAsync(ct);
+            return new AccountStateChangeResult(false, user.SessionVersion, user.SessionVersion);
+        }
+
+        // Không giảm SessionVersion, không cấp lại token cũ, giữ nguyên IsBookingLocked.
+        user.IsActive = true;
+        await db.SaveChangesAsync(ct);
+
+        await transaction.CommitAsync(ct);
+        return new AccountStateChangeResult(true, user.SessionVersion, user.SessionVersion);
     }
 
     private static BusinessException ToBusinessException(IdentityResult result)

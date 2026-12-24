@@ -10,6 +10,16 @@ public sealed record MeProfile(
 
 public sealed record CustomerSummary(Guid CustomerId, string FullName, string Phone, string? Email, bool IsBookingLocked);
 
+// Chi tiết khách hàng dành riêng cho quản lý (C1, C2).
+public sealed record CustomerDetail(
+    Guid CustomerId,
+    string FullName,
+    string Phone,
+    string? Email,
+    CustomerAccountStatus AccountStatus,
+    bool IsBookingLocked,
+    DateTimeOffset CreatedAt);
+
 // Kết quả gỡ khóa quyền tự đặt lịch (FR-BOOK-07).
 public enum UnlockBookingResult
 {
@@ -17,6 +27,12 @@ public enum UnlockBookingResult
     NotFound,
     NotLocked,
 }
+
+// Kết quả đổi trạng thái đăng nhập (B1, B2, B3, B4) phục vụ idempotency và nhật ký quản trị.
+public sealed record AccountStateChangeResult(
+    bool Changed,
+    int PreviousSessionVersion,
+    int NewSessionVersion);
 
 // Port truy cập dữ liệu tài khoản và hồ sơ khách hàng/nhân viên (Backend-Conventions 3.3).
 public interface IAccountRepository
@@ -43,7 +59,28 @@ public interface IAccountRepository
     Task<PagedResult<CustomerSummary>> SearchCustomersAsync(
         string? phone, bool onlyLocked, int page, int pageSize, CancellationToken ct = default);
 
+    // Danh bạ khách hàng cho quản lý (C1): AsNoTracking + left join AppUser, phát hiện lỗi toàn vẹn.
+    Task<PagedResult<CustomerDetail>> GetCustomerDirectoryAsync(
+        string? search,
+        string? normalizedPhoneSearch,
+        CustomerAccountStatus? accountStatus,
+        bool? isBookingLocked,
+        int page,
+        int pageSize,
+        CancellationToken ct = default);
+
+    // Chi tiết khách hàng cho quản lý (C2): trả null nếu không tồn tại; phát hiện lỗi toàn vẹn.
+    Task<CustomerDetail?> GetCustomerDetailAsync(Guid customerId, CancellationToken ct = default);
+
     // Đặt Customer.IsBookingLocked = false bằng một câu cập nhật có điều kiện (chỉ khi đang bị khóa).
     // Không có khách -> NotFound; khách không bị khóa -> NotLocked.
     Task<UnlockBookingResult> UnlockBookingAsync(Guid customerId, CancellationToken ct = default);
+
+    // B1: Vô hiệu hóa đăng nhập khách hàng (IsActive = false, tăng SessionVersion, hủy mã chờ & thu hồi phiên).
+    // Không chạm IsBookingLocked, lịch hẹn hay thanh toán. Hồ sơ vãng lai -> ACCOUNT_NOT_LINKED.
+    Task<AccountStateChangeResult> DeactivateCustomerAsync(Guid customerId, CancellationToken ct = default);
+
+    // B2: Mở lại đăng nhập khách hàng (IsActive = true, giữ SessionVersion & IsBookingLocked, không cấp lại token cũ).
+    // Hồ sơ vãng lai -> ACCOUNT_NOT_LINKED.
+    Task<AccountStateChangeResult> ActivateCustomerAsync(Guid customerId, CancellationToken ct = default);
 }
