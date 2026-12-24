@@ -22,7 +22,8 @@ const more: NavItem[] = [
   { href: ROUTES.cages, label: "Chuồng & giá", icon: "kennel" },
   { href: ROUTES.staff, label: "Nhân viên", icon: "users" },
   { href: ROUTES.workShifts, label: "Lịch làm việc", icon: "clock" },
-  { href: ROUTES.lockedCustomers, label: "Khách bị khóa", icon: "lock" },
+  { href: ROUTES.customers, label: "Khách hàng", icon: "user" },
+  { href: ROUTES.lockedCustomers, label: "Khóa đặt lịch", icon: "lock" },
   { href: ROUTES.config, label: "Cấu hình", icon: "sliders" },
 ];
 
