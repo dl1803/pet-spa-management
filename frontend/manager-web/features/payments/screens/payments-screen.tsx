@@ -16,6 +16,7 @@ import { formatMoney } from "@/lib/format";
 import { useConfirmedStayIds, usePayments, useRecordCounterPayment, useUnpaidPayments } from "@/lib/queries/payments";
 import { ROUTES, withQuery } from "@/lib/routes";
 import { CounterPaymentDialog } from "../components/counter-payment-dialog";
+import { exportPayments } from "../export";
 import { PaymentFilters } from "../components/payment-filters";
 import { PaymentsTable } from "../components/payments-table";
 import { checkCounterPayment, isUnpaidStay } from "../collection";
@@ -52,6 +53,7 @@ export function PaymentsScreen() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { showSuccess, showError } = useToast();
+  const [exporting, setExporting] = useState(false);
   const [recording, setRecording] = useState<PaymentRow | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
 
@@ -181,9 +183,24 @@ export function PaymentsScreen() {
 
   return (
     <div className="flex flex-col gap-5">
-      <div>
-        <h1 ref={headingRef} tabIndex={-1}>Thanh toán</h1>
-        <p className="text-muted">Tình trạng từng khoản thanh toán của các lịch hẹn.</p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 ref={headingRef} tabIndex={-1}>Thanh toán</h1>
+          <p className="text-muted">Tình trạng từng khoản thanh toán của các lịch hẹn.</p>
+        </div>
+        <Button variant="secondary" disabled={!rows.length || !pageData || list.isFetching || list.isError || exporting}
+          onClick={async () => {
+            setExporting(true);
+            try {
+              await exportPayments(rows, page);
+            } catch {
+              showError("Không xuất được tệp Excel. Vui lòng thử lại.");
+            } finally {
+              setExporting(false);
+            }
+          }}>
+          {exporting ? "Đang xuất…" : "Xuất Excel trang này"}
+        </Button>
       </div>
 
       {/* G-07: API chưa có thống kê theo tháng nên tạm chỉ hiện thẻ “Chưa thanh toán”. */}

@@ -13,6 +13,7 @@ const PHOTO_GRID = "grid grid-cols-1 sm:grid-cols-[repeat(auto-fill,minmax(180px
 type AppointmentPhotosCardProps = {
   // true khi lịch spa chưa thể có ảnh (Chờ xác nhận, Đã xác nhận): chỉ hiện lời nhắn, không có dữ liệu ảnh.
   isAwaiting: boolean;
+  completed?: boolean;
   photos: Photo[] | undefined;
   error: unknown;
   isRetrying: boolean;
@@ -32,10 +33,10 @@ function PhotosPlaceholder() {
   );
 }
 
-export function AppointmentPhotosCard({ isAwaiting, photos, error, isRetrying, onRetry }: AppointmentPhotosCardProps) {
+export function AppointmentPhotosCard({ isAwaiting, completed, photos, error, isRetrying, onRetry }: AppointmentPhotosCardProps) {
   let body;
   if (isAwaiting || (photos !== undefined && photos.length === 0)) {
-    body = <PhotosPlaceholder />;
+    body = completed ? <p className="text-muted">Lịch đã hoàn tất và không có ảnh chăm sóc.</p> : <PhotosPlaceholder />;
   } else if (photos !== undefined) {
     body = (
       <ul className={PHOTO_GRID}>

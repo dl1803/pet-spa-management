@@ -40,6 +40,19 @@ const ICON_PATHS = {
   bed: <path d="M2 4v16M2 8h18a2 2 0 0 1 2 2v10M2 17h20M6 8v9" />,
   "chev-l": <path d="m15 18-6-6 6-6" />,
   "chev-r": <path d="m9 18 6-6-6-6" />,
+  kennel: (
+    <>
+      <path d="m2 10 10-8 10 8M4 9v12h16V9" />
+      <path d="M9 21v-6a3 3 0 0 1 6 0v6M11 8h2" />
+    </>
+  ),
+  scissors: (
+    <>
+      <circle cx="6" cy="6" r="3" />
+      <circle cx="6" cy="18" r="3" />
+      <path d="M20 4 8.12 15.88M14.47 14.48 20 20M8.12 8.12 12 12" />
+    </>
+  ),
   calendar: (
     <>
       <rect x="3" y="4" width="18" height="18" rx="2" />

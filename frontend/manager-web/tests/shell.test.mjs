@@ -63,6 +63,9 @@ test("đã có cookie phiên: rời màn đăng nhập; khung hiện chỗ chờ
   // React stream gửi fallback trước; menu cuối là nội dung đã giải quyết Suspense.
   const navigation = [...html.matchAll(/<nav\b[^>]*aria-label="Menu quản lý"[\s\S]*?<\/nav>/g)].at(-1)?.[0];
   assert.ok(navigation, "Thiếu menu quản lý");
+  assert.match(html, /<header\b[^>]*>[\s\S]*?<nav\b[^>]*aria-label="Menu quản lý"[\s\S]*?<\/header>[\s\S]*?<main\b/);
+  assert.match(navigation, /<button\b[^>]*aria-expanded="false"[^>]*aria-controls="manager-more"[^>]*>[\s\S]*?<span>Thêm<\/span>/);
+  assert.match(navigation, /<div id="manager-more" class="[^"]*md:contents[^"]*max-md:hidden/);
   assert.equal((navigation.match(/<a\b/g) ?? []).length, 10);
   assert.match(navigation, /<a\b[^>]*aria-current="page"[^>]*>[\s\S]*?<span>Tổng quan<\/span><\/a>/);
   assert.match(navigation, /<a\b[^>]*href="\/lich-hen"[^>]*>[\s\S]*?<span>Lịch hẹn<\/span><\/a>/);

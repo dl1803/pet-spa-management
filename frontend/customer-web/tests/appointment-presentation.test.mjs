@@ -231,10 +231,34 @@ test("a cancelled hotel appointment keeps paid history and hides an unpaid balan
 
 test("an unpaid completed spa appointment still offers online payment", () => {
   const html = render(h(AppointmentDetailScreen), { ...hotel, type: "Spa" }, [
-    { paymentId: "spa-1", kind: "Spa", amount: 28000, status: "Unpaid" },
+    { paymentId: "spa-1", appointmentId: "a2800001-1111-4444-8888-000000000001", kind: "Spa", amount: 28000, status: "Unpaid" },
   ]);
   assert.match(html, /28\.000đ/);
   assert.match(html, /Thanh toán trực tuyến/);
+  assert.match(html, /Chuyển khoản QR/);
+  assert.match(html, /LHA2800001/);
+});
+
+test("VietQR giữ đích nhận và tham chiếu, điền số tiền cùng mã lịch và kiểm tra CRC", async () => {
+  const { buildTransfer } = await import("../lib/transfer.ts");
+  const id = "a2800001-1111-4444-8888-000000000001";
+  assert.deepEqual(buildTransfer(id, 250000), {
+    content: "LHA2800001",
+    qr: "00020101021238630010A000000727013300069710250119PSP26048155000005300208QRIBFTTA530370454062500005802VN62330515MOMOW2W122895130810LHA2800001630410F4",
+  });
+  for (const amount of [0, -1000, 1.5, NaN, Infinity, 1e12]) assert.equal(buildTransfer(id, amount), null);
+  assert.equal(buildTransfer("", 250000), null);
+});
+
+test("chỉ hiện QR lưu trú khi đến bước thanh toán và đã chốt chi phí", () => {
+  const appointment = { ...hotel, status: "Confirmed", appointmentId: "a2800001-1111-4444-8888-000000000001" };
+  const stay = { appointmentId: appointment.appointmentId, paymentId: "stay", kind: "Stay", amount: 190000, status: "Unpaid" };
+  const screen = (changes, payment = stay) => render(h(AppointmentDetailScreen), { ...appointment, ...changes }, [payment]);
+  assert.match(screen({}), /Chuyển khoản QR.*0976064570.*LHA2800001.*190\.000đ/);
+  assert.doesNotMatch(screen({}, { ...stay, status: "Paid" }), /Chuyển khoản QR/);
+  assert.doesNotMatch(screen({ status: "Cancelled" }), /Chuyển khoản QR/);
+  assert.doesNotMatch(screen({ status: "InStay" }), /Chuyển khoản QR/);
+  assert.doesNotMatch(screen({ pendingCostConfirmation: { status: "Pending", expiresAt: hotel.createdAt } }), /Chuyển khoản QR/);
 });
 
 test("a cancelled spa only shows confirmation when evidenced, independently of staff assignment", () => {
@@ -334,4 +358,39 @@ test("home highlights an in-store pet first, links live cost requests and hides 
   const empty = render(h(HomeScreen), hotel, [], list([hotel, old, { ...later, status: "Cancelled" }]));
   assert.doesNotMatch(empty, /Xem lịch hẹn|Xem và xác nhận|Milo|Miu/);
   assert.match(empty, /Danh mục dịch vụ spa/);
+});
+
+test("Lịch sử spa dẫn tới thanh toán và đặt lại đúng dịch vụ", () => {
+  const item = { ...hotel, type: "Spa", slotStart: hotel.plannedCheckIn, slotEnd: hotel.plannedCheckOut,
+    services: [{ serviceId: "groom", name: "Tắm" }, { serviceId: "trim", name: "Tỉa" }] };
+  const html = render(h(HistoryCard, { appointment: item }), item, [{ paymentId: "p", kind: "Spa", status: "Unpaid", amount: 120000 }]);
+  assert.match(html, /Xem và thanh toán/);
+  assert.ok(html.includes("/lich-hen/hotel-1"));
+  assert.ok(html.includes("/dat-lich/spa?petId=pet-1&amp;serviceIds=groom%2Ctrim"));
+});
+
+test("Ứng dụng chỉ in khoản đã thu và cho làm mới khoản đang chờ", () => {
+  const item = { ...hotel, type: "Spa" };
+  const payment = { paymentId: "p", appointmentId: "aabbccdd", kind: "Spa", amount: 120000 };
+  const unpaid = render(h(AppointmentDetailScreen), item, [{ ...payment, status: "Unpaid" }]);
+  for (const text of ["Cập nhật trạng thái", "Sao chép số tiền", "Sao chép nội dung chuyển khoản", "Tải mã QR"]) assert.ok(unpaid.includes(text));
+  assert.ok(!unpaid.includes("Lưu PDF"));
+  const paid = render(h(AppointmentDetailScreen), item, [{ ...payment, status: "Paid", method: "Cash" }]);
+  assert.ok(paid.includes("Lưu PDF"));
+  assert.doesNotMatch(paid, /Tải mã QR|Cập nhật trạng thái/);
+});
+
+test("Đánh dấu đã đọc qua nhiều trang, bỏ qua mục trùng và đếm lỗi riêng", async () => {
+  const { markAllRead } = await import("../lib/queries/notifications.ts");
+  const ids = [];
+  const failed = await markAllRead(async ({ page }) => ({
+    total: 4, pageSize: 2, unread: 3,
+    items: page === 1 ? [{ notificationId: "a", isRead: true }, { notificationId: "b" }]
+      : [{ notificationId: "b" }, { notificationId: "c" }],
+  }), async (id) => {
+    ids.push(id);
+    if (id === "b") throw new Error();
+  });
+  assert.deepEqual(ids, ["b", "c"]);
+  assert.equal(failed, 1);
 });

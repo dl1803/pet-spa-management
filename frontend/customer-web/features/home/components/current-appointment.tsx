@@ -51,7 +51,7 @@ export function CurrentAppointment() {
   const expires = confirmation && (confirmation.status ?? "Pending") === "Pending" ? confirmation.expiresAt : undefined;
   const pending = expires && Date.parse(expires) > now;
   return (
-    <section className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-panel border border-line bg-white p-5">
+    <section className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-panel bg-white p-5 sm:px-7 sm:py-6">
       <div className="flex items-center gap-3">
         {pet && <PetAvatar species={pet.species} />}
         <div>
@@ -71,7 +71,7 @@ export function CurrentAppointment() {
             }} />
           </>
         )}
-        <Link href={ROUTES.appointmentDetail(appointment.appointmentId)} className="font-semibold text-lagoon-700 underline">
+        <Link href={ROUTES.appointmentDetail(appointment.appointmentId)} className="inline-flex min-h-11 items-center font-medium text-lagoon hover:underline">
           {pending ? "Xem và xác nhận" : "Xem lịch hẹn"}
         </Link>
       </div>

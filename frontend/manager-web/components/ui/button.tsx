@@ -6,11 +6,11 @@ type ButtonProps = {
 } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, "className">;
 
 const baseClass =
-  "inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-control border font-semibold leading-none transition-colors duration-120 ease-standard disabled:cursor-not-allowed disabled:border-transparent disabled:bg-disabled disabled:text-disabled-ink max-[640px]:whitespace-normal max-[640px]:text-center max-[640px]:leading-[18px]";
+  "inline-flex cursor-pointer items-center justify-center gap-2 min-w-0 whitespace-normal text-center py-1.5 rounded-full border font-medium leading-snug transition-colors duration-150 ease-standard disabled:cursor-not-allowed disabled:border-transparent disabled:bg-disabled disabled:text-disabled-ink";
 
 const variantClass = {
-  primary: "border-transparent bg-lagoon text-white enabled:hover:bg-lagoon-700",
-  secondary: "border-control bg-white text-lagoon-700 enabled:hover:bg-lagoon-25",
+  primary: "border-transparent bg-action text-white enabled:hover:bg-lagoon-700",
+  secondary: "border-control bg-white text-ink enabled:hover:bg-mist",
   ghost: "border-transparent bg-transparent text-ink enabled:hover:bg-line-soft",
   // Nút nguy hiểm ở thao tác chính của màn, như “Từ chối” (Design-System 4.1).
   danger: "border-danger bg-white text-danger enabled:hover:bg-danger-50",
@@ -19,8 +19,8 @@ const variantClass = {
 } as const;
 
 const sizeClass = {
-  sm: "min-h-[34px] px-3 text-[13px]",
-  md: "min-h-[42px] px-4 text-sm",
+  sm: "min-h-9 px-3 text-[13px]",
+  md: "min-h-11 px-4 text-sm",
   lg: "min-h-12 px-[22px] text-[15px]",
 } as const;
 

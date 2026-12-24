@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { SidebarNav } from "../components/layout/sidebar-nav.tsx";
+import { HeaderNav } from "../components/layout/header-nav.tsx";
 import { CagesScreenFallback } from "../features/cages/components/cages-screen-fallback.tsx";
 
 const count = (html, pattern) => (html.match(pattern) ?? []).length;
@@ -19,7 +19,7 @@ test("khung chờ của Suspense: có tiêu đề Chuồng và giá lưu trú v�
 });
 
 test("menu: Lịch hẹn, Chuồng & giá và Khách bị khóa là liên kết", () => {
-  const html = renderToStaticMarkup(React.createElement(SidebarNav, { pathname: "/", pendingCount: null }));
+  const html = renderToStaticMarkup(React.createElement(HeaderNav, { pathname: "/", pendingCount: null }));
   assert.equal(count(html, /<a\b/g), 10);
   assert.equal(count(html, /aria-disabled="true"/g), 0);
   const links = html.match(/<a\b[^>]*>[\s\S]*?<\/a>/g);
@@ -32,17 +32,17 @@ test("menu: Lịch hẹn, Chuồng & giá và Khách bị khóa là liên kết"
 });
 
 test("menu: đang ở /chuong-va-gia thì chỉ mục Chuồng & giá được đánh dấu trang hiện tại", () => {
-  const html = renderToStaticMarkup(React.createElement(SidebarNav, { pathname: "/chuong-va-gia", pendingCount: null }));
+  const html = renderToStaticMarkup(React.createElement(HeaderNav, { pathname: "/chuong-va-gia", pendingCount: null }));
   assert.equal(count(html, /aria-current="page"/g), 1);
   assert.match(html, /<a\b[^>]*aria-current="page"[^>]*href="\/chuong-va-gia"|<a\b[^>]*href="\/chuong-va-gia"[^>]*aria-current="page"/);
 });
 
 test("menu: pendingCount > 0 hiện huy hiệu số lượng trên mục Chờ xác nhận; bằng 0 hoặc null thì ẩn", () => {
-  const withCount = renderToStaticMarkup(React.createElement(SidebarNav, { pathname: "/", pendingCount: 5 }));
+  const withCount = renderToStaticMarkup(React.createElement(HeaderNav, { pathname: "/", pendingCount: 5 }));
   assert.ok(withCount.includes(">5<"));
   assert.ok(withCount.includes(", 5 lịch đang chờ"));
 
-  const withZero = renderToStaticMarkup(React.createElement(SidebarNav, { pathname: "/", pendingCount: 0 }));
+  const withZero = renderToStaticMarkup(React.createElement(HeaderNav, { pathname: "/", pendingCount: 0 }));
   assert.ok(!withZero.includes("lịch đang chờ"));
-  assert.ok(!renderToStaticMarkup(React.createElement(SidebarNav, { pathname: "/", pendingCount: null })).includes("lịch đang chờ"));
+  assert.ok(!renderToStaticMarkup(React.createElement(HeaderNav, { pathname: "/", pendingCount: null })).includes("lịch đang chờ"));
 });

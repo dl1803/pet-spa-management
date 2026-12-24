@@ -1,7 +1,9 @@
 "use client";
 
 import { useId, useRef, useState, type RefObject, type SubmitEvent } from "react";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
+import { TransferQr } from "@/components/domain/transfer-qr";
+import { isTransferAmount } from "@/lib/transfer";
 import { ErrorAlert } from "@/components/feedback/error-alert";
 import { Icon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
@@ -45,22 +47,28 @@ export function CounterPaymentDialog({ payment, onSubmit, onClose, fallbackFocus
     control,
     handleSubmit,
     setError,
+    clearErrors,
     formState: { errors, isSubmitting },
   } = useForm<CounterFormValues>({
     defaultValues: createCounterFormValues(payment.amount),
     mode: "onTouched",
   });
 
+  const method = useWatch({ control, name: "method" });
+  const [bankConfirmed, setBankConfirmed] = useState(false);
+  const canConfirmTransfer = bankConfirmed && isTransferAmount(payment.amount);
+
   // Lỗi gửi không gắn với một ô (Frontend-Conventions 4.1, 5.1): hiện bằng ErrorAlert đầu form.
   const [submitError, setSubmitError] = useState<unknown>(null);
 
   async function submit(values: CounterFormValues) {
+    if (values.method === "BankQR" && !canConfirmTransfer) return;
     setSubmitError(null);
     try {
-      await onSubmit(toCounterPaymentRequest(values));
+      await onSubmit(toCounterPaymentRequest(values, payment.amount));
     } catch (error) {
       // Giữ nguyên dữ liệu đã nhập (Frontend-Conventions 4.1).
-      if (toApiError(error).code === "AMOUNT_MISMATCH") {
+      if (values.method === "Cash" && toApiError(error).code === "AMOUNT_MISMATCH") {
         setError("receivedAmount", { type: "server", message: FORM_MESSAGES.receivedAmountInsufficient }, { shouldFocus: true });
       } else {
         setSubmitError(error);
@@ -111,7 +119,11 @@ export function CounterPaymentDialog({ payment, onSubmit, onClose, fallbackFocus
                   label="Phương thức"
                   value={field.value}
                   onChange={(value) => {
-                    if (isCounterMethod(value)) field.onChange(value);
+                    if (!isCounterMethod(value) || value === field.value || isSubmitting) return;
+                    setBankConfirmed(false);
+                    clearErrors("receivedAmount");
+                    setSubmitError(null);
+                    field.onChange(value);
                   }}
                   items={COUNTER_METHOD_ORDER.map((method) => ({
                     value: method,
@@ -127,29 +139,44 @@ export function CounterPaymentDialog({ payment, onSubmit, onClose, fallbackFocus
             />
           </div>
 
-          <Field
-            id={receivedId}
-            label="Số tiền thực nhận"
-            required
-            hint="Phải bằng hoặc lớn hơn số tiền phải trả."
-            error={errors.receivedAmount?.message}
-          >
-            <Input
+          {method === "Cash" ? (
+            <Field
               id={receivedId}
-              suffix="đ"
-              inputMode="numeric"
-              autoComplete="off"
-              aria-required="true"
-              aria-invalid={errors.receivedAmount ? true : undefined}
-              aria-describedby={describedBy(receivedId, { hasHint: true, hasError: Boolean(errors.receivedAmount) })}
-              {...register("receivedAmount", { validate: validateReceivedAmount(payment.amount) })}
-            />
-          </Field>
+              label="Số tiền thực nhận"
+              required
+              hint="Phải bằng hoặc lớn hơn số tiền phải trả."
+              error={errors.receivedAmount?.message}
+            >
+              <Input
+                id={receivedId}
+                suffix="đ"
+                inputMode="numeric"
+                autoComplete="off"
+                aria-required="true"
+                aria-invalid={errors.receivedAmount ? true : undefined}
+                aria-describedby={describedBy(receivedId, { hasHint: true, hasError: Boolean(errors.receivedAmount) })}
+                {...register("receivedAmount", { validate: validateReceivedAmount(payment.amount) })}
+              />
+            </Field>
+          ) : (
+            <div>
+              <TransferQr appointmentId={payment.appointmentId} amount={payment.amount} />
+              <label className="mt-2 flex min-h-11 cursor-pointer items-center gap-2.5 text-sm">
+                <input
+                  type="checkbox"
+                  className="size-[18px] shrink-0 accent-lagoon"
+                  checked={bankConfirmed}
+                  onChange={(event) => setBankConfirmed(event.target.checked)}
+                />
+                Đã kiểm tra tiền vào tài khoản cửa hàng
+              </label>
+            </div>
+          )}
         </div>
 
         <div className="flex justify-end gap-2.5 px-6 pb-6">
           <Button variant="ghost" data-initial-focus disabled={isSubmitting} onClick={close}>Hủy bỏ</Button>
-          <Button type="submit" disabled={isSubmitting}>
+          <Button type="submit" disabled={isSubmitting || (method === "BankQR" && !canConfirmTransfer)}>
             {isSubmitting ? "Đang gửi…" : "Xác nhận đã thanh toán"}
           </Button>
         </div>

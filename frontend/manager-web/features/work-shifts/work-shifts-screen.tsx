@@ -10,6 +10,7 @@ import { formatDate, formatShortDate, formatTimeRange } from "@/lib/format";
 import { staffKeys } from "@/lib/queries/staff";
 import { ROUTES, withQuery } from "@/lib/routes";
 import { addDaysToDateKey, getStoreDateKey } from "@/lib/time";
+import { CopyShifts } from "./copy-shifts";
 import { ShiftForm, WORK_SHIFT_MUTATION } from "./shift-form";
 import { loadShifts, loadSpaStaff, weekStart, type Shift } from "./work-shifts";
 
@@ -27,6 +28,7 @@ function WeeklySchedule({ week }: { week: string }) {
   const staff = useQuery({ queryKey: [...staffKeys.all, "active-spa"], queryFn: ({ signal }) => loadSpaStaff(signal) });
   const shifts = useQuery({ queryKey: ["work-shifts", week], queryFn: ({ signal }) => loadShifts(week, 7, signal) });
   const saving = useIsMutating({ mutationKey: WORK_SHIFT_MUTATION }) > 0;
+  const [copying, setCopying] = useState(false);
   const [editing, setEditing] = useState<Shift | "new" | null>(null);
   const ready = staff.isSuccess && shifts.isSuccess;
   const shiftsByStaffDay = new Map<string, Shift[]>();
@@ -50,6 +52,11 @@ function WeeklySchedule({ week }: { week: string }) {
         <Link className={linkClass} href={withQuery(ROUTES.workShifts, { week: addDaysToDateKey(week, -7) })}>Tuần trước</Link>
         <strong>Tuần {formatShortDate(week)} – {formatDate(days[6])}</strong>
         <Link className={linkClass} href={withQuery(ROUTES.workShifts, { week: addDaysToDateKey(week, 7) })}>Tuần sau</Link>
+        {ready && staff.data.length > 0 && (
+          <Button variant="secondary" disabled={saving || shifts.isFetching} onClick={() => setCopying(true)}>
+            Sao chép tuần trước
+          </Button>
+        )}
         {ready && staff.data.length > 0 && <Button disabled={saving} onClick={() => setEditing("new")}>Thêm ca</Button>}
       </div>
       {shifts.isError && <ManagerResourceError error={shifts.error} retry={() => void shifts.refetch()} unavailable="Máy chủ chưa hỗ trợ lịch ca làm. Chưa thể xem, thêm, sửa hoặc xóa ca." />}
@@ -82,6 +89,9 @@ function WeeklySchedule({ week }: { week: string }) {
             </table>
           </div>
         ) : shifts.isError && <div><h2>Nhân viên spa đang hoạt động</h2><ul className="list-inside list-disc">{staff.data.map((member) => <li key={member.staffId}>{member.fullName}</li>)}</ul></div>
+      )}
+      {copying && staff.data && shifts.data && (
+        <CopyShifts week={week} staff={staff.data} target={shifts.data} onClose={() => setCopying(false)} />
       )}
       {ready && editing && <ShiftForm week={week} staff={staff.data} initial={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} />}
     </section>

@@ -1,5 +1,8 @@
 "use client";
 
+import { ButtonLink } from "@/components/ui/button";
+import { ROUTES, withQuery } from "@/lib/routes";
+
 import { AppointmentTypeLabel } from "@/components/domain/appointment-type-label";
 import { StatusBadge } from "@/components/domain/status-badge";
 import { Card, CardBody } from "@/components/ui/card";
@@ -53,6 +56,7 @@ type HistoryCardProps = {
 export function HistoryCard({ appointment }: HistoryCardProps) {
   // Dịch vụ và nhân viên chỉ có ở chi tiết lịch spa (UI-Screens G-05); tải khi thẻ hiện ra. Lịch lưu trú không cần.
   const detail = useAppointment(appointment.type === "Spa" ? appointment.appointmentId : null);
+  const serviceIds = detail.data?.services?.map((item) => item.serviceId).join(",");
   const view = getHistoryView(detail.data ?? appointment);
   // Ảnh nhỏ Trước/Sau chỉ có ở lịch spa; cũng tải khi thẻ hiện ra.
   const photos = useAppointmentPhotos(appointment.appointmentId, { enabled: appointment.type === "Spa" });
@@ -98,6 +102,20 @@ export function HistoryCard({ appointment }: HistoryCardProps) {
                 {payment.status === "Paid" && payment.method && ` · ${PAYMENT_METHOD_LABELS[payment.method]}`}
               </p>
             ))}
+            <div className="mt-3 flex flex-wrap gap-2">
+              <ButtonLink size="sm" variant="secondary" href={ROUTES.appointmentDetail(appointment.appointmentId)}>
+                {appointment.type === "Spa" && payments.data?.some((p) => p.status === "Unpaid")
+                  ? "Xem và thanh toán" : "Xem chi tiết"}
+              </ButtonLink>
+              {(appointment.type === "Hotel" || serviceIds) && (
+                <ButtonLink size="sm" variant="ghost" href={withQuery(
+                  appointment.type === "Hotel" ? ROUTES.hotelBooking : ROUTES.spaBooking,
+                  { petId: appointment.petId, serviceIds },
+                )}>
+                  Đặt lại
+                </ButtonLink>
+              )}
+            </div>
           </div>
           {appointment.type === "Spa" && (
             <HistoryPhotos

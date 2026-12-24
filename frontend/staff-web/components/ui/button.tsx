@@ -2,17 +2,19 @@ import Link from "next/link";
 import type { ButtonHTMLAttributes, ComponentProps, ReactNode } from "react";
 
 type ButtonStyleProps = {
-  variant?: "primary" | "secondary" | "ghost";
+  variant?: "primary" | "secondary" | "ghost" | "danger" | "danger-solid";
   size?: "sm" | "md" | "lg";
   block?: boolean;
 };
 
 const baseClass =
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-control border font-semibold leading-none transition-colors duration-120 ease-standard disabled:cursor-not-allowed disabled:border-transparent disabled:bg-disabled disabled:text-disabled-ink";
+  "inline-flex items-center justify-center gap-2 min-w-0 whitespace-normal text-center py-1.5 rounded-full border font-medium leading-snug transition-colors duration-150 ease-standard disabled:cursor-not-allowed disabled:border-transparent disabled:bg-disabled disabled:text-disabled-ink";
 
 const variantClass = {
-  primary: "border-transparent bg-lagoon text-white not-disabled:hover:bg-lagoon-700",
-  secondary: "border-control bg-white text-lagoon-700 not-disabled:hover:bg-lagoon-25",
+  primary: "border-transparent bg-action text-white not-disabled:hover:bg-lagoon-700",
+  secondary: "border-control bg-white text-ink not-disabled:hover:bg-mist",
+  danger: "border-danger bg-white text-danger not-disabled:hover:bg-danger-50",
+  "danger-solid": "border-transparent bg-danger text-white not-disabled:hover:bg-danger/90",
   ghost: "border-transparent bg-transparent text-ink not-disabled:hover:bg-line-soft",
 } as const;
 

@@ -11,6 +11,7 @@ export const ERROR_CODES = [
   "NO_CAPACITY",
   "STAFF_CONFLICT",
   "CAGE_CONFLICT",
+  "HOTEL_PRICING_NOT_CONFIGURED",
   "INVALID_TRANSITION",
   "CHANGE_WINDOW_CLOSED",
   "PHOTO_REQUIRED",
@@ -128,4 +129,3 @@ export function getErrorMessage(error: unknown): string {
 
   return apiError.detail ?? apiError.title ?? ERROR_MESSAGES.server;
 }
-

@@ -5,6 +5,7 @@ import { useState, type ReactNode } from "react";
 import { NotificationItem } from "@/components/domain/notification-item";
 import { ErrorAlert } from "@/components/feedback/error-alert";
 import { ForbiddenState } from "@/components/feedback/forbidden-state";
+import { useMarkAllRead } from "@/lib/queries/notifications";
 import { useToast } from "@/components/feedback/toast";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
@@ -113,7 +114,18 @@ function NotificationList({
 export function NotificationsScreen() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { showError } = useToast();
+  const { showError, showSuccess } = useToast();
+  const markAll = useMarkAllRead();
+
+  function handleMarkAll() {
+    markAll.mutate(undefined, {
+      onSuccess: (failed) => {
+        if (failed) showError(`Còn ${failed} thông báo chưa cập nhật được. Vui lòng thử lại.`);
+        else showSuccess("Đã đánh dấu tất cả là đã đọc.");
+      },
+      onError: (error) => showError(error),
+    });
+  }
   const [now] = useState(() => new Date());
   const todayKey = getStoreDateKey(now);
   const { data, error, isFetching, isFetchingNextPage, hasNextPage, fetchNextPage, refetch } =
@@ -177,7 +189,13 @@ export function NotificationsScreen() {
 
   return (
     <>
-      <PageHeader title="Thông báo" description="Cập nhật về lịch hẹn của bạn." />
+      <PageHeader title="Thông báo" description="Cập nhật về lịch hẹn của bạn.">
+        {(unread ?? 0) > 0 && (
+          <Button variant="secondary" size="sm" onClick={handleMarkAll} loading={markAll.isPending}>
+            Đánh dấu tất cả đã đọc
+          </Button>
+        )}
+      </PageHeader>
 
       <Tabs
         label="Nhóm thông báo"

@@ -28,7 +28,7 @@ export function ProfileScreen() {
           <p className="mt-5 text-sm text-muted">Hồ sơ quản lý hiện chỉ hỗ trợ xem thông tin.</p>
         </CardBody>
       </Card>
-      <div><Button variant="secondary" onClick={() => void signOut()}>Đăng xuất</Button></div>
+      <div><Button variant="danger" onClick={() => void signOut()}>Đăng xuất</Button></div>
     </section>
   );
 }

@@ -22,7 +22,7 @@ export function SessionGate({ children }: { children: ReactNode }) {
         <ErrorAlert error={error} className="w-full" />
         <div className="flex flex-wrap gap-2">
           <Button onClick={() => void restore()}>Thử lại</Button>
-          <Button variant="secondary" onClick={() => void signOut()}>
+          <Button variant="danger" onClick={() => void signOut()}>
             Đăng xuất
           </Button>
         </div>

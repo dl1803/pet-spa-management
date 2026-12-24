@@ -68,13 +68,9 @@ export function RegisterScreen() {
   }
 
   return (
-    <AuthLayout
-      heading="Đặt lịch tắm, cắt tỉa hay gửi bé ở lại, chỉ vài bước trên web."
-      description="Theo dõi trạng thái lịch hẹn, xem ảnh trước và sau khi chăm sóc, thanh toán trực tuyến khi bé đã xong."
-      species={["Dog", "Cat", "Rabbit", "GuineaPig"]}
-    >
-      <h1>Tạo tài khoản</h1>
-      <p className="mt-1 text-muted">Số điện thoại sẽ là tên đăng nhập của bạn.</p>
+    <AuthLayout>
+      <h1 className="text-[clamp(28px,3vw,36px)]">Tạo tài khoản</h1>
+      <p className="mt-2 text-muted">Số điện thoại sẽ là tên đăng nhập của bạn.</p>
 
       {showAlert && <ErrorAlert error={error} className="mt-4" />}
 
@@ -156,4 +152,3 @@ export function RegisterScreen() {
     </AuthLayout>
   );
 }
-

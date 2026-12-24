@@ -1,3 +1,6 @@
+"use client";
+
+import { useEffect, useRef } from "react";
 import { Icon } from "@/components/icons";
 
 type StepperProps = {
@@ -7,6 +10,16 @@ type StepperProps = {
 };
 
 export function Stepper({ steps, current }: StepperProps) {
+  const activeStep = useRef<HTMLLIElement>(null);
+  const previous = useRef(current);
+
+  useEffect(() => {
+    if (current === previous.current) return;
+    previous.current = current;
+    activeStep.current?.focus({ preventScroll: true });
+    activeStep.current?.scrollIntoView({ block: "start" });
+  }, [current]);
+
   return (
     <ol aria-label="Các bước đặt lịch" className="mb-6 flex flex-wrap items-center gap-y-2">
       {steps.map((label, index) => {
@@ -16,7 +29,13 @@ export function Stepper({ steps, current }: StepperProps) {
         const isLast = number === steps.length;
 
         return (
-          <li key={label} aria-current={isCurrent ? "step" : undefined} className={`flex items-center ${isLast ? "" : "flex-1"}`}>
+          <li
+            key={label}
+            ref={isCurrent ? activeStep : undefined}
+            tabIndex={isCurrent ? -1 : undefined}
+            aria-current={isCurrent ? "step" : undefined}
+            className={`flex items-center ${isLast ? "" : "flex-1"}`}
+          >
             <span className={`flex items-center gap-2.5 whitespace-nowrap ${isCurrent ? "font-semibold text-ink" : isDone ? "font-medium text-ink" : "font-medium text-muted"}`}>
               <span
                 className={`grid size-[30px] place-items-center rounded-full border-[1.5px] text-[13px] font-bold ${

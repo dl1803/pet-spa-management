@@ -167,7 +167,7 @@ function ProfileContent({ me }: { me: Me }) {
 
       <aside className="flex flex-col gap-3">
         <ProfileSummary fullName={me.fullName ?? ""} />
-        <Button variant="secondary" block onClick={() => logout()} disabled={isLoggingOut}>
+        <Button variant="danger" block onClick={() => logout()} disabled={isLoggingOut}>
           <Icon name="logout" />
           Đăng xuất
         </Button>

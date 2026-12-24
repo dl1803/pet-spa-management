@@ -5,8 +5,8 @@ import { checkCounterPayment, collectionHold } from "@/features/payments/collect
 import { useAppointmentPhotos } from "@/lib/queries/appointments";
 import { useServices } from "@/lib/queries/services";
 import { usePet } from "@/lib/queries/pets";
-import { APPOINTMENT_STATUS_LABELS } from "@/lib/labels";
-import type { AppointmentStatus, Payment } from "@/lib/api/types";
+import { AppointmentProgress } from "./appointment-progress";
+import type { Payment } from "@/lib/api/types";
 import { Avatar } from "@/components/ui/avatar";
 import { VisitActions } from "./visit-actions";
 import { LiveEvidencePhotos } from "./live-evidence-photos";
@@ -39,8 +39,6 @@ export function VisitDetail({ appointment }: { appointment: AppointmentDetail })
   const paymentHeading = useRef<HTMLDivElement>(null);
   const record = useRecordCounterPayment();
   const { showSuccess, showError } = useToast();
-  const steps: AppointmentStatus[] = hotel ? ["Pending", "Confirmed", "InStay", "Completed"] : ["Pending", "Confirmed", "Received", "InProgress", "Completed"];
-  if (appointment.status === "Cancelled") steps.splice(1, steps.length - 1, "Cancelled");
   const events = [{ at: appointment.createdAt, label: "Tạo lịch" }];
   if (actualCheckOut) events.push({ at: actualCheckOut, label: "Trả thú cưng" });
   if (appointment.cancelledAt) events.push({
@@ -58,16 +56,7 @@ export function VisitDetail({ appointment }: { appointment: AppointmentDetail })
   events.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
   return (
     <>
-      <Card>
-        <CardHeader title="Vòng đời lịch hẹn" />
-        <CardBody><ol className="grid gap-2 sm:flex sm:justify-between">{steps.map((step, index) =>
-          <li key={step} aria-current={step === appointment.status ? "step" : undefined}
-            className="flex flex-1 flex-col gap-1 border-l-2 border-line pl-3 text-sm text-muted sm:border-l-0 sm:border-t-2 sm:pl-0 sm:pt-2 aria-[current=step]:border-lagoon aria-[current=step]:font-semibold aria-[current=step]:text-lagoon-800">
-            <span>{index < steps.indexOf(appointment.status) ? "✓ " : ""}{APPOINTMENT_STATUS_LABELS[step]}</span>
-            {step === "Pending" && <time dateTime={appointment.createdAt} className="text-xs">{timestamp(appointment.createdAt)}</time>}
-            {step === "Cancelled" && appointment.cancelledAt && <time dateTime={appointment.cancelledAt} className="text-xs">{timestamp(appointment.cancelledAt)}</time>}
-          </li>)}</ol></CardBody>
-      </Card>
+      <AppointmentProgress appointment={appointment} />
       <div className="grid items-start gap-5 min-[1100px]:grid-cols-[minmax(0,1fr)_minmax(280px,340px)]">
         <div className="grid min-w-0 gap-5">
           {!hotel && <Card><CardHeader title="Dịch vụ và tiến độ" /><CardBody>

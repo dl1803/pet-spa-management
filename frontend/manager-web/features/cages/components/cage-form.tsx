@@ -97,7 +97,7 @@ export function CageForm({ cage, onSubmit, onClose, fallbackFocusRef }: CageForm
 
   return (
     <Modal
-      icon="grid"
+      icon="kennel"
       title={isEdit ? "Sửa chuồng" : "Thêm chuồng"}
       description={isEdit ? "Cập nhật mã, loài hoặc nhóm kích cỡ của chuồng." : "Chuồng mới tính ngay vào sức chứa lưu trú."}
       onClose={close}

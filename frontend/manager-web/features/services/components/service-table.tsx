@@ -78,7 +78,7 @@ export function ServiceTable({
                       </Button>
                       {service.isActive ? (
                         <Button
-                          variant="ghost"
+                          variant="danger"
                           size="sm"
                           aria-label={`Ngừng dịch vụ ${service.name}`}
                           disabled={isChangingStatus || service.serviceId === pendingServiceId}

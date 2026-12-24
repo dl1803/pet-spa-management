@@ -14,23 +14,19 @@ Mở http://localhost:3002. Cần backend đang chạy và tài khoản Quản l
 Sau đăng nhập, trang gốc là màn Tổng quan (dữ liệu mô phỏng).
 Dừng server bằng Ctrl+C trong terminal đã khởi chạy.
 
-Khung quản lý dùng Be Vietnam Pro, token màu chung với Web Khách hàng và thanh bên rộng 248px.
-Dưới 980px, menu chuyển thành thanh ngang cuộn được. Liên kết “Đến nội dung chính” hỗ trợ bàn phím.
+Thanh điều hướng hiển thị đủ 10 mục từ 768px. Trên điện thoại, bốn mục chính vẫn hiển thị. Sáu mục còn lại nằm trong menu Thêm. Dùng Escape để đóng menu và trả tiêu điểm về nút mở.
 
-- `app/(main)`: layout có thanh bên, `SessionGate`, trang Tổng quan và trang chi tiết lịch hẹn `lich-hen/[appointmentId]`.
+- `app/(main)`: layout có thanh điều hướng trên cùng, `SessionGate`, trang Tổng quan và trang chi tiết lịch hẹn `lich-hen/[appointmentId]`.
 - `app/(auth)/dang-nhap`: màn Đăng nhập quản lý, không có khung; `features/auth` chứa form và màn hình.
 - `app/api/session/{login,refresh,logout}`, `proxy.ts`, `lib/auth`: phiên đăng nhập (xem mục “Đăng nhập và phiên”).
-- `components/layout`: sidebar, menu và đánh dấu mục đang chọn; phần đọc đường dẫn nằm trong `Suspense`.
+- `components/layout`: thanh điều hướng, menu và đánh dấu mục đang chọn; phần đọc đường dẫn nằm trong `Suspense`.
 - `components/icons.tsx`: biểu tượng SVG và logo theo UI demo.
 - `lib/routes.ts`: đường dẫn quản lý; lịch spa và lưu trú dùng chung `/lich-hen`.
 - `lib/api`: Axios client và chuẩn hóa lỗi thành `ApiError`; đủ 25 mã lỗi theo backend.
 - `app/providers.tsx`, `lib/query-client.ts`: Query Provider và cấu hình retry; cache server tách riêng, trình duyệt giữ cùng client.
 - `components/feedback`: lỗi nội tuyến, lỗi trường, trạng thái không có quyền và toast.
 
-Chỉ liên kết Tổng quan đang khả dụng. Các mục chưa có màn hình được vô hiệu hóa, có mô tả
-“Chức năng chưa khả dụng”; bật `available` trong menu khi đã có trang đích.
-Khối tài khoản (`SidebarAccount`) hiện `userName` và “Quản lý” của phiên; nút Đăng xuất chỉ bấm được khi đã có phiên.
-Khối này ẩn dưới 980px cùng thanh bên. Huy hiệu chờ xác nhận dùng `usePendingCount` (`GET /appointments?status=Pending&page=1&pageSize=1`) khi đã có phiên để hiển thị tổng số lịch đang chờ, làm mới 60 giây một lần; khi chưa đăng nhập hoặc truyền `pendingCount = null` thì ẩn.
+Khối tài khoản (`HeaderAccount`) có liên kết hồ sơ và nút Đăng xuất. Trên màn hình hẹp, tên tài khoản được thu gọn thành biểu tượng. Huy hiệu chờ xác nhận dùng `usePendingCount` (`GET /appointments?status=Pending&page=1&pageSize=1`) khi đã có phiên để hiển thị tổng số lịch đang chờ, làm mới 60 giây một lần; khi chưa đăng nhập hoặc truyền `pendingCount = null` thì ẩn.
 
 Để gọi backend, sao chép `.env.example` thành `.env.local` và điền `NEXT_PUBLIC_API_BASE_URL`
 gồm tiền tố `/api/v1`. Biến này công khai trong bundle trình duyệt; không chứa secret.

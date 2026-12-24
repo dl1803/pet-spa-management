@@ -1,3 +1,4 @@
+import { isTransferAmount } from "@/lib/transfer";
 import type { CounterPaymentMethod, CounterPaymentRequest } from "@/lib/api/types";
 
 // Thứ tự hiển thị phương thức ghi nhận tại quầy (UI-Screens SW-09 vùng 5).
@@ -63,7 +64,7 @@ export type CounterFormState = {
 };
 
 export function getCounterFormState(values: CounterFormValues, amount: number): CounterFormState {
-  const received = parseMoneyInput(values.receivedAmount);
+  const received = values.method === "BankQR" ? amount : parseMoneyInput(values.receivedAmount);
   const isInsufficient = received !== null && received < amount;
   const isPaidInFull = received !== null && received >= amount;
   return {
@@ -71,12 +72,15 @@ export function getCounterFormState(values: CounterFormValues, amount: number): 
     change: isPaidInFull ? received - amount : 0,
     shortfall: received !== null && isInsufficient ? amount - received : 0,
     isInsufficient,
-    isLocked: isInsufficient || (values.method === "BankQR" && !values.bankConfirmed),
+    isLocked: isInsufficient || (values.method === "BankQR" && (!values.bankConfirmed || !isTransferAmount(amount))),
   };
 }
 
-// Chỉ gọi sau khi validateReceivedAmount trả true. Không gửi `amount`: backend tự tính (FR-PAY-01).
-export function toCounterPaymentRequest(values: CounterFormValues): CounterPaymentRequest {
+export function toCounterPaymentRequest(values: CounterFormValues, amount: number): CounterPaymentRequest {
+  if (values.method === "BankQR") {
+    if (!isTransferAmount(amount)) throw new Error("Số tiền chuyển khoản chưa hợp lệ.");
+    return { method: values.method, receivedAmount: amount };
+  }
   const receivedAmount = parseMoneyInput(values.receivedAmount);
   if (receivedAmount === null) throw new Error("Số tiền thực nhận chưa hợp lệ.");
   return { method: values.method, receivedAmount };

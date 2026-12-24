@@ -10,7 +10,7 @@ type DateStripProps = {
 
 export function DateStrip({ label, dates, value, onChange }: DateStripProps) {
   return (
-    <div role="group" aria-label={label} className="flex gap-2 overflow-x-auto pb-1">
+    <div role="group" aria-label={label} className="flex snap-x gap-2 overflow-x-auto p-1 -mx-1">
       {dates.map((date) => {
         const isSelected = date === value;
 
@@ -21,8 +21,8 @@ export function DateStrip({ label, dates, value, onChange }: DateStripProps) {
             aria-pressed={isSelected}
             aria-label={formatLongDate(date)}
             onClick={() => onChange(date)}
-            className={`w-[78px] flex-none cursor-pointer rounded-surface border py-2.5 text-center ${
-              isSelected ? "border-lagoon bg-lagoon text-white" : "border-line bg-white text-ink hover:border-[#A9C6CB]"
+            className={`w-[78px] flex-none snap-start cursor-pointer rounded-surface border py-2.5 text-center ${
+              isSelected ? "border-lagoon bg-lagoon text-white" : "border-line bg-white text-ink hover:border-control"
             }`}
           >
             <span className={`block text-xs leading-4 ${isSelected ? "text-lagoon-50" : "text-muted"}`}>{formatWeekdayShort(date)}</span>
@@ -33,4 +33,3 @@ export function DateStrip({ label, dates, value, onChange }: DateStripProps) {
     </div>
   );
 }
-

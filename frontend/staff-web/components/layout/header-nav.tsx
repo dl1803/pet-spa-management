@@ -1,13 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { Icon, type IconName } from "@/components/icons";
 import type { StaffRole } from "@/lib/api/types";
 import { STAFF_ROLE_LABELS } from "@/lib/labels";
 import { ROUTES } from "@/lib/routes";
 import { Dropdown, dropdownItemClass } from "./dropdown";
-import { onDarkFocusClass } from "./header-styles";
 
 type MenuItem = {
   href: string;
@@ -27,10 +27,10 @@ const NAV_ITEMS: MenuItem[] = [
   { href: ROUTES.checkOut, label: "Trả thú cưng", icon: "handover", roles: RECEPTIONIST_ONLY },
   { href: ROUTES.customers, label: "Khách hàng", icon: "users", roles: RECEPTIONIST_ONLY },
   { href: ROUTES.booking, label: "Đặt lịch thay", icon: "calendar-plus", roles: RECEPTIONIST_ONLY },
-  { href: ROUTES.cages, label: "Chuồng", icon: "grid", roles: RECEPTIONIST_ONLY },
+  { href: ROUTES.cages, label: "Chuồng", icon: "kennel", roles: RECEPTIONIST_ONLY },
   { href: ROUTES.payments, label: "Thanh toán", icon: "wallet", roles: RECEPTIONIST_ONLY },
   { href: ROUTES.workHistory, label: "Lịch sử công việc", icon: "history", roles: SPA_STAFF_ONLY },
-  { href: ROUTES.services, label: "Dịch vụ", icon: "list", roles: SPA_STAFF_ONLY },
+  { href: ROUTES.services, label: "Dịch vụ", icon: "scissors", roles: SPA_STAFF_ONLY },
 ];
 
 const NOTIFICATION_ITEM: MenuItem = {
@@ -42,7 +42,7 @@ const NOTIFICATION_ITEM: MenuItem = {
 
 const ACCOUNT_ITEMS: MenuItem[] = [
   { href: ROUTES.profile, label: "Hồ sơ cá nhân", icon: "user", roles: ALL_ROLES },
-  { href: ROUTES.services, label: "Danh mục dịch vụ", icon: "list", roles: RECEPTIONIST_ONLY },
+  { href: ROUTES.services, label: "Danh mục dịch vụ", icon: "scissors", roles: RECEPTIONIST_ONLY },
 ];
 
 function canSee(item: MenuItem, role: StaffRole | null) {
@@ -54,17 +54,17 @@ function isUnder(pathname: string | null, base: string) {
   return pathname === base || pathname.startsWith(`${base}/`);
 }
 
-const navItemClass = `inline-flex h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-control px-[13px] max-[1180px]:h-auto max-[1180px]:min-h-11 max-[1180px]:gap-1.5 max-[1180px]:whitespace-normal max-[1180px]:px-2 max-[1180px]:py-1 max-[1180px]:text-xs ${onDarkFocusClass}`;
-const navItemIdleClass = "font-medium text-on-dark hover:bg-white/[.08] hover:text-white";
-const navItemActiveClass = "bg-white font-semibold text-lagoon-700 hover:bg-white hover:text-lagoon-700";
+const navItemClass = "inline-flex min-h-11 shrink-0 items-center gap-2 rounded-control px-2.5 text-[13px] font-medium max-[1180px]:py-2";
+const navItemIdleClass = "text-ink hover:bg-mist";
+const navItemActiveClass = "bg-mist text-lagoon";
 
-const iconButtonClass = `relative grid size-11 place-items-center rounded-control ${onDarkFocusClass}`;
-const chipClass = "flex h-11 items-center gap-2.5 whitespace-nowrap rounded-full border border-white/25 pl-1 pr-2.5 text-sm font-medium text-white max-[860px]:gap-1 max-[860px]:pr-1.5";
+const iconButtonClass = "relative grid size-11 place-items-center rounded-control";
+const chipClass = "flex h-11 items-center gap-2.5 whitespace-nowrap rounded-full border border-line-soft pl-1 pr-2.5 text-sm font-medium text-ink max-[860px]:gap-1 max-[860px]:pr-1.5";
 const disabledMenuItemClass = "flex w-full cursor-not-allowed items-center gap-2.5 rounded-lg px-2.5 py-[9px] text-left text-sm text-muted";
 
 function AccountAvatar() {
   return (
-    <span className="grid size-8 shrink-0 place-items-center rounded-full bg-apricot-100 text-apricot-700">
+    <span className="grid size-8 shrink-0 place-items-center rounded-full bg-mist text-ink">
       <Icon name="user" />
     </span>
   );
@@ -84,6 +84,8 @@ type HeaderNavProps = {
 };
 
 export function HeaderNav({ pathname, role, accountName, pending = false, unreadNotifications = null, onLogout }: HeaderNavProps) {
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const [expanded, setExpanded] = useState(false);
   const navItems = NAV_ITEMS.filter((item) => canSee(item, role));
   const accountItems = ACCOUNT_ITEMS.filter((item) => canSee(item, role));
   const showNotifications = canSee(NOTIFICATION_ITEM, role);
@@ -92,25 +94,46 @@ export function HeaderNav({ pathname, role, accountName, pending = false, unread
   return (
     <>
       {navItems.length > 0 && (
-        <nav
-          aria-label="Menu nhân viên"
-          className="flex min-w-0 flex-wrap items-center gap-0.5 max-[1180px]:order-last max-[1180px]:grid max-[1180px]:basis-full max-[1180px]:grid-cols-[repeat(auto-fit,minmax(88px,1fr))] max-[1180px]:items-stretch"
-        >
-          {navItems.map((item) => {
-            const active = isUnder(pathname, item.href);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                aria-current={active ? "page" : undefined}
-                className={`${navItemClass} ${active ? navItemActiveClass : navItemIdleClass}`}
-              >
-                <Icon name={item.icon} className="size-[18px] max-[1180px]:size-4" />
-                <span>{item.label}</span>
-              </Link>
-            );
-          })}
-        </nav>
+        <>
+          <button
+            type="button"
+            ref={toggleRef}
+            aria-expanded={expanded}
+            aria-controls="staff-nav"
+            onClick={() => setExpanded(!expanded)}
+            className="flex min-h-11 items-center gap-1 px-1 font-medium min-[1180px]:hidden"
+          >
+            Menu
+            <Icon name="chev-d" className={expanded ? "size-4 rotate-180" : "size-4"} />
+          </button>
+          <nav
+            id="staff-nav"
+            onKeyDown={(event) => {
+              if (event.key === "Escape" && expanded) {
+                setExpanded(false);
+                toggleRef.current?.focus();
+              }
+            }}
+            aria-label="Menu nhân viên"
+            className={`flex min-w-0 flex-wrap items-center gap-0.5 max-[1180px]:order-last max-[1180px]:basis-full max-[1180px]:max-h-[60dvh] max-[1180px]:overflow-y-auto max-[1180px]:grid-cols-2 sm:max-[1180px]:grid-cols-4 max-[1180px]:items-stretch ${expanded ? "max-[1180px]:grid" : "max-[1180px]:hidden"}`}
+          >
+            {navItems.map((item) => {
+              const active = isUnder(pathname, item.href);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onClick={() => setExpanded(false)}
+                  aria-current={active ? "page" : undefined}
+                  className={`${navItemClass} ${active ? navItemActiveClass : navItemIdleClass}`}
+                >
+                  <Icon name={item.icon} className="size-[18px] max-[1180px]:size-4" />
+                  <span>{item.label}</span>
+                </Link>
+              );
+            })}
+          </nav>
+        </>
       )}
 
       <div className="ml-auto flex shrink-0 items-center gap-2">
@@ -120,13 +143,13 @@ export function HeaderNav({ pathname, role, accountName, pending = false, unread
               aria-label={unread > 0 ? `${NOTIFICATION_ITEM.label}, ${unread} chưa đọc` : NOTIFICATION_ITEM.label}
               title={NOTIFICATION_ITEM.label}
               aria-current={notificationsActive ? "page" : undefined}
-              className={`${iconButtonClass} ${notificationsActive ? "bg-white text-lagoon-700" : "text-white hover:bg-white/10"}`}
+              className={`${iconButtonClass} ${notificationsActive ? "bg-mist text-lagoon" : "text-ink hover:bg-mist"}`}
             >
               <Icon name={NOTIFICATION_ITEM.icon} className="size-[22px]" />
               {unread > 0 && (
                 <span
                   aria-hidden="true"
-                  className="absolute right-[3px] top-1 h-[18px] min-w-[18px] rounded-full border-2 border-lagoon-700 bg-danger px-[5px] text-center text-[11px] font-bold leading-[14px] text-white"
+                  className="absolute right-[3px] top-1 h-[18px] min-w-[18px] rounded-full border-2 border-white bg-danger px-[5px] text-center text-[11px] font-bold leading-[14px] text-white"
                 >
                   {unread > 99 ? "99+" : unread}
                 </span>
@@ -142,7 +165,7 @@ export function HeaderNav({ pathname, role, accountName, pending = false, unread
         ) : (
           <Dropdown
             align="right"
-            buttonClassName={`${chipClass} cursor-pointer hover:bg-white/10 ${onDarkFocusClass}`}
+            buttonClassName={`${chipClass} cursor-pointer hover:bg-mist`}
             label={
               <>
                 <AccountAvatar />
@@ -163,7 +186,7 @@ export function HeaderNav({ pathname, role, accountName, pending = false, unread
             ))}
             <div className="mx-1 my-1.5 h-px bg-line" />
             {onLogout ? (
-              <button type="button" onClick={onLogout} className={dropdownItemClass}>
+              <button type="button" onClick={onLogout} className={`${dropdownItemClass} text-danger! hover:bg-danger-50!`}>
                 <Icon name="logout" />
                 Đăng xuất
               </button>
