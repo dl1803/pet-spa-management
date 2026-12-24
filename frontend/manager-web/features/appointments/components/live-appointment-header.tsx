@@ -31,7 +31,7 @@ function describeHotelAppointment(appointment: AppointmentDetail, code: string):
 // MW-05 vùng 1 – Tiêu đề lịch hẹn thật (UI-Screens.md).
 export function LiveAppointmentHeader({ appointment }: { appointment: AppointmentDetail }) {
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const [activeModal, setActiveModal] = useState<"reschedule" | "cancel" | null>(null);
+  const [activeModal, setActiveModal] = useState<"reschedule" | "staff" | "cancel" | null>(null);
 
   const { data: pet } = usePet(appointment.petId);
   const cageId = appointment.type === "Hotel" ? appointment.cageId : null;
@@ -73,6 +73,9 @@ export function LiveAppointmentHeader({ appointment }: { appointment: Appointmen
                 Đổi lịch
               </Button>
             )}
+            {canReschedule && appointment.type === "Spa" && appointment.status === "Confirmed" && (
+              <Button variant="secondary" onClick={() => setActiveModal("staff")}>Đổi nhân viên</Button>
+            )}
             {canCancel && (
               <Button variant="danger" onClick={() => setActiveModal("cancel")}>
                 Hủy lịch
@@ -82,9 +85,10 @@ export function LiveAppointmentHeader({ appointment }: { appointment: Appointmen
         )}
       </header>
 
-      {activeModal === "reschedule" &&
+      {(activeModal === "reschedule" || activeModal === "staff") &&
         (appointment.type === "Spa" ? (
           <RescheduleSpaDialog
+            focusStaff={activeModal === "staff"}
             appointment={appointment}
             onClose={() => setActiveModal(null)}
             fallbackFocusRef={headingRef}
