@@ -76,20 +76,26 @@ public sealed class AccountRepository(UserManager<AppUser> userManager, AppDbCon
     public async Task UpdateCustomerProfileAsync(
         Guid userId, string fullName, string? phone, string? email, CancellationToken ct = default)
     {
-        var customer = await db.Set<Customer>().FirstOrDefaultAsync(c => c.UserId == userId, ct)
-            ?? throw new BusinessException(ErrorCodes.Forbidden);
-
         try
         {
             await using var transaction = await db.Database.BeginTransactionAsync(ct);
 
+            // Thứ tự khóa chuẩn: Customer -> AppUser -> AccountChallenge (tránh deadlock với luồng cấp/xác minh mã).
+            var customer = await db.Set<Customer>()
+                .FromSqlInterpolated($"SELECT * FROM \"Customer\" WHERE \"UserId\" = {userId} FOR UPDATE")
+                .FirstOrDefaultAsync(ct)
+                ?? throw new BusinessException(ErrorCodes.Forbidden);
+
             if (phone is not null && phone != customer.Phone)
             {
+                var user = await db.Users
+                    .FromSqlInterpolated($"SELECT * FROM \"AppUser\" WHERE \"UserId\" = {userId} FOR UPDATE")
+                    .FirstOrDefaultAsync(ct)
+                    ?? throw new BusinessException(ErrorCodes.Unauthenticated);
+
                 if (await db.Set<Customer>().AnyAsync(c => c.Phone == phone, ct))
                     throw new BusinessException(ErrorCodes.DuplicateContact);
 
-                var user = await userManager.FindByIdAsync(userId.ToString())
-                    ?? throw new BusinessException(ErrorCodes.Unauthenticated);
                 var result = await userManager.SetUserNameAsync(user, phone);
                 if (!result.Succeeded) throw ToBusinessException(result);
 

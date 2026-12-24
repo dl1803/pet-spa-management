@@ -221,6 +221,40 @@ public sealed class AccountChallengeTests
         Assert.Contains("CK_AccountChallenge_ResetHasUser", checkNames);
     }
 
+    [Fact]
+    public void BuildIssueChallengePartitionKey_NormalizesTrailingSlashAndGuidFormats()
+    {
+        var id = Guid.Parse("f649a642-13d6-4c00-86a1-042223aee572");
+        var otherId = Guid.NewGuid();
+
+        string KeyFor(string path, string controller, string action, string routeId)
+        {
+            var context = new DefaultHttpContext();
+            context.Request.Path = path;
+            context.Request.RouteValues["controller"] = controller;
+            context.Request.RouteValues["action"] = action;
+            context.Request.RouteValues["id"] = routeId;
+            return RateLimitPolicies.BuildIssueChallengePartitionKey(context);
+        }
+
+        var keyD = KeyFor($"/api/v1/customers/{id:D}/password-reset-code", "AccountCodes", "IssueCustomerResetCode", id.ToString("D"));
+        var keyTrailingSlash = KeyFor($"/api/v1/customers/{id:D}/password-reset-code/", "AccountCodes", "IssueCustomerResetCode", id.ToString("D"));
+        var keyN = KeyFor($"/api/v1/customers/{id:N}/password-reset-code", "AccountCodes", "IssueCustomerResetCode", id.ToString("N").ToUpperInvariant());
+        var keyB = KeyFor($"/api/v1/customers/{id:B}/password-reset-code", "AccountCodes", "IssueCustomerResetCode", id.ToString("B"));
+        var keyP = KeyFor($"/api/v1/customers/{id:P}/password-reset-code", "AccountCodes", "IssueCustomerResetCode", id.ToString("P"));
+
+        Assert.Equal(keyD, keyTrailingSlash);
+        Assert.Equal(keyD, keyN);
+        Assert.Equal(keyD, keyB);
+        Assert.Equal(keyD, keyP);
+
+        var keyDifferentAction = KeyFor($"/api/v1/customers/{id:D}/activation-code", "AccountCodes", "IssueCustomerActivationCode", id.ToString("D"));
+        var keyDifferentTarget = KeyFor($"/api/v1/customers/{otherId:D}/password-reset-code", "AccountCodes", "IssueCustomerResetCode", otherId.ToString("D"));
+
+        Assert.NotEqual(keyD, keyDifferentAction);
+        Assert.NotEqual(keyD, keyDifferentTarget);
+    }
+
     private sealed class FakeAccountChallengeRepository : IAccountChallengeRepository
     {
         public int ChangeCalls { get; private set; }

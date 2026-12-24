@@ -55,15 +55,9 @@ public static class RateLimitPolicies
                 _ => FixedWindow(limits.PasswordChangePermitPer15Minutes, TimeSpan.FromMinutes(15))));
 
             options.AddPolicy(IssueChallenge, context =>
-            {
-                var targetId = context.Request.RouteValues.TryGetValue("id", out var id)
-                    ? id?.ToString() ?? "unknown"
-                    : "unknown";
-                var key = $"{context.Request.Path.Value?.ToLowerInvariant()}:{targetId}";
-                return RateLimitPartition.GetFixedWindowLimiter(
-                    key,
-                    _ => FixedWindow(limits.IssueChallengePermitPer15Minutes, TimeSpan.FromMinutes(15)));
-            });
+                RateLimitPartition.GetFixedWindowLimiter(
+                    BuildIssueChallengePartitionKey(context),
+                    _ => FixedWindow(limits.IssueChallengePermitPer15Minutes, TimeSpan.FromMinutes(15))));
 
             options.AddPolicy(CompleteAccountAction, context => RateLimitPartition.GetFixedWindowLimiter(
                 GetClientIp(context),
@@ -79,6 +73,18 @@ public static class RateLimitPolicies
         Window = window,
         QueueLimit = 0,
     };
+
+    // Chuẩn hóa key bằng controller/action ổn định và GUID dạng canonical ("N")
+    // để chặn bypass giới hạn tần suất qua trailing slash hoặc khác định dạng Guid (D/N/B/P/X).
+    public static string BuildIssueChallengePartitionKey(HttpContext context)
+    {
+        var controller = context.Request.RouteValues["controller"]?.ToString()?.ToLowerInvariant() ?? "unknown";
+        var action = context.Request.RouteValues["action"]?.ToString()?.ToLowerInvariant() ?? "unknown";
+        var targetId = Guid.TryParse(context.Request.RouteValues["id"]?.ToString(), out var guid)
+            ? guid.ToString("N")
+            : "unknown";
+        return $"{controller}:{action}:{targetId}";
+    }
 
     private static string GetClientIp(HttpContext context) =>
         context.Connection.RemoteIpAddress?.ToString() ?? "unknown";

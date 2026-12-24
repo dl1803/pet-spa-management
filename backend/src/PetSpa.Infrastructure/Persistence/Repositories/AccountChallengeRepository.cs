@@ -13,6 +13,8 @@ using PetSpa.Infrastructure.Identity;
 namespace PetSpa.Infrastructure.Persistence.Repositories;
 
 // Adapter xử lý A1–A5: đổi mật khẩu, cấp mã một lần (HMAC-SHA256), đặt lại mật khẩu và kích hoạt hồ sơ vãng lai.
+// Thứ tự khóa thống nhất trên toàn bộ giao dịch để tránh deadlock (40P01):
+//   Customer / Staff -> AppUser -> AccountChallenge -> RefreshToken
 public sealed class AccountChallengeRepository(
     UserManager<AppUser> userManager,
     AppDbContext db,
@@ -28,7 +30,37 @@ public sealed class AccountChallengeRepository(
         string newPassword,
         CancellationToken ct = default)
     {
+        // Đọc vai trò không khóa để xác định bảng đích (Customer/Staff) cần khóa trước AppUser.
+        var userMeta = await db.Users.AsNoTracking()
+            .Where(u => u.Id == userId)
+            .Select(u => new { u.Id, u.Role, u.IsActive })
+            .FirstOrDefaultAsync(ct);
+
+        if (userMeta is null || !userMeta.IsActive)
+            throw new BusinessException(ErrorCodes.Unauthenticated);
+
+        if (userMeta.Role == UserRole.Manager)
+            throw new BusinessException(ErrorCodes.Forbidden);
+
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
+
+        // Thứ tự khóa chuẩn: Customer / Staff -> AppUser -> AccountChallenge -> RefreshToken
+        if (userMeta.Role == UserRole.Customer)
+        {
+            await db.Set<Customer>()
+                .FromSqlInterpolated($"SELECT * FROM \"Customer\" WHERE \"UserId\" = {userId} FOR UPDATE")
+                .AsNoTracking()
+                .FirstOrDefaultAsync(ct);
+        }
+        else if (userMeta.Role == UserRole.Staff)
+        {
+            var lockedStaff = await db.Set<Staff>()
+                .FromSqlInterpolated($"SELECT * FROM \"Staff\" WHERE \"UserId\" = {userId} FOR UPDATE")
+                .AsNoTracking()
+                .FirstOrDefaultAsync(ct);
+            if (lockedStaff is null || lockedStaff.StaffRole is not (StaffRole.Receptionist or StaffRole.SpaStaff))
+                throw new BusinessException(ErrorCodes.Forbidden);
+        }
 
         var user = await db.Users
             .FromSqlInterpolated($"SELECT * FROM \"AppUser\" WHERE \"UserId\" = {userId} FOR UPDATE")
@@ -37,15 +69,8 @@ public sealed class AccountChallengeRepository(
         if (user is null || !user.IsActive)
             throw new BusinessException(ErrorCodes.Unauthenticated);
 
-        if (user.Role == UserRole.Manager)
+        if (user.Role != userMeta.Role || user.Role == UserRole.Manager)
             throw new BusinessException(ErrorCodes.Forbidden);
-
-        if (user.Role == UserRole.Staff)
-        {
-            var staff = await db.Set<Staff>().AsNoTracking().FirstOrDefaultAsync(s => s.UserId == userId, ct);
-            if (staff is null || staff.StaffRole is not (StaffRole.Receptionist or StaffRole.SpaStaff))
-                throw new BusinessException(ErrorCodes.Forbidden);
-        }
 
         // Xác minh mật khẩu cũ TRƯỚC khi kiểm tra trùng mật khẩu.
         if (!await userManager.CheckPasswordAsync(user, currentPassword))
@@ -63,8 +88,8 @@ public sealed class AccountChallengeRepository(
         await db.SaveChangesAsync(ct);
 
         var now = DateTimeOffset.UtcNow;
-        await RevokeAllRefreshTokensAsync(user.Id, now, ct);
         await RevokePendingForUserInternalAsync(user.Id, now, ct);
+        await RevokeAllRefreshTokensAsync(user.Id, now, ct);
 
         await transaction.CommitAsync(ct);
 
@@ -84,6 +109,7 @@ public sealed class AccountChallengeRepository(
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
 
+        // Thứ tự khóa chuẩn: Customer -> AppUser -> AccountChallenge
         var customer = await db.Set<Customer>()
             .FromSqlInterpolated($"SELECT * FROM \"Customer\" WHERE \"CustomerId\" = {customerId} FOR UPDATE")
             .FirstOrDefaultAsync(ct)
@@ -157,6 +183,7 @@ public sealed class AccountChallengeRepository(
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
 
+        // Thứ tự khóa chuẩn: Staff -> AppUser -> AccountChallenge
         var staff = await db.Set<Staff>()
             .FromSqlInterpolated($"SELECT * FROM \"Staff\" WHERE \"StaffId\" = {staffId} FOR UPDATE")
             .FirstOrDefaultAsync(ct)
@@ -230,6 +257,7 @@ public sealed class AccountChallengeRepository(
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
 
+        // Thứ tự khóa chuẩn: Customer -> AccountChallenge
         var customer = await db.Set<Customer>()
             .FromSqlInterpolated($"SELECT * FROM \"Customer\" WHERE \"CustomerId\" = {customerId} FOR UPDATE")
             .FirstOrDefaultAsync(ct)
@@ -300,22 +328,67 @@ public sealed class AccountChallengeRepository(
         var phoneDigest = ComputePhoneDigest(normalizedUserName);
         var now = DateTimeOffset.UtcNow;
 
+        // Đọc metadata challenge mới nhất KHÔNG khóa để biết CustomerId/StaffId/UserId cần khóa trước.
+        var candidate = await Challenges.AsNoTracking()
+            .Where(c => c.PhoneDigest == phoneDigest
+                        && c.SubjectType == subjectType
+                        && c.Purpose == purpose
+                        && c.ConsumedAt == null
+                        && c.RevokedAt == null)
+            .OrderByDescending(c => c.CreatedAt)
+            .Select(c => new { c.ChallengeId, c.CustomerId, c.StaffId, c.UserId })
+            .FirstOrDefaultAsync(ct)
+            ?? throw new BusinessException(ErrorCodes.CodeInvalidOrExpired);
+
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
 
+        // Thứ tự khóa chuẩn: Customer / Staff -> AppUser -> AccountChallenge -> RefreshToken
+        Customer? lockedCustomer = null;
+        Staff? lockedStaff = null;
+        AppUser? lockedUser = null;
+
+        if (subjectType == AccountChallengeSubjectType.Customer)
+        {
+            if (candidate.CustomerId is null)
+                throw new BusinessException(ErrorCodes.CodeInvalidOrExpired);
+
+            lockedCustomer = await db.Set<Customer>()
+                .FromSqlInterpolated($"SELECT * FROM \"Customer\" WHERE \"CustomerId\" = {candidate.CustomerId.Value} FOR UPDATE")
+                .FirstOrDefaultAsync(ct);
+        }
+        else
+        {
+            if (candidate.StaffId is null)
+                throw new BusinessException(ErrorCodes.CodeInvalidOrExpired);
+
+            lockedStaff = await db.Set<Staff>()
+                .FromSqlInterpolated($"SELECT * FROM \"Staff\" WHERE \"StaffId\" = {candidate.StaffId.Value} FOR UPDATE")
+                .FirstOrDefaultAsync(ct);
+        }
+
+        if (purpose == AccountChallengePurpose.ResetPassword && candidate.UserId is not null)
+        {
+            lockedUser = await db.Users
+                .FromSqlInterpolated($"SELECT * FROM \"AppUser\" WHERE \"UserId\" = {candidate.UserId.Value} FOR UPDATE")
+                .FirstOrDefaultAsync(ct);
+        }
+
+        // Sau khi giữ khóa đích theo thứ tự chuẩn, mới khóa đúng dòng AccountChallenge và kiểm tra lại trạng thái.
         var challenge = await Challenges
             .FromSqlInterpolated($@"
                 SELECT * FROM ""AccountChallenge""
-                WHERE ""PhoneDigest"" = {phoneDigest}
-                  AND ""SubjectType"" = {subjectType.ToString()}
-                  AND ""Purpose"" = {purpose.ToString()}
+                WHERE ""ChallengeId"" = {candidate.ChallengeId}
                   AND ""ConsumedAt"" IS NULL
                   AND ""RevokedAt"" IS NULL
-                ORDER BY ""CreatedAt"" DESC
-                LIMIT 1
                 FOR UPDATE")
             .FirstOrDefaultAsync(ct);
 
-        if (challenge is null || challenge.ExpiresAt <= now || challenge.FailedAttempts >= options.MaxFailedAttempts)
+        if (challenge is null
+            || challenge.PhoneDigest != phoneDigest
+            || challenge.SubjectType != subjectType
+            || challenge.Purpose != purpose
+            || challenge.ExpiresAt <= now
+            || challenge.FailedAttempts >= options.MaxFailedAttempts)
         {
             if (challenge is not null && challenge.ExpiresAt <= now && challenge.RevokedAt is null)
             {
@@ -344,14 +417,14 @@ public sealed class AccountChallengeRepository(
 
         if (purpose == AccountChallengePurpose.ResetPassword)
         {
-            await CompleteResetPasswordAsync(challenge, normalizedUserName, newPassword, now, ct);
+            await CompleteResetPasswordAsync(challenge, lockedCustomer, lockedStaff, lockedUser, normalizedUserName, newPassword, now, ct);
             await transaction.CommitAsync(ct);
             return;
         }
 
         try
         {
-            await CompleteActivationAsync(challenge, normalizedUserName, newPassword, now, ct);
+            await CompleteActivationAsync(challenge, lockedCustomer, normalizedUserName, newPassword, now, ct);
             await transaction.CommitAsync(ct);
         }
         catch (DbUpdateException ex) when (IsUniqueViolation(ex))
@@ -382,20 +455,19 @@ public sealed class AccountChallengeRepository(
 
     private async Task CompleteResetPasswordAsync(
         AccountChallenge challenge,
+        Customer? customer,
+        Staff? staff,
+        AppUser? user,
         string normalizedUserName,
         string newPassword,
         DateTimeOffset now,
         CancellationToken ct)
     {
-        if (challenge.UserId is null || challenge.SessionVersion is null)
-            throw new BusinessException(ErrorCodes.CodeInvalidOrExpired);
-
-        var user = await db.Users
-            .FromSqlInterpolated($"SELECT * FROM \"AppUser\" WHERE \"UserId\" = {challenge.UserId.Value} FOR UPDATE")
-            .FirstOrDefaultAsync(ct);
-
-        if (user is null
+        if (challenge.UserId is null
+            || challenge.SessionVersion is null
+            || user is null
             || !user.IsActive
+            || user.Id != challenge.UserId.Value
             || user.SessionVersion != challenge.SessionVersion.Value
             || !string.Equals(PhoneNumber.Normalize(user.UserName), normalizedUserName, StringComparison.Ordinal))
         {
@@ -404,9 +476,8 @@ public sealed class AccountChallengeRepository(
 
         if (challenge.SubjectType == AccountChallengeSubjectType.Customer)
         {
-            var customer = await db.Set<Customer>().AsNoTracking()
-                .FirstOrDefaultAsync(c => c.CustomerId == challenge.CustomerId, ct);
             if (customer is null
+                || customer.CustomerId != challenge.CustomerId
                 || customer.UserId != user.Id
                 || user.Role != UserRole.Customer
                 || !string.Equals(PhoneNumber.Normalize(customer.Phone), normalizedUserName, StringComparison.Ordinal))
@@ -416,9 +487,8 @@ public sealed class AccountChallengeRepository(
         }
         else
         {
-            var staff = await db.Set<Staff>().AsNoTracking()
-                .FirstOrDefaultAsync(s => s.StaffId == challenge.StaffId, ct);
             if (staff is null
+                || staff.StaffId != challenge.StaffId
                 || staff.UserId != user.Id
                 || user.Role != UserRole.Staff
                 || staff.StaffRole is not (StaffRole.Receptionist or StaffRole.SpaStaff))
@@ -441,8 +511,8 @@ public sealed class AccountChallengeRepository(
         challenge.ConsumedAt = now;
         await db.SaveChangesAsync(ct);
 
-        await RevokeAllRefreshTokensAsync(user.Id, now, ct);
         await RevokePendingForUserInternalAsync(user.Id, now, ct);
+        await RevokeAllRefreshTokensAsync(user.Id, now, ct);
 
         audit.Log(new AccountAuditEntry(
             "PasswordResetCompleted",
@@ -455,19 +525,16 @@ public sealed class AccountChallengeRepository(
 
     private async Task CompleteActivationAsync(
         AccountChallenge challenge,
+        Customer? customer,
         string normalizedUserName,
         string newPassword,
         DateTimeOffset now,
         CancellationToken ct)
     {
-        if (challenge.SubjectType != AccountChallengeSubjectType.Customer || challenge.CustomerId is null)
-            throw new BusinessException(ErrorCodes.CodeInvalidOrExpired);
-
-        var customer = await db.Set<Customer>()
-            .FromSqlInterpolated($"SELECT * FROM \"Customer\" WHERE \"CustomerId\" = {challenge.CustomerId.Value} FOR UPDATE")
-            .FirstOrDefaultAsync(ct);
-
-        if (customer is null
+        if (challenge.SubjectType != AccountChallengeSubjectType.Customer
+            || challenge.CustomerId is null
+            || customer is null
+            || customer.CustomerId != challenge.CustomerId.Value
             || customer.UserId is not null
             || !string.Equals(PhoneNumber.Normalize(customer.Phone), normalizedUserName, StringComparison.Ordinal))
         {
