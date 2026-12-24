@@ -147,8 +147,8 @@ export async function expireSession() {
 
 export async function clearSessionOnly() {
   beginClearingSession();
-  broadcastSessionEvent("password-changed");
   await clearLocalSession();
+  broadcastSessionEvent("password-changed");
 }
 
 // Interceptor chạy sau interceptor chuẩn hóa lỗi của client.ts nên nhận ApiError; cấu hình gốc nằm ở `cause`.

@@ -33,11 +33,13 @@ export function CustomerDirectoryScreen() {
   }, [state]);
 
   useEffect(() => {
+    if (state.search === debouncedSearch) return;
     const timer = window.setTimeout(() => {
       setDebouncedSearch(state.search);
+      setState((current) => (current.page === 1 ? current : { ...current, page: 1 }));
     }, SEARCH_DEBOUNCE_MS);
     return () => window.clearTimeout(timer);
-  }, [state.search]);
+  }, [state.search, debouncedSearch]);
 
   const queryParams = useMemo(
     () => toDirectoryQueryParams({ ...state, search: debouncedSearch }, CUSTOMER_DIRECTORY_PAGE_SIZE),
@@ -61,7 +63,7 @@ export function CustomerDirectoryScreen() {
   const hasFilters = hasActiveDirectoryFilters({ ...state, search: debouncedSearch });
 
   function handleSearchChange(value: string) {
-    setState((current) => ({ ...current, search: value, page: 1 }));
+    setState((current) => ({ ...current, search: value }));
   }
 
   function handleAccountStatusChange(value: AccountStatusFilter) {

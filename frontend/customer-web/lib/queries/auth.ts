@@ -12,7 +12,7 @@ import type {
   LoginRequest,
   RegisterRequest,
 } from "@/lib/api/types";
-import { broadcastSessionEvent, clearAccessToken, setAccessToken } from "@/lib/auth/session";
+import { beginClearingSession, broadcastSessionEvent, setAccessToken } from "@/lib/auth/session";
 import { ROUTES } from "@/lib/routes";
 import { meKeys } from "./me";
 
@@ -33,10 +33,10 @@ export function useLogin() {
 
 export function useLogout() {
   return useMutation({
-    mutationFn: () => {
-      clearAccessToken();
+    mutationFn: async () => {
+      beginClearingSession();
+      await logoutSession();
       broadcastSessionEvent("logout");
-      return logoutSession();
     },
     // Dù thành công hay lỗi đều tải hẳn trang đăng nhập để xóa access token và bộ đệm (cookie đã bị route handler xóa).
     onSettled: () => {

@@ -210,7 +210,6 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     isClearingSession = true;
     setSessionHandlers(null);
     storeAccessToken(null);
-    broadcastStaffSessionEvent("logout");
     try {
       await requestLogout();
     } catch (failure) {
@@ -223,6 +222,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       isClearingSession = false;
       return;
     }
+    broadcastStaffSessionEvent("logout");
     queryClient.clear();
     leaveSession({ expired: false });
   }, [queryClient]);
@@ -231,10 +231,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     isClearingSession = true;
     setSessionHandlers(null);
     storeAccessToken(null);
+    await requestClearSession();
+    broadcastStaffSessionEvent("password-changed");
     await queryClient.cancelQueries();
     queryClient.clear();
-    broadcastStaffSessionEvent("password-changed");
-    await requestClearSession();
     leaveSession({ expired: false, reason: LOGIN_REASON_PASSWORD_CHANGED });
   }, [queryClient]);
 

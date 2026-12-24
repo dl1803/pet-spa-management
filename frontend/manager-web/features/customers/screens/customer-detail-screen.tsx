@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { ErrorAlert } from "@/components/feedback/error-alert";
 import { ForbiddenState } from "@/components/feedback/forbidden-state";
 import { useToast } from "@/components/feedback/toast";
@@ -14,6 +15,7 @@ import { IssueCodeDialog } from "@/features/account-actions/components/issue-cod
 import { isForbiddenError, toApiError } from "@/lib/api/errors";
 import { formatDate, formatPhone, formatTime } from "@/lib/format";
 import {
+  customerKeys,
   useActivateCustomer,
   useCustomerDetail,
   useDeactivateCustomer,
@@ -31,8 +33,12 @@ import { UnlockBookingDialog } from "../components/unlock-booking-dialog";
 type DialogState = "activation" | "reset-password" | "deactivate" | "activate" | "unlock-booking" | null;
 
 export function CustomerDetailScreen({ customerId }: { customerId: string }) {
+  const queryClient = useQueryClient();
   const { showError, showSuccess } = useToast();
   const detailQuery = useCustomerDetail(customerId);
+  const refreshCustomerData = () => {
+    void queryClient.invalidateQueries({ queryKey: customerKeys.all, refetchType: "all" });
+  };
   const deactivateCustomer = useDeactivateCustomer();
   const activateCustomer = useActivateCustomer();
   const unlockBooking = useUnlockBooking();
@@ -247,7 +253,7 @@ export function CustomerDetailScreen({ customerId }: { customerId: string }) {
           isReissue={activationCodeIssued}
           onIssue={() => issueActivationCode.mutateAsync(customer.customerId)}
           onIssued={() => setActivationIssuedForId(customer.customerId)}
-          onRefreshTarget={() => void detailQuery.refetch()}
+          onRefreshTarget={refreshCustomerData}
           onClose={() => setDialog(null)}
         />
       )}
@@ -259,7 +265,7 @@ export function CustomerDetailScreen({ customerId }: { customerId: string }) {
           phone={customer.phone}
           accountTypeLabel="Khách hàng"
           onIssue={() => issueResetCode.mutateAsync(customer.customerId)}
-          onRefreshTarget={() => void detailQuery.refetch()}
+          onRefreshTarget={refreshCustomerData}
           onClose={() => setDialog(null)}
         />
       )}

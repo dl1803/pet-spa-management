@@ -56,6 +56,8 @@ export function ChangePasswordCard() {
     try {
       await clearSessionOnly();
       setNeedsClearRetry(false);
+      await queryClient.cancelQueries();
+      queryClient.clear();
       window.location.replace(LOGIN_AFTER_CHANGE_URL);
     } catch {
       setNeedsClearRetry(true);
@@ -77,8 +79,6 @@ export function ChangePasswordCard() {
       onSuccess: async () => {
         reset(CHANGE_PASSWORD_DEFAULT_VALUES);
         setStatusMessage({ tone: "success", text: CHANGE_PASSWORD_SUCCESS_MESSAGE });
-        await queryClient.cancelQueries();
-        queryClient.clear();
         await finishClearAndRedirect();
       },
       onError: (failure) => {

@@ -85,14 +85,6 @@ export function IssueCodeDialog({
     return () => window.clearInterval(timer);
   }, [issued, expired]);
 
-  // Xóa mã khỏi bộ nhớ component khi đóng hoặc unmount.
-  useEffect(() => {
-    return () => {
-      setIssued(null);
-      setShowCode(false);
-    };
-  }, []);
-
   function handleSafeClose() {
     if (isIssuing) return;
     setIssued(null);
@@ -121,6 +113,11 @@ export function IssueCodeDialog({
       onIssued?.();
     } catch (error) {
       const state = getIssueCodeErrorState(error);
+      if (state.isUnauthenticated) {
+        setIssued(null);
+        setShowCode(false);
+        setVerified(false);
+      }
       setErrorMessage(state.message);
       if (state.shouldRefreshTarget) onRefreshTarget?.();
     } finally {

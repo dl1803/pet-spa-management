@@ -130,7 +130,7 @@ export function ResetPasswordScreen() {
                     onChange: (event) => {
                       const cleaned = normalizeVerificationCode(event.target.value);
                       if (cleaned !== event.target.value) {
-                        setValue("code", cleaned.slice(0, 8), { shouldValidate: false });
+                        setValue("code", cleaned, { shouldValidate: false });
                       }
                     },
                   })}
