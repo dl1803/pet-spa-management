@@ -220,21 +220,26 @@ public sealed class AccountRepository(
 
         if (accountStatus != CustomerAccountStatus.WalkIn)
         {
-            var broken = await baseQuery
+            var brokenRows = await baseQuery
                 .Where(x => x.Customer.UserId != null && (x.User == null || x.User.Role != UserRole.Customer))
                 .Select(x => new { x.Customer.CustomerId, x.Customer.UserId, Role = x.User != null ? (UserRole?)x.User.Role : null })
-                .FirstOrDefaultAsync(ct);
+                .Take(50)
+                .ToListAsync(ct);
 
-            if (broken is not null)
+            foreach (var broken in brokenRows)
             {
                 logger.LogError(
-                    "Lỗi toàn vẹn liên kết khách hàng: CustomerId={CustomerId}, UserId={UserId}, UserExists={UserExists}, UserRole={UserRole}",
+                    "Lỗi toàn vẹn liên kết khách hàng (đã bỏ qua khỏi danh bạ): CustomerId={CustomerId}, UserId={UserId}, UserExists={UserExists}, UserRole={UserRole}",
                     broken.CustomerId,
                     broken.UserId,
                     broken.Role.HasValue,
                     broken.Role?.ToString() ?? "null");
-                throw new InvalidOperationException("Dữ liệu liên kết tài khoản khách hàng không toàn vẹn.");
             }
+
+            // Loại bản ghi lỗi toàn vẹn khỏi danh bạ và tổng đếm để không làm 500 cả trang; không coi là WalkIn.
+            // Các endpoint chi tiết/thao tác từng bản ghi (C2, B1, B2) vẫn chặn và trả 500.
+            baseQuery = baseQuery.Where(x =>
+                x.Customer.UserId == null || (x.User != null && x.User.Role == UserRole.Customer));
         }
 
         var filtered = accountStatus switch

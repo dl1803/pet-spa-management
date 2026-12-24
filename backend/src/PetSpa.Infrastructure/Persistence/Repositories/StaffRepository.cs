@@ -61,21 +61,25 @@ public sealed class StaffRepository(
                     from u in users.DefaultIfEmpty()
                     select new { Staff = s, User = u };
 
-        var broken = await query
+        var brokenRows = await query
             .Where(x => x.User == null || x.User.Role != UserRole.Staff)
             .Select(x => new { x.Staff.StaffId, x.Staff.UserId, Role = x.User != null ? (UserRole?)x.User.Role : null })
-            .FirstOrDefaultAsync(ct);
+            .Take(50)
+            .ToListAsync(ct);
 
-        if (broken is not null)
+        foreach (var broken in brokenRows)
         {
             logger.LogError(
-                "Lỗi toàn vẹn liên kết nhân viên: StaffId={StaffId}, UserId={UserId}, UserExists={UserExists}, UserRole={UserRole}",
+                "Lỗi toàn vẹn liên kết nhân viên (đã bỏ qua khỏi danh sách): StaffId={StaffId}, UserId={UserId}, UserExists={UserExists}, UserRole={UserRole}",
                 broken.StaffId,
                 broken.UserId,
                 broken.Role.HasValue,
                 broken.Role?.ToString() ?? "null");
-            throw new InvalidOperationException("Dữ liệu liên kết tài khoản nhân viên không toàn vẹn.");
         }
+
+        // Loại bản ghi lỗi toàn vẹn khỏi danh sách và tổng đếm để không làm 500 cả trang.
+        // Các endpoint thao tác từng bản ghi (B3, B4) vẫn chặn và trả 500.
+        query = query.Where(x => x.User != null && x.User.Role == UserRole.Staff);
 
         var total = await query.CountAsync(ct);
         var rows = await query

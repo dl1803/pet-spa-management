@@ -31,21 +31,36 @@ public sealed class AccountAuditLogger(
             traceId ?? "none",
             now);
 
-        using var scope = scopeFactory.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        db.Set<AccountAuditLog>().Add(new AccountAuditLog
+        try
         {
-            AuditLogId = Guid.NewGuid(),
-            Action = Truncate(entry.Action, 100)!,
-            ActorUserId = entry.ActorUserId,
-            TargetType = Truncate(entry.TargetType, 50)!,
-            TargetId = entry.TargetId,
-            PreviousState = Truncate(entry.PreviousState, 200),
-            NewState = Truncate(entry.NewState, 200),
-            TraceId = Truncate(traceId, 100),
-            CreatedAt = now,
-        });
-        db.SaveChanges();
+            using var scope = scopeFactory.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            db.Set<AccountAuditLog>().Add(new AccountAuditLog
+            {
+                AuditLogId = Guid.NewGuid(),
+                Action = Truncate(entry.Action, 100)!,
+                ActorUserId = entry.ActorUserId,
+                TargetType = Truncate(entry.TargetType, 50)!,
+                TargetId = entry.TargetId,
+                PreviousState = Truncate(entry.PreviousState, 200),
+                NewState = Truncate(entry.NewState, 200),
+                TraceId = Truncate(traceId, 100),
+                CreatedAt = now,
+            });
+            db.SaveChanges();
+        }
+        catch (Exception ex)
+        {
+            // DB audit là best-effort sau khi giao dịch chính đã commit; không làm API trả 500 vì lỗi bảng audit.
+            logger.LogError(
+                ex,
+                "Không thể lưu nhật ký tài khoản vào CSDL: Action={Action}, ActorUserId={ActorUserId}, TargetType={TargetType}, TargetId={TargetId}, TraceId={TraceId}",
+                entry.Action,
+                entry.ActorUserId?.ToString() ?? "anonymous",
+                entry.TargetType,
+                entry.TargetId,
+                traceId ?? "none");
+        }
     }
 
     private string? ResolveTraceId()

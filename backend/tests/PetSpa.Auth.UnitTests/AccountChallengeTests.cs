@@ -2,6 +2,8 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using PetSpa.Api.Dtos;
 using PetSpa.Api.Middleware;
@@ -253,6 +255,40 @@ public sealed class AccountChallengeTests
 
         Assert.NotEqual(keyD, keyDifferentAction);
         Assert.NotEqual(keyD, keyDifferentTarget);
+    }
+
+    [Fact]
+    public void AccountAuditLogger_DoesNotThrowWhenDatabaseSaveFails_AndLogsError()
+    {
+        var services = new ServiceCollection();
+        services.AddDbContext<AppDbContext>(o =>
+            o.UseNpgsql("Host=127.0.0.1;Port=1;Database=missing;Username=x;Password=y;Timeout=1"));
+        using var provider = services.BuildServiceProvider();
+
+        var logger = new CapturingLogger<AccountAuditLogger>();
+        var auditLogger = new AccountAuditLogger(
+            logger,
+            provider.GetRequiredService<IServiceScopeFactory>(),
+            new HttpContextAccessor());
+
+        var entry = new AccountAuditEntry(
+            "CustomerDeactivated", Guid.NewGuid(), "Customer", Guid.NewGuid(), "Active,sv=0", "Disabled,sv=1");
+
+        var ex = Record.Exception(() => auditLogger.Log(entry));
+
+        Assert.Null(ex);
+        Assert.Contains(logger.Levels, l => l == LogLevel.Information);
+        Assert.Contains(logger.Levels, l => l == LogLevel.Error);
+    }
+
+    private sealed class CapturingLogger<T> : ILogger<T>
+    {
+        public List<LogLevel> Levels { get; } = [];
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => true;
+        public void Log<TState>(
+            LogLevel logLevel, EventId eventId, TState state, Exception? exception,
+            Func<TState, Exception?, string> formatter) => Levels.Add(logLevel);
     }
 
     private sealed class FakeAccountChallengeRepository : IAccountChallengeRepository
