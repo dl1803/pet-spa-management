@@ -170,7 +170,7 @@ export function HeaderNav({ pathname, role, accountName, pending = false, unread
               <>
                 <AccountAvatar />
                 <span className="flex flex-col items-start text-left leading-[15px] max-[860px]:sr-only">
-                  <span className="max-w-[14ch] truncate">{accountName?.trim() || "Tài khoản"}</span>
+                  <span className={role === "SpaStaff" ? "max-w-[26ch] truncate" : "max-w-[14ch] truncate"}>{accountName?.trim() || "Tài khoản"}</span>
                   <small className="text-[11px] font-medium opacity-80">{STAFF_ROLE_LABELS[role]}</small>
                 </span>
                 <Icon name="chev-d" className="size-4 opacity-80" />

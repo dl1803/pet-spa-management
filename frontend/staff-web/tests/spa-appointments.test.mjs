@@ -256,7 +256,7 @@ test("12. AppointmentTicketView: hiển thị yêu cầu chờ từ API không c
   assert.ok(!htmlNoPending.includes("Chờ khách xác nhận chi phí mới"));
 });
 
-test("13. AppointmentTicketView: upcoming hiển thị nhãn ngày, không có Mở, Xem, hàng nhãn", () => {
+test("13. AppointmentTicketView: upcoming hiển thị nhãn ngày và liên kết Xem, không có Mở hay hàng nhãn", () => {
   const appt = makeAppointment({
     appointmentId: "a-up",
     status: "Confirmed",
@@ -277,7 +277,8 @@ test("13. AppointmentTicketView: upcoming hiển thị nhãn ngày, không có M
   assert.ok(html.includes("nhóm Nhỏ"));
   assert.ok(!html.includes("hồ sơ nhóm Nhỏ"));
   assert.ok(!html.includes(">Mở<"));
-  assert.ok(!html.includes(">Xem<"));
+  assert.ok(html.includes(">Xem<"));
+  assert.ok(html.includes('href="/lich-hen/a-up"'));
   assert.ok(!html.includes("Chờ lễ tân tiếp nhận"));
 });
 
