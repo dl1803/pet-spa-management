@@ -94,7 +94,7 @@ export function ServiceCatalogScreen() {
       ) : query.data && (
         <Card>
           {applicable.length ? <ServiceCatalogTable services={applicable} species={species} /> : (
-            <EmptyState icon="list" title="Chưa có dịch vụ cho loài này" description="Chọn loài khác để xem bảng giá." />
+            <EmptyState icon="scissors" title="Chưa có dịch vụ cho loài này" description="Chọn loài khác để xem bảng giá." />
           )}
         </Card>
       )}

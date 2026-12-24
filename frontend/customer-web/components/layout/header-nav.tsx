@@ -30,7 +30,7 @@ export function HeaderNav({ pathname }: { pathname: string | null }) {
           aria-current={pathname === ROUTES.home ? "page" : undefined}
           className={`${navItemClass} ${pathname === ROUTES.home ? navItemActiveClass : ""}`}
         >
-          <Icon name="clipboard" />
+          <Icon name="scissors" />
           <span>Dịch vụ</span>
         </Link>
         <Link
@@ -72,7 +72,7 @@ export function HeaderNav({ pathname }: { pathname: string | null }) {
           aria-current={isUnder(pathname, ROUTES.appointments) ? "page" : undefined}
           className={`${navItemClass} ${isUnder(pathname, ROUTES.appointments) ? navItemActiveClass : ""}`}
         >
-          <Icon name="note" />
+          <Icon name="calendar" />
           <span>Lịch hẹn</span>
         </Link>
       </nav>
@@ -101,7 +101,7 @@ export function HeaderNav({ pathname }: { pathname: string | null }) {
             Lịch sử dịch vụ
           </Link>
           <div className="mx-1 my-1.5 h-px bg-line" />
-          <button type="button" onClick={() => logout()} disabled={isLoggingOut} className={dropdownItemClass}>
+          <button type="button" onClick={() => logout()} disabled={isLoggingOut} className={`${dropdownItemClass} text-danger! hover:bg-danger-50!`}>
             <Icon name="logout" />
             Đăng xuất
           </button>

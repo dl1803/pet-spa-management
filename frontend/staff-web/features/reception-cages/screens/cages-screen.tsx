@@ -93,7 +93,7 @@ export function CagesScreen() {
         <Button variant="secondary" onClick={() => void inStayQuery.refetch()}>Thử tải lại lịch trả</Button></div>}
       {visibleCages.length === 0 ? (
         <Card>
-          <EmptyState icon="grid" title="Không có chuồng phù hợp" description="Thử đổi bộ lọc loài, nhóm kích cỡ hoặc tình trạng." />
+          <EmptyState icon="kennel" title="Không có chuồng phù hợp" description="Thử đổi bộ lọc loài, nhóm kích cỡ hoặc tình trạng." />
         </Card>
       ) : (
         <ul className="grid grid-cols-[repeat(auto-fill,minmax(230px,1fr))] gap-3.5">

@@ -31,10 +31,10 @@ export function KpiSummary({ snapshot, issues = {} }: { snapshot: DashboardSnaps
         href={withQuery(ROUTES.appointments, { type: "Spa", date: snapshot.spaDateKey ?? getStoreDateKey(snapshot.now) })}
         label={`Lịch spa hôm nay: ${kpis.spaToday.total}. Mở danh sách lịch spa trong ngày`}
       >
-        <KpiTile icon="droplet" label="Lịch spa hôm nay" value={String(kpis.spaToday.total)} caption={kpis.spaToday.caption} />
+        <KpiTile icon="calendar" label="Lịch spa hôm nay" value={String(kpis.spaToday.total)} caption={kpis.spaToday.caption} />
       </TileLink>}
       {issues.cages ? <SectionFeedback label="Chuồng đang chứa" issue={issues.cages} /> : <TileLink href={ROUTES.cages} label={`Chuồng đang chứa: ${kpis.cages.occupied} trên ${kpis.cages.active}. Mở trang chuồng và giá`}>
-        <KpiTile icon="grid" label="Chuồng đang chứa" value={`${kpis.cages.occupied} / ${kpis.cages.active}`} caption={kpis.cages.caption} />
+        <KpiTile icon="kennel" label="Chuồng đang chứa" value={`${kpis.cages.occupied} / ${kpis.cages.active}`} caption={kpis.cages.caption} />
       </TileLink>}
       {issues.unpaid ? <SectionFeedback label="Khoản chưa thanh toán" issue={issues.unpaid} /> : <TileLink href={ROUTES.payments} label={`Khoản chưa thanh toán: ${kpis.unpaid.count}, ${formatMoney(kpis.unpaid.total)}. Mở trang thanh toán`}>
         <KpiTile icon="wallet" label="Khoản chưa thanh toán" value={String(kpis.unpaid.count)}

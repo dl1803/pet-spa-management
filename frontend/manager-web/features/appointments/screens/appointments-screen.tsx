@@ -111,7 +111,7 @@ export function AppointmentsScreen() {
         <>
           {data.items.length === 0 ? (
             <EmptyState
-              icon="list"
+              icon="calendar"
               title={isFiltered ? "Không có lịch hẹn khớp bộ lọc" : "Chưa có lịch hẹn"}
               description={isFiltered ? "Đổi hoặc bỏ bộ lọc để xem các lịch hẹn khác." : "Lịch spa và lưu trú sẽ xuất hiện sau khi được đặt."}
             />

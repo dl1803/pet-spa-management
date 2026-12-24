@@ -27,10 +27,10 @@ const NAV_ITEMS: MenuItem[] = [
   { href: ROUTES.checkOut, label: "Trả thú cưng", icon: "handover", roles: RECEPTIONIST_ONLY },
   { href: ROUTES.customers, label: "Khách hàng", icon: "users", roles: RECEPTIONIST_ONLY },
   { href: ROUTES.booking, label: "Đặt lịch thay", icon: "calendar-plus", roles: RECEPTIONIST_ONLY },
-  { href: ROUTES.cages, label: "Chuồng", icon: "grid", roles: RECEPTIONIST_ONLY },
+  { href: ROUTES.cages, label: "Chuồng", icon: "kennel", roles: RECEPTIONIST_ONLY },
   { href: ROUTES.payments, label: "Thanh toán", icon: "wallet", roles: RECEPTIONIST_ONLY },
   { href: ROUTES.workHistory, label: "Lịch sử công việc", icon: "history", roles: SPA_STAFF_ONLY },
-  { href: ROUTES.services, label: "Dịch vụ", icon: "list", roles: SPA_STAFF_ONLY },
+  { href: ROUTES.services, label: "Dịch vụ", icon: "scissors", roles: SPA_STAFF_ONLY },
 ];
 
 const NOTIFICATION_ITEM: MenuItem = {
@@ -42,7 +42,7 @@ const NOTIFICATION_ITEM: MenuItem = {
 
 const ACCOUNT_ITEMS: MenuItem[] = [
   { href: ROUTES.profile, label: "Hồ sơ cá nhân", icon: "user", roles: ALL_ROLES },
-  { href: ROUTES.services, label: "Danh mục dịch vụ", icon: "list", roles: RECEPTIONIST_ONLY },
+  { href: ROUTES.services, label: "Danh mục dịch vụ", icon: "scissors", roles: RECEPTIONIST_ONLY },
 ];
 
 function canSee(item: MenuItem, role: StaffRole | null) {
@@ -186,7 +186,7 @@ export function HeaderNav({ pathname, role, accountName, pending = false, unread
             ))}
             <div className="mx-1 my-1.5 h-px bg-line" />
             {onLogout ? (
-              <button type="button" onClick={onLogout} className={dropdownItemClass}>
+              <button type="button" onClick={onLogout} className={`${dropdownItemClass} text-danger! hover:bg-danger-50!`}>
                 <Icon name="logout" />
                 Đăng xuất
               </button>

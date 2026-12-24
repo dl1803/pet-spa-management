@@ -78,6 +78,16 @@ const ICON_PATHS = {
       <path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
     </>
   ),
+  kennel: (
+    <>
+      <path d="m2 10 10-8 10 8M4 9v12h16V9" />
+      <path d="M9 21v-6a3 3 0 0 1 6 0v6M11 8h2" />
+    </>
+  ),
+  clock: (<>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 7v5l3 2" />
+  </>),
   calendar: (
     <>
       <rect x="3" y="4" width="18" height="18" rx="2" />

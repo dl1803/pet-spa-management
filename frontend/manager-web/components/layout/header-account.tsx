@@ -15,7 +15,7 @@ export function HeaderAccount() {
         <span className="grid size-8 shrink-0 place-items-center rounded-full bg-mist text-ink">
           <Icon name="user" />
         </span>
-        <div className="max-w-32 text-[13px] leading-4 max-sm:sr-only min-[980px]:max-[1120px]:sr-only">
+        <div className="max-w-32 text-[13px] leading-4 max-sm:sr-only xl:max-[1440px]:sr-only">
           <span className="block truncate font-semibold">{me?.userName ?? "Tài khoản quản lý"}</span>
           <span className="block text-xs text-muted">{subtitle}</span>
         </div>
@@ -26,7 +26,7 @@ export function HeaderAccount() {
         onClick={() => void signOut()}
         aria-label="Đăng xuất"
         title="Đăng xuất"
-        className="grid size-11 cursor-pointer place-items-center rounded-full text-muted hover:bg-mist hover:text-ink disabled:cursor-not-allowed disabled:hover:bg-transparent"
+        className="grid size-11 cursor-pointer place-items-center rounded-full text-danger hover:bg-danger-50 disabled:cursor-not-allowed disabled:hover:bg-transparent"
       >
         <Icon name="logout" />
       </button>

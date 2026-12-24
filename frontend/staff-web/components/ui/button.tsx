@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ButtonHTMLAttributes, ComponentProps, ReactNode } from "react";
 
 type ButtonStyleProps = {
-  variant?: "primary" | "secondary" | "ghost";
+  variant?: "primary" | "secondary" | "ghost" | "danger" | "danger-solid";
   size?: "sm" | "md" | "lg";
   block?: boolean;
 };
@@ -13,6 +13,8 @@ const baseClass =
 const variantClass = {
   primary: "border-transparent bg-action text-white not-disabled:hover:bg-lagoon-700",
   secondary: "border-control bg-white text-ink not-disabled:hover:bg-mist",
+  danger: "border-danger bg-white text-danger not-disabled:hover:bg-danger-50",
+  "danger-solid": "border-transparent bg-danger text-white not-disabled:hover:bg-danger/90",
   ghost: "border-transparent bg-transparent text-ink not-disabled:hover:bg-line-soft",
 } as const;
 

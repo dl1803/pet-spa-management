@@ -103,11 +103,11 @@
 
 @layer base {
   html {
-    scroll-padding-top: 68px;
+    scroll-padding-top: 76px;
   }
 
-  @media (width < 980px) {
-    html { scroll-padding-top: 120px; }
+  @media (width < 1280px) {
+    html { scroll-padding-top: 128px; }
   }
 
   body {

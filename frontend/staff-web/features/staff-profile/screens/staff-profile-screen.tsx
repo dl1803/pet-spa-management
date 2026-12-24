@@ -94,7 +94,7 @@ export function StaffProfileScreen() {
               </div>
             </div>
             <div className="mt-4 border-t border-line-soft pt-4">
-              <Button variant="secondary" disabled={isSubmitting} onClick={() => void signOut()}>
+              <Button variant="danger" disabled={isSubmitting} onClick={() => void signOut()}>
                 <Icon name="logout" /> Đăng xuất
               </Button>
             </div>

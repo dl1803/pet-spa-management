@@ -36,7 +36,7 @@ export function CageTable({
     return (
       <Card>
         <EmptyState
-          icon="grid"
+          icon="kennel"
           title="Chưa có chuồng nào"
           description="Thêm chuồng đầu tiên để cửa hàng nhận lịch lưu trú."
         />
@@ -102,7 +102,7 @@ export function CageTable({
                       )}
                       {cage.isActive && !cage.occupant && (
                         <Button
-                          variant="ghost"
+                          variant="danger"
                           size="sm"
                           disabled={isChangingStatus}
                           aria-busy={pendingCageId === cage.cageId ? "true" : undefined}

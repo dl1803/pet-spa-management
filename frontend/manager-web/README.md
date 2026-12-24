@@ -14,7 +14,7 @@ Mở http://localhost:3002. Cần backend đang chạy và tài khoản Quản l
 Sau đăng nhập, trang gốc là màn Tổng quan (dữ liệu mô phỏng).
 Dừng server bằng Ctrl+C trong terminal đã khởi chạy.
 
-Thanh điều hướng nằm trên cùng, có Tổng quan, Lịch hẹn, Chờ xác nhận, Thanh toán và menu Thêm. Dưới 980px, các mục nằm thành hàng ngang dưới logo và tài khoản. Dùng Escape để đóng menu Thêm và trả tiêu điểm về nút mở.
+Thanh điều hướng hiển thị đủ 10 mục từ 768px. Trên điện thoại, bốn mục chính vẫn hiển thị. Sáu mục còn lại nằm trong menu Thêm. Dùng Escape để đóng menu và trả tiêu điểm về nút mở.
 
 - `app/(main)`: layout có thanh điều hướng trên cùng, `SessionGate`, trang Tổng quan và trang chi tiết lịch hẹn `lich-hen/[appointmentId]`.
 - `app/(auth)/dang-nhap`: màn Đăng nhập quản lý, không có khung; `features/auth` chứa form và màn hình.

@@ -67,7 +67,7 @@ export function StaffTable({ staff, onEdit, onDeactivate, isDeactivating = false
                     </Button>
                     {member.isActive && (
                       <Button
-                        variant="ghost"
+                        variant="danger"
                         size="sm"
                         aria-label={`Vô hiệu hóa tài khoản ${member.fullName}`}
                         disabled={isDeactivating}

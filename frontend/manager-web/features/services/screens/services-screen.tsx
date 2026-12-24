@@ -176,6 +176,7 @@ export function ServicesScreen({ initialDrawer = null, initialStopping = null }:
       {/* Hộp thoại xác nhận khi bấm Ngừng cung cấp dịch vụ (MW-06) */}
       {stopping && (
         <ConfirmDialog
+          tone="danger"
           icon="ban"
           title="Ngừng cung cấp dịch vụ này?"
           description="Bạn có thể mở lại bất cứ lúc nào."
