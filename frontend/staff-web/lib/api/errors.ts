@@ -26,6 +26,12 @@ export const ERROR_CODES = [
   "CUSTOMER_NOT_LOCKED",
   "DUPLICATE_CAGE_CODE",
   "COST_CONFIRMATION_EXPIRED",
+  "CURRENT_PASSWORD_INVALID",
+  "PASSWORD_REUSED",
+  "CODE_INVALID_OR_EXPIRED",
+  "ACCOUNT_NOT_LINKED",
+  "ACCOUNT_DISABLED",
+  "ACCOUNT_ALREADY_LINKED",
   "RATE_LIMITED",
 ] as const;
 
@@ -57,6 +63,7 @@ export class ApiError extends Error {
   readonly code: string | null;
   readonly title: string | null;
   readonly detail: string | null;
+  readonly retryAfterSeconds: number | null;
 
   constructor(init: {
     kind: ApiErrorKind;
@@ -64,6 +71,7 @@ export class ApiError extends Error {
     code?: string | null;
     title?: string | null;
     detail?: string | null;
+    retryAfterSeconds?: number | null;
     cause?: unknown;
   }) {
     super(init.detail ?? init.title ?? `ApiError (${init.kind})`, { cause: init.cause });
@@ -73,7 +81,19 @@ export class ApiError extends Error {
     this.code = init.code ?? null;
     this.title = init.title ?? null;
     this.detail = init.detail ?? null;
+    this.retryAfterSeconds = init.retryAfterSeconds ?? null;
   }
+}
+
+export function parseRetryAfterSeconds(headers: unknown): number | null {
+  if (typeof headers !== "object" || headers === null) return null;
+  const record = headers as Record<string, unknown>;
+  const raw = record["retry-after"] ?? record["Retry-After"];
+  if (typeof raw !== "string" && typeof raw !== "number") return null;
+  const trimmed = String(raw).trim();
+  if (!/^[0-9]+$/.test(trimmed)) return null;
+  const seconds = Number(trimmed);
+  return Number.isSafeInteger(seconds) && seconds > 0 ? seconds : null;
 }
 
 export function toApiError(error: unknown): ApiError {
@@ -82,7 +102,8 @@ export function toApiError(error: unknown): ApiError {
   if (isAxiosError(error)) {
     if (!error.response) return new ApiError({ kind: "network", cause: error });
 
-    const { status, data } = error.response;
+    const { status, data, headers } = error.response;
+    const retryAfterSeconds = parseRetryAfterSeconds(headers);
     if (isErrorEnvelope(data)) {
       return new ApiError({
         kind: "http",
@@ -90,10 +111,11 @@ export function toApiError(error: unknown): ApiError {
         code: data.code,
         title: data.title,
         detail: data.detail,
+        retryAfterSeconds,
         cause: error,
       });
     }
-    return new ApiError({ kind: "http", status, cause: error });
+    return new ApiError({ kind: "http", status, retryAfterSeconds, cause: error });
   }
 
   return new ApiError({ kind: "unknown", cause: error });
@@ -102,10 +124,18 @@ export function toApiError(error: unknown): ApiError {
 export const ERROR_MESSAGES = {
   network: "Không kết nối được máy chủ, vui lòng thử lại.",
   server: "Có lỗi xảy ra, vui lòng thử lại sau.",
-  rateLimited: "Bạn đã thử quá nhiều lần. Vui lòng thử lại sau ít phút.",
+  rateLimited: "Bạn đã thử quá nhiều lần. Vui lòng thử lại sau.",
   forbiddenTitle: "Bạn không có quyền xem trang này",
   forbiddenDetail: "Lỗi 403. Trang nằm ngoài phạm vi vai trò của bạn.",
 } as const;
+
+export function getRateLimitMessage(error: unknown): string {
+  const retryAfter = toApiError(error).retryAfterSeconds;
+  if (retryAfter !== null) {
+    return `Bạn đã thử quá nhiều lần. Vui lòng thử lại sau ${retryAfter} giây.`;
+  }
+  return ERROR_MESSAGES.rateLimited;
+}
 
 export function isForbiddenError(error: unknown) {
   const apiError = toApiError(error);
@@ -126,7 +156,7 @@ export function getErrorMessage(error: unknown): string {
   if (apiError.kind === "unknown" || apiError.status === null || apiError.status >= 500) {
     return ERROR_MESSAGES.server;
   }
-  if (isRateLimitedError(apiError)) return ERROR_MESSAGES.rateLimited;
+  if (isRateLimitedError(apiError)) return getRateLimitMessage(apiError);
   if (isForbiddenError(apiError)) return ERROR_MESSAGES.forbiddenTitle;
 
   return apiError.detail?.trim() || apiError.title?.trim() || ERROR_MESSAGES.server;
