@@ -27,6 +27,7 @@ public static class DependencyInjection
         services.AddDbContext<AppDbContext>(o => o.UseNpgsql(connectionString));
 
         services.AddDataProtection();
+        services.AddHttpContextAccessor();
 
         services.AddIdentityCore<AppUser>()
             .AddEntityFrameworkStores<AppDbContext>()
