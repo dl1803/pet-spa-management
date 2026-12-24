@@ -173,6 +173,7 @@ export function ExecutionWorkspace({ data, photoListFailed, todayKey, reloadPhot
             highlighted={startFeedback?.kind === "reason" && startFeedback.highlightBeforePhoto}
           />
           <AfterPhotoCard
+            completed={appointment.status === "Completed"}
             photo={pickLatestPhoto(photos, "After")}
             petName={pet.name}
             todayKey={todayKey}

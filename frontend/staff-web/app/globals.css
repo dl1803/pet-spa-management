@@ -169,3 +169,11 @@
     }
   }
 }
+
+@media screen {
+  .payment-receipt { display: none; }
+}
+
+@media print {
+  body:has(> .payment-receipt) > :not(.payment-receipt) { display: none !important; }
+}

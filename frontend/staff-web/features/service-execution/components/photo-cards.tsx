@@ -66,7 +66,7 @@ export function BeforePhotoCard({ photo, petName, todayKey, canUpload, onUpload,
 }
 
 // SW-11 vùng 4 – Ảnh sau chăm sóc.
-export function AfterPhotoCard({ photo, petName, todayKey, canUpload, onUpload, reloadPhotos, unavailableHint, disabled = false, uploading = null, uploadError = null, highlighted = false }: PhotoCardProps & { unavailableHint?: string }) {
+export function AfterPhotoCard({ photo, petName, todayKey, canUpload, onUpload, reloadPhotos, completed, unavailableHint, disabled = false, uploading = null, uploadError = null, highlighted = false }: PhotoCardProps & { completed?: boolean; unavailableHint?: string }) {
   const preview = usePhotoPreview(photo?.url, reloadPhotos);
 
   return (
@@ -82,6 +82,8 @@ export function AfterPhotoCard({ photo, petName, todayKey, canUpload, onUpload, 
               </>
             ) : canUpload ? (
               <PhotoUpload title="Chụp ảnh sau khi xong mọi dịch vụ" inputId="after-photo" onSelect={onUpload} disabled={disabled} />
+            ) : completed ? (
+              <p className="text-muted">Không có ảnh sau chăm sóc cho lịch đã hoàn tất.</p>
             ) : (
               <PhotoDropZone title="Chưa thể tải ảnh sau" hint={unavailableHint ?? "Tải được khi lịch đang thực hiện."} muted />
             )}

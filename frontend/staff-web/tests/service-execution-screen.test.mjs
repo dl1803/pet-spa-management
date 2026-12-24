@@ -232,8 +232,8 @@ test("màn: trạng thái ngoài Received/InProgress không có thao tác nào",
   assert.match(html, /Hoàn tất/);
   assert.doesNotMatch(html, /Bắt đầu thực hiện/);
   assert.doesNotMatch(html, /<textarea/);
-  assert.match(html, /Chưa thể tải ảnh sau/);
-  assert.doesNotMatch(html, /Hoàn tất lịch hẹn/);
+  assert.match(html, /Không có ảnh sau chăm sóc cho lịch đã hoàn tất/);
+  assert.doesNotMatch(html, /Hoàn tất lịch hẹn|Chưa thể tải ảnh sau/);
 });
 
 test("màn: nút Đổi ảnh chỉ hiện khi đã có ảnh và lịch còn cho tải loại ảnh đó", () => {
