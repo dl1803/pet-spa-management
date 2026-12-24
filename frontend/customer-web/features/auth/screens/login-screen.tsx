@@ -24,7 +24,14 @@ import {
   type LoginFormValues,
 } from "@/features/auth/forms";
 import { useLogin } from "@/lib/queries/auth";
-import { getSafeNextPath, ROUTES, SESSION_EXPIRED_PARAM, SESSION_EXPIRED_VALUE } from "@/lib/routes";
+import {
+  AUTH_NOTICE_PARAM,
+  AUTH_NOTICE_VALUES,
+  getSafeNextPath,
+  ROUTES,
+  SESSION_EXPIRED_PARAM,
+  SESSION_EXPIRED_VALUE,
+} from "@/lib/routes";
 import { validatePasswordRequired } from "@/lib/validation";
 
 export function LoginScreen() {
@@ -33,6 +40,15 @@ export function LoginScreen() {
   const searchParams = useSearchParams();
   const nextPath = getSafeNextPath(searchParams.get("next"));
   const isSessionExpired = searchParams.get(SESSION_EXPIRED_PARAM) === SESSION_EXPIRED_VALUE;
+  const notice = searchParams.get(AUTH_NOTICE_PARAM);
+  const noticeMessage =
+    notice === AUTH_NOTICE_VALUES.passwordChanged
+      ? "Đã đổi mật khẩu. Vui lòng đăng nhập lại."
+      : notice === AUTH_NOTICE_VALUES.passwordReset
+        ? "Đã đặt lại mật khẩu. Hãy đăng nhập bằng mật khẩu mới."
+        : notice === AUTH_NOTICE_VALUES.accountActivated
+          ? "Đã kích hoạt tài khoản. Hãy đăng nhập bằng mật khẩu mới."
+          : null;
   const {
     register,
     handleSubmit,
@@ -60,6 +76,7 @@ export function LoginScreen() {
       <h1 className="text-[clamp(28px,3vw,36px)]">Đăng nhập khách hàng</h1>
       <p className="mt-2 text-muted">Dùng số điện thoại bạn đã đăng ký.</p>
 
+      {noticeMessage && <Alert tone="ok" className="mt-4">{noticeMessage}</Alert>}
       {isSessionExpired && <Alert tone="warn" className="mt-4">{SESSION_EXPIRED_MESSAGE}</Alert>}
       {error !== null &&
         (isWrongWebError(error) ? (
