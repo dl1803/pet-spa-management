@@ -2,7 +2,7 @@ import type { ComponentProps } from "react";
 import { Icon, type IconName } from "@/components/icons";
 
 const controlClass =
-  "w-full rounded-control border border-control bg-white px-3 text-sm text-ink transition-colors " +
+  "w-full rounded-control border border-control bg-white max-sm:text-base px-3 text-sm text-ink transition-colors " +
   "hover:border-lagoon focus:border-lagoon focus:outline-2 focus:outline-offset-1 focus:outline-lagoon " +
   "aria-[invalid=true]:border-danger aria-[invalid=true]:hover:border-danger aria-[invalid=true]:focus:border-danger " +
   "aria-[invalid=true]:focus:outline-danger " +

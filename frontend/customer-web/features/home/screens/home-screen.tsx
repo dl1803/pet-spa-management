@@ -12,19 +12,20 @@ export function HomeScreen() {
   const { data: me } = useMe();
   return (
     <>
-      <div className="relative isolate mb-8 overflow-hidden rounded-panel border border-line bg-oat px-5 py-8 min-[781px]:min-h-60 min-[781px]:px-10 min-[781px]:py-12">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 right-0 -z-10 hidden w-[46%] bg-[url(/petspa-portrait.webp)] bg-cover bg-top [mask-image:linear-gradient(90deg,transparent,black_28%)] min-[781px]:block"
-        />
-        {me?.fullName && <p className="mb-2 font-semibold text-lagoon-700">Chào {me.fullName}</p>}
-        <h1 className="max-w-[23ch] font-display text-[clamp(26px,3.2vw,38px)] leading-[1.14] font-bold">Bé cần tắm, cắt tỉa hay ở lại vài đêm?</h1>
-        <p className="mt-3 max-w-[39ch] text-[15px] leading-relaxed text-muted">Xem giá theo loài và nhóm kích cỡ của bé.</p>
-        <div className="mt-5 flex flex-wrap gap-3">
-          <ButtonLink href={ROUTES.spaBooking}>Đặt lịch spa</ButtonLink>
-          <ButtonLink href={ROUTES.hotelBooking} variant="secondary">Đặt lưu trú</ButtonLink>
+      <section className="-mt-7 mb-10 bg-white [clip-path:inset(0_-100vw)] [box-shadow:0_0_0_100vw_white] max-[980px]:-mt-5">
+        <div className="grid items-center gap-6 py-10 max-md:text-center md:grid-cols-2 lg:py-14">
+          <div className="min-w-0">
+            {me?.fullName && <p className="mb-3 text-[17px] font-medium wrap-anywhere">Chào {me.fullName}</p>}
+            <h1 className="text-[clamp(40px,5vw,72px)] leading-[1.1]">Spa và lưu trú<br />cho thú cưng</h1>
+            <p className="mt-4 text-[17px] text-muted">Xem giá theo loài và kích cỡ của bé.</p>
+            <div className="mt-6 flex flex-wrap gap-3 max-md:justify-center">
+              <ButtonLink href={ROUTES.spaBooking}>Đặt lịch spa</ButtonLink>
+              <ButtonLink href={ROUTES.hotelBooking} variant="secondary">Đặt lưu trú</ButtonLink>
+            </div>
+          </div>
+          <div aria-hidden="true" className="mx-auto aspect-[3/2] w-full bg-[url(/petspa-family.webp)] bg-contain bg-center bg-no-repeat max-md:max-w-[440px]" />
         </div>
-      </div>
+      </section>
       <CurrentAppointment />
       <ServiceCatalogSection />
       <div className="mt-7 grid grid-cols-1 items-start gap-6 min-[1000px]:grid-cols-2">

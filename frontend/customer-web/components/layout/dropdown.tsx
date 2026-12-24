@@ -68,7 +68,7 @@ export function Dropdown({
           setOpen(false);
           if (item.tagName === "BUTTON") buttonRef.current?.focus();
         }}
-        className={`absolute top-[calc(100%+6px)] z-[70] min-w-[220px] max-w-[calc(100vw-24px)] rounded-xl border border-line bg-white p-1.5 shadow-pop ${
+        className={`absolute top-[calc(100%+6px)] z-[70] min-w-[220px] max-w-[calc(100vw-24px)] max-h-[calc(100dvh-140px)] overflow-y-auto rounded-surface border border-line-soft bg-oat p-2 ${
           align === "right" ? "right-0" : "left-0"
         } ${menuClassName ?? ""}`}
       >
@@ -79,5 +79,4 @@ export function Dropdown({
 }
 
 export const dropdownItemClass =
-  "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-[9px] text-left text-sm text-ink hover:bg-mist";
-
+  "flex w-full items-center gap-2.5 min-h-11 rounded-control px-3 py-2.5 text-left text-sm text-ink hover:bg-mist";

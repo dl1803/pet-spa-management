@@ -57,13 +57,9 @@ export function LoginScreen() {
   }
 
   return (
-    <AuthLayout
-      heading="Chào mừng bạn quay lại. Bé nhà mình hôm nay thế nào?"
-      description="Đăng nhập để xem lịch hẹn, xác nhận chi phí khi cần và nhận thông báo từ cửa hàng."
-      species={["Cat", "Dog"]}
-    >
-      <h1>Đăng nhập khách hàng</h1>
-      <p className="mt-1 text-muted">Dùng số điện thoại bạn đã đăng ký.</p>
+    <AuthLayout>
+      <h1 className="text-[clamp(28px,3vw,36px)]">Đăng nhập khách hàng</h1>
+      <p className="mt-2 text-muted">Dùng số điện thoại bạn đã đăng ký.</p>
 
       {isSessionExpired && <Alert tone="warn" className="mt-4">{SESSION_EXPIRED_MESSAGE}</Alert>}
       {error !== null &&
@@ -117,4 +113,3 @@ export function LoginScreen() {
     </AuthLayout>
   );
 }
-
