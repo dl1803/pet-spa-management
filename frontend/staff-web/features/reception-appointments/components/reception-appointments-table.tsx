@@ -8,7 +8,7 @@ import { SPECIES_LABELS } from "@/lib/labels";
 import { ROUTES, withQuery } from "@/lib/routes";
 import { countNights } from "@/lib/time";
 
-const headerClass = "px-4 py-3 text-left text-xs font-semibold text-muted";
+const headerClass = "px-4 py-3 text-xs font-semibold text-muted";
 const HOTEL_EVENT_LABELS = { checkIn: "nhận", checkOut: "trả" } as const;
 
 // Nhân viên (spa) hoặc chuồng (lưu trú). Chưa có thì: lịch Chờ xác nhận hiện "Chờ quản lý xếp", còn lại "—".
@@ -35,7 +35,7 @@ export function ReceptionAppointmentsTable({ rows, dateKey, filter = "all" }: {
   return (
     <div className="overflow-x-auto rounded-panel">
       <table className="w-full border-collapse max-[980px]:block" aria-label="Bảng lịch hẹn">
-        <thead className="bg-oat max-[980px]:sr-only">
+        <thead className="text-left bg-oat max-[980px]:sr-only">
           <tr>
             <th scope="col" className={headerClass}>Giờ</th>
             <th scope="col" className={headerClass}>Thú cưng</th>
@@ -43,7 +43,7 @@ export function ReceptionAppointmentsTable({ rows, dateKey, filter = "all" }: {
             <th scope="col" className={headerClass}>Loại</th>
             <th scope="col" className={headerClass}>Nhân viên / chuồng</th>
             <th scope="col" className={headerClass}>Trạng thái</th>
-            <th scope="col" className={`${headerClass} text-right`}>
+            <th scope="col" className={`${headerClass} text-center`}>
               <span className="sr-only">Thao tác</span>
             </th>
           </tr>
@@ -89,7 +89,7 @@ export function ReceptionAppointmentsTable({ rows, dateKey, filter = "all" }: {
                 <td className="px-4 py-3 max-[980px]:col-span-2">
                   <StatusBadge status={status} />
                 </td>
-                <td className="px-4 py-3 text-right max-[980px]:col-span-2 max-[980px]:flex max-[980px]:flex-wrap max-[980px]:gap-2">
+                <td className="px-4 py-3 text-center max-[980px]:col-span-2 max-[980px]:flex max-[980px]:flex-wrap max-[980px]:justify-center max-[980px]:gap-2">
                   {canCheckIn && (
                     <ButtonLink
                       href={withQuery(ROUTES.checkIn, { appointmentId })}

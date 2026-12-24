@@ -70,15 +70,15 @@ function WeeklySchedule({ week }: { week: string }) {
               <caption className="p-3 text-left text-xs text-muted">Ca làm theo tuần · Giờ cửa hàng (UTC+7)</caption>
               <thead className="bg-oat"><tr>
                 <th scope="col" className="p-3">Nhân viên spa</th>
-                {days.map((day, index) => <th scope="col" key={day} className="p-2">{weekdays[index]}<br />{formatShortDate(day)}</th>)}
+                {days.map((day, index) => <th scope="col" key={day} className="p-2 text-center">{weekdays[index]}<br />{formatShortDate(day)}</th>)}
               </tr></thead>
               <tbody>{staff.data.map((member) => (
                 <tr key={member.staffId} className="border-t border-line-soft">
                   <th scope="row" className="p-3">{member.fullName}</th>
                   {days.map((day) => {
                     const assigned = shiftsByStaffDay.get(member.staffId + "/" + day) ?? [];
-                    return <td key={day} className="p-2">{assigned.length === 0 ? "—" : assigned.map((shift) => (
-                      <button key={shift.shiftId} type="button" disabled={saving} aria-label={`Sửa ca ${member.fullName}, ${formatDate(shift.shiftStart)}, ${formatTimeRange(shift.shiftStart, shift.shiftEnd)}`} className="my-1 block rounded-control bg-lagoon-50 px-2 py-1 text-lagoon-800" onClick={() => setEditing(shift)}>
+                    return <td key={day} className="p-2 text-center">{assigned.length === 0 ? "—" : assigned.map((shift) => (
+                      <button key={shift.shiftId} type="button" disabled={saving} aria-label={`Sửa ca ${member.fullName}, ${formatDate(shift.shiftStart)}, ${formatTimeRange(shift.shiftStart, shift.shiftEnd)}`} className="mx-auto my-1 block rounded-control bg-lagoon-50 px-2 py-1 text-lagoon-800" onClick={() => setEditing(shift)}>
                         {getStoreDateKey(shift.shiftStart) !== day && formatShortDate(shift.shiftStart) + " · "}{formatTimeRange(shift.shiftStart, shift.shiftEnd)}
                         {getStoreDateKey(shift.shiftEnd) !== day && " (" + formatShortDate(shift.shiftEnd) + ")"}
                       </button>

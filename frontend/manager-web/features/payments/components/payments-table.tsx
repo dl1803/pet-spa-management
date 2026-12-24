@@ -13,21 +13,21 @@ type PaymentsTableProps = {
   onRecord: (row: PaymentRow) => void;
 };
 
-const headerClass = "px-4 py-3 text-left text-xs font-semibold text-muted";
+const headerClass = "px-4 py-3 text-xs font-semibold text-muted";
 
 // MW-10 vùng 3 – Bảng khoản thanh toán (UI-Screens.md). Số tiền và trạng thái lấy nguyên từ server (`amount`, `status`).
 export function PaymentsTable({ rows, confirmedStays, onRecord }: PaymentsTableProps) {
   return (
     <div className="relative overflow-x-auto" role="region" aria-label="Bảng thanh toán" tabIndex={0}>
       <table className="w-full min-w-[820px] border-collapse">
-        <thead className="bg-oat">
+        <thead className="text-left bg-oat">
           <tr>
             <th scope="col" className={headerClass}>Lịch hẹn</th>
             <th scope="col" className={headerClass}>Khoản</th>
             <th scope="col" className={`${headerClass} text-right`}>Số tiền</th>
             <th scope="col" className={headerClass}>Trạng thái</th>
             <th scope="col" className={headerClass}>Ghi nhận</th>
-            <th scope="col" className={`${headerClass} text-right`}><span className="sr-only">Thao tác</span></th>
+            <th scope="col" className={`${headerClass} text-center`}><span className="sr-only">Thao tác</span></th>
           </tr>
         </thead>
         <tbody>
@@ -55,14 +55,14 @@ export function PaymentsTable({ rows, confirmedStays, onRecord }: PaymentsTableP
                   )}
                 </td>
                 <td className="px-4 py-3">
-                  <div className="flex justify-end">
+                  <div className="flex justify-center">
                     {isOutstanding(row, confirmedStays) && (
                       <Button variant="secondary" size="sm" aria-label={`Ghi nhận thanh toán ${code}`} onClick={() => onRecord(row)}>
                         Ghi nhận
                       </Button>
                     )}
                     {isUnpaidStay(row) && !confirmedStays?.has(row.appointmentId) && (
-                      <div className="max-w-52 text-right text-xs text-muted">
+                      <div className="max-w-52 text-center text-xs text-muted">
                         {confirmedStays ? "Chỉ thu khi lịch lưu trú ở trạng thái Đã xác nhận." : "Chưa xác minh trạng thái lịch."}
                         {" "}<Link className="underline" href={ROUTES.appointmentDetail(row.appointmentId)}>Xem lịch</Link>
                       </div>

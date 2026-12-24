@@ -11,7 +11,7 @@ import { ROUTES, withQuery } from "@/lib/routes";
 import { CANCEL_REASON_LABELS, mayHaveAppointmentPayments, needsAppointmentDetail } from "../list";
 
 const HEADERS = ["Mã lịch", "Thú cưng / Khách hàng", "Thời gian", "Nhân viên / Chuồng", "Trạng thái", "Thanh toán", "Thao tác"];
-const ACTION_CELL = "px-4 py-3 text-right sticky right-0 border-l z-10 border-control shadow-[-4px_0_6px_-4px_var(--color-muted)]";
+const ACTION_CELL = "px-4 py-3 text-center sticky right-0 z-10 max-lg:border-l max-lg:border-line-soft";
 
 function AppointmentTime({ appointment }: { appointment: Appointment }) {
   if (appointment.type === "Spa") {
@@ -98,7 +98,7 @@ function AppointmentRow({ appointment, cageCode, listSearch }: { appointment: Ap
         <Link
           href={href}
           aria-label={`${action} lịch hẹn ${code}`}
-          className="inline-flex min-h-[34px] items-center whitespace-nowrap rounded-control border border-control bg-white px-3 text-[13px] font-semibold text-lagoon-700 hover:bg-lagoon-25"
+          className="inline-flex min-h-[34px] min-w-14 items-center justify-center whitespace-nowrap rounded-control border border-control bg-white px-3 text-[13px] font-semibold text-lagoon-700 hover:bg-lagoon-25"
         >
           {action}
         </Link>

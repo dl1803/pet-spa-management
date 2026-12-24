@@ -19,7 +19,7 @@ type StaffTableProps = {
   isActivating?: boolean;
 };
 
-const headerClass = "px-4 py-3 text-left text-xs font-semibold text-muted";
+const headerClass = "px-4 py-3 text-xs font-semibold text-muted";
 
 // MW-08 vùng 3 – Bảng nhân viên (UI-Screens.md). Không có cột Ngày tạo vì GET /staff chưa trả ngày tạo.
 export function StaffTable({
@@ -47,13 +47,13 @@ export function StaffTable({
     <Card>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[760px] border-collapse">
-          <thead className="bg-oat">
+          <thead className="text-left bg-oat">
             <tr>
               <th scope="col" className={headerClass}>Nhân viên</th>
               <th scope="col" className={headerClass}>Số điện thoại (đăng nhập)</th>
               <th scope="col" className={headerClass}>Vai trò</th>
               <th scope="col" className={headerClass}>Trạng thái</th>
-              <th scope="col" className={`${headerClass} text-right`}>Thao tác</th>
+              <th scope="col" className={`${headerClass} text-center`}>Thao tác</th>
             </tr>
           </thead>
           <tbody>
@@ -71,7 +71,7 @@ export function StaffTable({
                   {member.isActive ? <Tag tone="ok">Đang hoạt động</Tag> : <Tag tone="default">Đã vô hiệu hóa</Tag>}
                 </td>
                 <td className="px-4 py-3.5">
-                  <div className="flex flex-wrap justify-end gap-1.5">
+                  <div className="flex flex-wrap justify-center gap-1.5">
                     <Button variant="ghost" size="sm" aria-label={`Sửa nhân viên ${member.fullName}`} onClick={() => onEdit(member)}>
                       <Icon name="edit" className="size-4" />
                       Sửa
