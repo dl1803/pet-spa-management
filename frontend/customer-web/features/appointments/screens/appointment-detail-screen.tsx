@@ -136,6 +136,12 @@ export function AppointmentDetailScreen() {
     ? costConfirmation
     : null;
 
+  const transferKind = resultState !== null || pendingCost || error ? undefined
+    : isCompletedSpa ? "Spa"
+    : isHotel && appointment.status === "Confirmed" ? "Stay"
+    : isHotel && appointment.status === "InStay" ? "LateFee"
+    : undefined;
+
   function openCancelDialog() {
     cancel.reset();
     setIsCancelDialogOpen(true);
@@ -277,6 +283,7 @@ export function AppointmentDetailScreen() {
           <AppointmentPaymentCard
             type={appointment.type}
             payments={visiblePayments}
+            transferKind={transferKind}
             isLoading={payments.isPending}
             error={payments.error}
             isRetrying={payments.isFetching}

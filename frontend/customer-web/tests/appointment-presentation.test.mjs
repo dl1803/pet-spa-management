@@ -231,10 +231,34 @@ test("a cancelled hotel appointment keeps paid history and hides an unpaid balan
 
 test("an unpaid completed spa appointment still offers online payment", () => {
   const html = render(h(AppointmentDetailScreen), { ...hotel, type: "Spa" }, [
-    { paymentId: "spa-1", kind: "Spa", amount: 28000, status: "Unpaid" },
+    { paymentId: "spa-1", appointmentId: "a2800001-1111-4444-8888-000000000001", kind: "Spa", amount: 28000, status: "Unpaid" },
   ]);
   assert.match(html, /28\.000đ/);
   assert.match(html, /Thanh toán trực tuyến/);
+  assert.match(html, /Chuyển khoản QR/);
+  assert.match(html, /LHA2800001/);
+});
+
+test("VietQR giữ đích nhận và tham chiếu, điền số tiền cùng mã lịch và kiểm tra CRC", async () => {
+  const { buildTransfer } = await import("../lib/transfer.ts");
+  const id = "a2800001-1111-4444-8888-000000000001";
+  assert.deepEqual(buildTransfer(id, 250000), {
+    content: "LHA2800001",
+    qr: "00020101021238630010A000000727013300069710250119PSP26048155000005300208QRIBFTTA530370454062500005802VN62330515MOMOW2W122895130810LHA2800001630410F4",
+  });
+  for (const amount of [0, -1000, 1.5, NaN, Infinity, 1e12]) assert.equal(buildTransfer(id, amount), null);
+  assert.equal(buildTransfer("", 250000), null);
+});
+
+test("chỉ hiện QR lưu trú khi đến bước thanh toán và đã chốt chi phí", () => {
+  const appointment = { ...hotel, status: "Confirmed", appointmentId: "a2800001-1111-4444-8888-000000000001" };
+  const stay = { appointmentId: appointment.appointmentId, paymentId: "stay", kind: "Stay", amount: 190000, status: "Unpaid" };
+  const screen = (changes, payment = stay) => render(h(AppointmentDetailScreen), { ...appointment, ...changes }, [payment]);
+  assert.match(screen({}), /Chuyển khoản QR.*0976064570.*LHA2800001.*190\.000đ/);
+  assert.doesNotMatch(screen({}, { ...stay, status: "Paid" }), /Chuyển khoản QR/);
+  assert.doesNotMatch(screen({ status: "Cancelled" }), /Chuyển khoản QR/);
+  assert.doesNotMatch(screen({ status: "InStay" }), /Chuyển khoản QR/);
+  assert.doesNotMatch(screen({ pendingCostConfirmation: { status: "Pending", expiresAt: hotel.createdAt } }), /Chuyển khoản QR/);
 });
 
 test("a cancelled spa only shows confirmation when evidenced, independently of staff assignment", () => {

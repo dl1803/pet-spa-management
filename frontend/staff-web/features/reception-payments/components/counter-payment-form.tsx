@@ -62,6 +62,8 @@ export function CounterPaymentForm({
     register,
     control,
     handleSubmit,
+    setValue,
+    clearErrors,
   } = useForm<CounterFormValues>({
     defaultValues: createCounterFormValues(payment.amount),
     mode: "onChange",
@@ -72,11 +74,11 @@ export function CounterPaymentForm({
   const bankConfirmed = useWatch({ control, name: "bankConfirmed" });
   const state = getCounterFormState({ method, receivedAmount, bankConfirmed }, payment.amount);
   const amountMismatch = submissionFailure?.error.code === "AMOUNT_MISMATCH";
-  const showAmountError = amountMismatch && state.received === submissionFailure.receivedAmount;
+  const showAmountError = method === "Cash" && amountMismatch && state.received === submissionFailure.receivedAmount;
   const validateAmount = validateReceivedAmount(payment.amount);
   const amountValidation = validateAmount(receivedAmount);
   const receivedRegistration = register("receivedAmount", {
-    validate: validateAmount,
+    validate: (value, values) => values.method === "BankQR" || validateAmount(value),
     onChange: amountMismatch ? onClearAmountError : undefined,
   });
   const receivedError = amountValidation !== true
@@ -85,7 +87,7 @@ export function CounterPaymentForm({
 
   function submit(values: CounterFormValues) {
     if (isSubmitting || blockReason || getCounterFormState(values, payment.amount).isLocked) return;
-    onSubmit(toCounterPaymentRequest(values));
+    onSubmit(toCounterPaymentRequest(values, payment.amount));
   }
 
   return (
@@ -120,7 +122,11 @@ export function CounterPaymentForm({
                 label="Phương thức"
                 value={field.value}
                 onChange={(value) => {
-                  if (isCounterMethod(value)) field.onChange(value);
+                  if (!isCounterMethod(value) || value === field.value || isSubmitting) return;
+                  clearErrors("receivedAmount");
+                  if (amountMismatch) onClearAmountError?.();
+                  setValue("bankConfirmed", false);
+                  field.onChange(value);
                 }}
                 items={COUNTER_METHOD_ORDER.map((item) => ({
                   value: item,
@@ -138,14 +144,12 @@ export function CounterPaymentForm({
 
         {method === "Cash" ? (
           <CashPanel id={receivedId} registration={receivedRegistration} error={receivedError} state={state} />
-        ) : (
+        ) : !blockReason && (
           <QrPanel
             appointmentId={payment.appointmentId}
-            receivedId={receivedId}
+            amount={payment.amount}
             confirmId={confirmId}
-            receivedRegistration={receivedRegistration}
             confirmRegistration={register("bankConfirmed")}
-            error={receivedError}
           />
         )}
       </fieldset>

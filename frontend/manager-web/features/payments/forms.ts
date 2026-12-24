@@ -1,3 +1,4 @@
+import { isTransferAmount } from "@/lib/transfer";
 import type { CounterPaymentMethod, CounterPaymentRequest } from "@/lib/api/types";
 
 // Thứ tự hiển thị phương thức ghi nhận tại quầy, theo UI demo (MW-10·D1).
@@ -49,8 +50,11 @@ export function validateReceivedAmount(amount: number) {
   };
 }
 
-// Chỉ gọi sau khi validateReceivedAmount trả true. Không gửi `amount` (Frontend-Conventions 4.1): backend tự tính.
-export function toCounterPaymentRequest(values: CounterFormValues): CounterPaymentRequest {
+export function toCounterPaymentRequest(values: CounterFormValues, amount: number): CounterPaymentRequest {
+  if (values.method === "BankQR") {
+    if (!isTransferAmount(amount)) throw new Error("Số tiền chuyển khoản chưa hợp lệ.");
+    return { method: values.method, receivedAmount: amount };
+  }
   const receivedAmount = parseMoneyInput(values.receivedAmount);
   if (receivedAmount === null) throw new Error("Số tiền thực nhận chưa hợp lệ.");
   return { method: values.method, receivedAmount };

@@ -48,10 +48,10 @@ test("khoản 0đ: số tiền thực nhận 0 vẫn hợp lệ", () => {
 });
 
 test("toCounterPaymentRequest: chỉ gửi method và receivedAmount dạng số, không gửi amount", () => {
-  const request = toCounterPaymentRequest({ method: "BankQR", receivedAmount: "300,000" });
+  const request = toCounterPaymentRequest({ method: "BankQR", receivedAmount: "500,000" }, 300000);
   assert.deepEqual(request, { method: "BankQR", receivedAmount: 300000 });
   assert.deepEqual(Object.keys(request).sort(), ["method", "receivedAmount"]);
-  assert.throws(() => toCounterPaymentRequest({ method: "Cash", receivedAmount: "abc" }));
+  assert.throws(() => toCounterPaymentRequest({ method: "Cash", receivedAmount: "abc" }, 300000));
 });
 
 test("isCounterMethod: chỉ Cash và BankQR; Online do cổng thanh toán đặt nên không được chọn ở quầy", () => {

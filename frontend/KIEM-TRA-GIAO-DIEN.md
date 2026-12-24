@@ -35,3 +35,15 @@ Hai lượt cuối có 426 lần hiển thị. Một trường hợp có thể l
 ## Giới hạn
 
 Chưa xác minh tài khoản trên môi trường dùng chung, thanh toán qua cổng ngoài, tải ảnh lên kho thật, thiết bị di động vật lý hoặc trình duyệt khác Chrome. Trang kết quả thanh toán được kiểm tra khi không có giao dịch trả về. Các kết quả trên không đại diện cho mọi tổ hợp dữ liệu và trạng thái nghiệp vụ.
+
+## Kiểm tra bổ sung ngày 24/12/2026
+
+| Phát hiện | Điều chỉnh | Kiểm tra lại |
+| --- | --- | --- |
+| Ca làm và dọn dẹp khó phân biệt | Ca làm dùng sọc chéo xám, dọn dẹp dùng sọc dọc hổ phách | Đối chiếu từng ô dịch vụ với chú thích trên trang tổng quan quản lý. |
+| Khi chuyển từ tiền mặt sang QR, số đã nhập có thể khác số tiền cần thu | Mã QR và yêu cầu ghi nhận đều lấy số tiền của khoản thu. Nội dung dùng mã lịch bỏ dấu gạch. | Thử nhập thiếu và nhập dư. Khi chọn QR, web hiển thị lại số tiền của đơn và khóa nút xác nhận cho tới khi nhân viên đối chiếu. |
+| QR lệch trái ở web khách, hộp thoại quản lý phải cuộn mới thấy nút xác nhận | Căn giữa mã và thông tin người nhận, điều chỉnh ngưỡng xuống dòng | Trên Chrome máy tính, mã và thông tin nằm cạnh nhau. Hộp thoại hiển thị trọn ô đối chiếu và nút xác nhận. |
+
+Hai lượt kiểm tra sau sửa không phát hiện thêm vấn đề ở các mục trên. Lượt đầu đối chiếu cùng một đơn lưu trú trên ba web. Lượt sau đổi qua lại phương thức thu, mở lại mã bằng bàn phím và kiểm tra trạng thái chưa thanh toán. Bộ đọc QR độc lập đọc được cùng đích nhận, mã tham chiếu, nội dung và số tiền trên ba web. Đã kiểm tra mã kiểm tra CRC.
+
+Chỉ kiểm tra dữ liệu mã và giao diện. Chưa thực hiện chuyển tiền hay thử trên ứng dụng ngân hàng. Web khóa các trường của phương thức QR. Việc đối soát tại quầy vẫn cần nhân viên xác nhận.

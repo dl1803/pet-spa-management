@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { getTransferContent } from "../lib/transfer.ts";
 import {
   COUNTER_METHOD_ORDER,
   createCounterFormValues,
@@ -17,7 +18,6 @@ import {
   getPaymentSubtitle,
   getPaymentTitle,
   getPaymentReturn,
-  getTransferContent,
   resolveSelectedRow,
 } from "../features/reception-payments/payment.ts";
 import { formatAppointmentCode } from "../lib/format.ts";
@@ -191,12 +191,12 @@ test("trạng thái form: nhập chưa hợp lệ không khóa nút; chuyển kh
   const qr = { ...base, method: "BankQR" };
   assert.equal(getCounterFormState(qr, 250000).isLocked, true);
   assert.equal(getCounterFormState({ ...qr, bankConfirmed: true }, 250000).isLocked, false);
-  assert.equal(getCounterFormState({ ...qr, bankConfirmed: true, receivedAmount: "1" }, 250000).isLocked, true);
+  assert.equal(getCounterFormState({ ...qr, bankConfirmed: true, receivedAmount: "1" }, 250000).isLocked, false);
 });
 
 test("yêu cầu gửi đi chỉ có method và receivedAmount, không có amount", () => {
-  const request = toCounterPaymentRequest({ method: "BankQR", receivedAmount: "250.000", bankConfirmed: true });
+  const request = toCounterPaymentRequest({ method: "BankQR", receivedAmount: "123", bankConfirmed: true }, 250000);
   assert.deepEqual(request, { method: "BankQR", receivedAmount: 250000 });
   assert.equal("amount" in request, false);
-  assert.throws(() => toCounterPaymentRequest({ method: "Cash", receivedAmount: "abc", bankConfirmed: false }));
+  assert.throws(() => toCounterPaymentRequest({ method: "Cash", receivedAmount: "abc", bankConfirmed: false }, 250000));
 });
