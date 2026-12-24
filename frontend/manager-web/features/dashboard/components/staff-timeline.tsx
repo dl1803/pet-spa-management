@@ -35,7 +35,7 @@ const SHIFT_STYLE = {
   backgroundImage: "repeating-linear-gradient(135deg, var(--color-line-soft) 0 2px, var(--color-mist) 2px 7px)",
 };
 const BUFFER_STYLE = {
-  backgroundImage: "repeating-linear-gradient(90deg, var(--color-line) 0 2px, transparent 2px 5px)",
+  backgroundImage: "repeating-linear-gradient(90deg, #b96109 0 2px, #ffdf96 2px 5px)",
 };
 
 function Block({ block, species }: { block: TimelineBlock; species?: Species }) {
@@ -48,7 +48,7 @@ function Block({ block, species }: { block: TimelineBlock; species?: Species }) 
         <span
           aria-hidden="true"
           data-buffer
-          className="absolute inset-y-2.5 rounded-r-lg opacity-80"
+          className="absolute inset-y-2.5 rounded-r-lg"
           style={{ left: `${block.buffer.left}%`, width: `${block.buffer.width}%`, ...BUFFER_STYLE }}
         />
       )}
