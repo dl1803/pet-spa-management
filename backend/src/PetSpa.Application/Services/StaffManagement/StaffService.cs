@@ -1,5 +1,6 @@
 using PetSpa.Application.Common;
 using PetSpa.Application.Ports;
+using PetSpa.Application.Security;
 using PetSpa.Application.Services.Notifications;
 using PetSpa.Domain.Enums;
 using PetSpa.Domain.Exceptions;
@@ -11,7 +12,8 @@ public sealed class StaffService(
     IAssignmentRepository assignments,
     IConcurrencyGuard concurrency,
     NotificationService notifications,
-    ShopTimeZone shopTimeZone)
+    ShopTimeZone shopTimeZone,
+    IAccountAuditLogger audit)
 {
     private sealed record ReturnedAppointment(Guid AppointmentId, Guid? CustomerUserId, DateTimeOffset SlotStart);
 
@@ -25,11 +27,15 @@ public sealed class StaffService(
     public Task UpdateAsync(Guid staffId, string fullName, StaffRole staffRole, CancellationToken ct = default) =>
         staffs.UpdateAsync(staffId, fullName.Trim(), staffRole, ct);
 
-    public async Task<int> DeactivateAsync(Guid staffId, CancellationToken ct = default)
+    public async Task<int> DeactivateAsync(CurrentUser actor, Guid staffId, CancellationToken ct = default)
     {
-        var returned = await concurrency.RunAsync(async () =>
+        if (actor.Role != UserRole.Manager) throw new BusinessException(ErrorCodes.Forbidden);
+
+        var (change, returned) = await concurrency.RunAsync(async () =>
         {
-            await staffs.DeactivateAsync(staffId, ct);
+            var stateChange = await staffs.DeactivateAsync(staffId, ct);
+            if (!stateChange.Changed)
+                return (stateChange, new List<ReturnedAppointment>());
 
             var result = new List<ReturnedAppointment>();
             foreach (var appointmentId in await staffs.ListConfirmedSpaAppointmentIdsAsync(staffId, ct))
@@ -49,7 +55,7 @@ public sealed class StaffService(
                 result.Add(new ReturnedAppointment(appointmentId, assignment.CustomerUserId, appointment.SlotStart));
             }
 
-            return result;
+            return (stateChange, result);
         }, ct);
 
         foreach (var item in returned.Where(x => x.CustomerUserId.HasValue))
@@ -62,7 +68,36 @@ public sealed class StaffService(
                 ct);
         }
 
+        if (change.Changed)
+        {
+            audit.Log(new AccountAuditEntry(
+                "StaffDeactivated",
+                actor.UserId,
+                "Staff",
+                staffId,
+                $"Active,sv={change.PreviousSessionVersion}",
+                $"Disabled,sv={change.NewSessionVersion},returnedToPending={returned.Count}"));
+        }
+
         return returned.Count;
+    }
+
+    // B4: Mở lại đăng nhập nhân viên (chỉ Manager). Không tự gán lại lịch cũ, không giảm SessionVersion.
+    public async Task ActivateAsync(CurrentUser actor, Guid staffId, CancellationToken ct = default)
+    {
+        if (actor.Role != UserRole.Manager) throw new BusinessException(ErrorCodes.Forbidden);
+
+        var change = await staffs.ActivateAsync(staffId, ct);
+        if (change.Changed)
+        {
+            audit.Log(new AccountAuditEntry(
+                "StaffActivated",
+                actor.UserId,
+                "Staff",
+                staffId,
+                $"Disabled,sv={change.PreviousSessionVersion}",
+                $"Active,sv={change.NewSessionVersion}"));
+        }
     }
 
     private string BuildReturnedToPendingMessage(DateTimeOffset slotStart)

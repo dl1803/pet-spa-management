@@ -7,7 +7,7 @@ using PetSpa.Domain.Exceptions;
 namespace PetSpa.Application.Services.Auth;
 
 // Nhóm Auth (Backend-Conventions 3.2): đăng ký, thông tin cá nhân, khách vãng lai.
-public sealed class AccountService(IAccountRepository accounts)
+public sealed class AccountService(IAccountRepository accounts, IAccountAuditLogger audit)
 {
     // FR-ACC-01: Role luôn là Customer do adapter đặt, không nhận từ client.
     public Task<Guid> RegisterAsync(
@@ -94,10 +94,55 @@ public sealed class AccountService(IAccountRepository accounts)
 
         switch (await accounts.UnlockBookingAsync(customerId, ct))
         {
+            case UnlockBookingResult.Unlocked:
+                audit.Log(new AccountAuditEntry(
+                    "CustomerBookingUnlocked",
+                    user.UserId,
+                    "Customer",
+                    customerId,
+                    "BookingLocked=true",
+                    "BookingLocked=false"));
+                break;
             case UnlockBookingResult.NotFound:
                 throw new BusinessException(ErrorCodes.NotFound);
             case UnlockBookingResult.NotLocked:
                 throw new BusinessException(ErrorCodes.CustomerNotLocked);
+        }
+    }
+
+    // B1: Khóa đăng nhập khách hàng (chỉ Manager). Không đụng IsBookingLocked, lịch hẹn hay thanh toán.
+    public async Task DeactivateCustomerAsync(CurrentUser user, Guid customerId, CancellationToken ct = default)
+    {
+        if (user.Role != UserRole.Manager) throw new BusinessException(ErrorCodes.Forbidden);
+
+        var change = await accounts.DeactivateCustomerAsync(customerId, ct);
+        if (change.Changed)
+        {
+            audit.Log(new AccountAuditEntry(
+                "CustomerDeactivated",
+                user.UserId,
+                "Customer",
+                customerId,
+                $"Active,sv={change.PreviousSessionVersion}",
+                $"Disabled,sv={change.NewSessionVersion}"));
+        }
+    }
+
+    // B2: Mở lại đăng nhập khách hàng (chỉ Manager). Giữ nguyên SessionVersion và IsBookingLocked.
+    public async Task ActivateCustomerAsync(CurrentUser user, Guid customerId, CancellationToken ct = default)
+    {
+        if (user.Role != UserRole.Manager) throw new BusinessException(ErrorCodes.Forbidden);
+
+        var change = await accounts.ActivateCustomerAsync(customerId, ct);
+        if (change.Changed)
+        {
+            audit.Log(new AccountAuditEntry(
+                "CustomerActivated",
+                user.UserId,
+                "Customer",
+                customerId,
+                $"Disabled,sv={change.PreviousSessionVersion}",
+                $"Active,sv={change.NewSessionVersion}"));
         }
     }
 

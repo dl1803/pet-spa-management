@@ -16,6 +16,8 @@ namespace PetSpa.Infrastructure.Persistence.Repositories;
 public sealed class AccountRepository(
     UserManager<AppUser> userManager,
     AppDbContext db,
+    IIdentityTokenService identity,
+    IAccountChallengeRepository challenges,
     ILogger<AccountRepository> logger) : IAccountRepository
 {
     public async Task<Guid> CreateCustomerAccountAsync(
@@ -352,6 +354,96 @@ public sealed class AccountRepository(
         return await db.Set<Customer>().AsNoTracking().AnyAsync(c => c.CustomerId == customerId, ct)
             ? UnlockBookingResult.NotLocked
             : UnlockBookingResult.NotFound;
+    }
+
+    public async Task<AccountStateChangeResult> DeactivateCustomerAsync(
+        Guid customerId, CancellationToken ct = default)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+
+        // Thứ tự khóa chuẩn: Customer -> AppUser -> AccountChallenge -> RefreshToken
+        var customer = await db.Set<Customer>()
+            .FromSqlInterpolated($"SELECT * FROM \"Customer\" WHERE \"CustomerId\" = {customerId} FOR UPDATE")
+            .FirstOrDefaultAsync(ct)
+            ?? throw new BusinessException(ErrorCodes.NotFound);
+
+        if (customer.UserId is null)
+            throw new BusinessException(ErrorCodes.AccountNotLinked);
+
+        var user = await db.Users
+            .FromSqlInterpolated($"SELECT * FROM \"AppUser\" WHERE \"UserId\" = {customer.UserId.Value} FOR UPDATE")
+            .FirstOrDefaultAsync(ct);
+
+        if (user is null || user.Role != UserRole.Customer)
+        {
+            logger.LogError(
+                "Lỗi toàn vẹn khi khóa đăng nhập khách hàng: CustomerId={CustomerId}, UserId={UserId}, UserExists={UserExists}, UserRole={UserRole}",
+                customerId,
+                customer.UserId.Value,
+                user is not null,
+                user?.Role.ToString() ?? "null");
+            throw new InvalidOperationException("Dữ liệu liên kết tài khoản khách hàng không toàn vẹn.");
+        }
+
+        if (!user.IsActive)
+        {
+            await transaction.CommitAsync(ct);
+            return new AccountStateChangeResult(false, user.SessionVersion, user.SessionVersion);
+        }
+
+        var previousVersion = user.SessionVersion;
+        user.IsActive = false;
+        user.SessionVersion += 1;
+        await db.SaveChangesAsync(ct);
+
+        await challenges.RevokePendingForCustomerAsync(customerId, ct);
+        await identity.RevokeAllAsync(user.Id, ct);
+
+        await transaction.CommitAsync(ct);
+        return new AccountStateChangeResult(true, previousVersion, user.SessionVersion);
+    }
+
+    public async Task<AccountStateChangeResult> ActivateCustomerAsync(
+        Guid customerId, CancellationToken ct = default)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+
+        // Thứ tự khóa chuẩn: Customer -> AppUser
+        var customer = await db.Set<Customer>()
+            .FromSqlInterpolated($"SELECT * FROM \"Customer\" WHERE \"CustomerId\" = {customerId} FOR UPDATE")
+            .FirstOrDefaultAsync(ct)
+            ?? throw new BusinessException(ErrorCodes.NotFound);
+
+        if (customer.UserId is null)
+            throw new BusinessException(ErrorCodes.AccountNotLinked);
+
+        var user = await db.Users
+            .FromSqlInterpolated($"SELECT * FROM \"AppUser\" WHERE \"UserId\" = {customer.UserId.Value} FOR UPDATE")
+            .FirstOrDefaultAsync(ct);
+
+        if (user is null || user.Role != UserRole.Customer)
+        {
+            logger.LogError(
+                "Lỗi toàn vẹn khi mở khóa đăng nhập khách hàng: CustomerId={CustomerId}, UserId={UserId}, UserExists={UserExists}, UserRole={UserRole}",
+                customerId,
+                customer.UserId.Value,
+                user is not null,
+                user?.Role.ToString() ?? "null");
+            throw new InvalidOperationException("Dữ liệu liên kết tài khoản khách hàng không toàn vẹn.");
+        }
+
+        if (user.IsActive)
+        {
+            await transaction.CommitAsync(ct);
+            return new AccountStateChangeResult(false, user.SessionVersion, user.SessionVersion);
+        }
+
+        // Không giảm SessionVersion, không cấp lại token cũ, giữ nguyên IsBookingLocked.
+        user.IsActive = true;
+        await db.SaveChangesAsync(ct);
+
+        await transaction.CommitAsync(ct);
+        return new AccountStateChangeResult(true, user.SessionVersion, user.SessionVersion);
     }
 
     private static BusinessException ToBusinessException(IdentityResult result)

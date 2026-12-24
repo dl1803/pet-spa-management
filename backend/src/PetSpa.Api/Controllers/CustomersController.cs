@@ -62,6 +62,26 @@ public sealed class CustomersController(AccountService accountService) : Control
         return StatusCode(StatusCodes.Status201Created, new WalkInResponse(customerId));
     }
 
+    [HttpPost("{id:guid}/deactivate")]
+    [Authorize(Policy = AuthorizationPolicies.Manager)]
+    [EndpointSummary("Quản lý vô hiệu hóa đăng nhập của khách hàng")]
+    [EndpointDescription("Chỉ quản lý. Đặt IsActive = false, tăng SessionVersion, hủy mã đang chờ và thu hồi mọi refresh token. Không thay đổi IsBookingLocked, lịch hẹn hay thanh toán. Hồ sơ vãng lai trả 409 ACCOUNT_NOT_LINKED; không tìm thấy trả 404 NOT_FOUND. Lặp lệnh trả 204 không tạo thêm tác dụng phụ.")]
+    public async Task<IActionResult> Deactivate(Guid id, CancellationToken ct)
+    {
+        await accountService.DeactivateCustomerAsync(User.ToCurrentUser(), id, ct);
+        return NoContent();
+    }
+
+    [HttpPost("{id:guid}/activate")]
+    [Authorize(Policy = AuthorizationPolicies.Manager)]
+    [EndpointSummary("Quản lý mở lại đăng nhập của khách hàng")]
+    [EndpointDescription("Chỉ quản lý. Đặt IsActive = true; không giảm SessionVersion, không cấp lại token cũ, giữ nguyên IsBookingLocked. Hồ sơ vãng lai trả 409 ACCOUNT_NOT_LINKED; không tìm thấy trả 404 NOT_FOUND. Lặp lệnh trả 204 không tạo thêm tác dụng phụ.")]
+    public async Task<IActionResult> Activate(Guid id, CancellationToken ct)
+    {
+        await accountService.ActivateCustomerAsync(User.ToCurrentUser(), id, ct);
+        return NoContent();
+    }
+
     [HttpPost("{id}/unlock-booking")]
     [Authorize(Policy = AuthorizationPolicies.Manager)]
     [EndpointSummary("Quản lý gỡ khóa quyền tự đặt lịch của khách hàng")]

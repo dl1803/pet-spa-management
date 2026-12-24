@@ -28,6 +28,12 @@ public enum UnlockBookingResult
     NotLocked,
 }
 
+// Kết quả đổi trạng thái đăng nhập (B1, B2, B3, B4) phục vụ idempotency và nhật ký quản trị.
+public sealed record AccountStateChangeResult(
+    bool Changed,
+    int PreviousSessionVersion,
+    int NewSessionVersion);
+
 // Port truy cập dữ liệu tài khoản và hồ sơ khách hàng/nhân viên (Backend-Conventions 3.3).
 public interface IAccountRepository
 {
@@ -69,4 +75,12 @@ public interface IAccountRepository
     // Đặt Customer.IsBookingLocked = false bằng một câu cập nhật có điều kiện (chỉ khi đang bị khóa).
     // Không có khách -> NotFound; khách không bị khóa -> NotLocked.
     Task<UnlockBookingResult> UnlockBookingAsync(Guid customerId, CancellationToken ct = default);
+
+    // B1: Vô hiệu hóa đăng nhập khách hàng (IsActive = false, tăng SessionVersion, hủy mã chờ & thu hồi phiên).
+    // Không chạm IsBookingLocked, lịch hẹn hay thanh toán. Hồ sơ vãng lai -> ACCOUNT_NOT_LINKED.
+    Task<AccountStateChangeResult> DeactivateCustomerAsync(Guid customerId, CancellationToken ct = default);
+
+    // B2: Mở lại đăng nhập khách hàng (IsActive = true, giữ SessionVersion & IsBookingLocked, không cấp lại token cũ).
+    // Hồ sơ vãng lai -> ACCOUNT_NOT_LINKED.
+    Task<AccountStateChangeResult> ActivateCustomerAsync(Guid customerId, CancellationToken ct = default);
 }
