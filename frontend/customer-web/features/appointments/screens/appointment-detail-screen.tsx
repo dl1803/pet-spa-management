@@ -272,6 +272,7 @@ export function AppointmentDetailScreen() {
         <AppointmentDetailsCard appointment={appointment} species={pet?.species} />
         {photoMode !== "hidden" && (
           <AppointmentPhotosCard
+            completed={isCompletedSpa}
             isAwaiting={photoMode === "awaiting"}
             photos={photos.data}
             error={photos.error}
@@ -281,6 +282,7 @@ export function AppointmentDetailScreen() {
         )}
         {(isCompletedSpa || isHotel) && (
           <AppointmentPaymentCard
+            petName={petName}
             type={appointment.type}
             payments={visiblePayments}
             transferKind={transferKind}

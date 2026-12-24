@@ -87,6 +87,7 @@ function SpaBookingSkeleton() {
 
 // Hồ sơ thú cưng và danh mục dịch vụ phải có đủ trước khi dựng form để giá trị mặc định của form đúng.
 export function SpaBookingScreen() {
+  const repeatKey = useSearchParams().get("serviceIds") ?? "";
   const petsQuery = usePets();
   const servicesQuery = useServices();
   const pets = petsQuery.data?.items;
@@ -119,7 +120,7 @@ export function SpaBookingScreen() {
     );
   }
 
-  return <SpaBookingForm pets={pets} services={services} />;
+  return <SpaBookingForm key={repeatKey} pets={pets} services={services} />;
 }
 
 type SpaBookingFormProps = {
@@ -133,6 +134,11 @@ function SpaBookingForm({ pets, services }: SpaBookingFormProps) {
   const { showSuccess } = useToast();
   const [todayKey] = useState(() => getStoreDateKey(new Date()));
   const requestedPet = searchParams.get("petId");
+  const requestedServices = searchParams.get("serviceIds");
+  const repeatPet = pets.find((item) => item.petId === requestedPet);
+  const repeatIds = requestedServices && repeatPet
+    ? keepApplicableServiceIds([...new Set(requestedServices.split(","))], getApplicableServices(services, repeatPet))
+    : [];
   const previousRequest = useRef<string | null>(null);
   const [isBookingLocked, setIsBookingLocked] = useState(false);
   const dates = getBookingDates(todayKey);
@@ -150,8 +156,8 @@ function SpaBookingForm({ pets, services }: SpaBookingFormProps) {
     reValidateMode: "onChange",
     shouldFocusError: true,
     defaultValues: {
-      petId: getInitialPetId(pets, searchParams.get("petId")),
-      serviceIds: [],
+      petId: getInitialPetId(pets, requestedPet),
+      serviceIds: repeatIds,
       date: todayKey,
       slotTime: "",
     },
@@ -196,9 +202,9 @@ function SpaBookingForm({ pets, services }: SpaBookingFormProps) {
 
   useEffect(() => {
     if (!isStepReachable) {
-      router.replace(withQuery(ROUTES.spaBooking, { petId }));
+      router.replace(withQuery(ROUTES.spaBooking, { petId, serviceIds: requestedServices }));
     }
-  }, [isStepReachable, petId, router]);
+  }, [isStepReachable, petId, requestedServices, router]);
 
   const slotsQuery = useSpaSlots(
     currentStep >= 2 && hasStep1Data ? { date, petId, serviceIds: selectedServiceIds } : null,
@@ -210,12 +216,13 @@ function SpaBookingForm({ pets, services }: SpaBookingFormProps) {
   useEffect(() => {
     if (!needsNewSlot) return;
     setError("slotTime", { message: SLOT_UNAVAILABLE_MESSAGE });
-    router.replace(withQuery(ROUTES.spaBooking, { petId, step: 2 }));
-  }, [needsNewSlot, petId, router, setError]);
+    router.replace(withQuery(ROUTES.spaBooking, { petId, serviceIds: requestedServices, step: 2 }));
+  }, [needsNewSlot, petId, requestedServices, router, setError]);
 
   function goToStep(next: BookingStep, mode: "push" | "replace" = "push") {
     const target = withQuery(ROUTES.spaBooking, {
       petId,
+      serviceIds: requestedServices ?? undefined,
       step: next === 1 ? undefined : next,
     });
     if (mode === "replace") {
@@ -255,7 +262,7 @@ function SpaBookingForm({ pets, services }: SpaBookingFormProps) {
         if (isSlotFullError(failure)) {
           setValue("slotTime", "");
           clearErrors("slotTime");
-          router.replace(withQuery(ROUTES.spaBooking, { petId, step: 2 }));
+          router.replace(withQuery(ROUTES.spaBooking, { petId, serviceIds: requestedServices, step: 2 }));
           return;
         }
         if (isBookingLockedError(failure)) setIsBookingLocked(true);
@@ -373,6 +380,13 @@ function SpaBookingForm({ pets, services }: SpaBookingFormProps) {
                     <span className="text-xs text-muted">Chọn một hoặc nhiều</span>
                   </CardHeader>
                   <CardBody>
+                    {requestedServices && petId === requestedPet && (
+                      <p className="mb-2 text-sm text-lagoon-700">
+                        {repeatIds.length < requestedServices.split(",").length
+                          ? "Một số dịch vụ cũ không còn áp dụng. Vui lòng kiểm tra lại lựa chọn."
+                          : "Đã điền dịch vụ từ lịch cũ. Bạn có thể thay đổi trước khi chọn giờ."}
+                      </p>
+                    )}
                     <p className="mb-2 text-xs text-muted">
                       {`Chỉ hiện dịch vụ áp dụng cho ${SPECIES_LABELS[pet.species].toLowerCase()}. Giá và thời lượng theo nhóm ${SIZE_GROUP_LABELS[pet.sizeGroup]}.`}
                     </p>

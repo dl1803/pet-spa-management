@@ -359,3 +359,38 @@ test("home highlights an in-store pet first, links live cost requests and hides 
   assert.doesNotMatch(empty, /Xem lịch hẹn|Xem và xác nhận|Milo|Miu/);
   assert.match(empty, /Danh mục dịch vụ spa/);
 });
+
+test("Lịch sử spa dẫn tới thanh toán và đặt lại đúng dịch vụ", () => {
+  const item = { ...hotel, type: "Spa", slotStart: hotel.plannedCheckIn, slotEnd: hotel.plannedCheckOut,
+    services: [{ serviceId: "groom", name: "Tắm" }, { serviceId: "trim", name: "Tỉa" }] };
+  const html = render(h(HistoryCard, { appointment: item }), item, [{ paymentId: "p", kind: "Spa", status: "Unpaid", amount: 120000 }]);
+  assert.match(html, /Xem và thanh toán/);
+  assert.ok(html.includes("/lich-hen/hotel-1"));
+  assert.ok(html.includes("/dat-lich/spa?petId=pet-1&amp;serviceIds=groom%2Ctrim"));
+});
+
+test("Ứng dụng chỉ in khoản đã thu và cho làm mới khoản đang chờ", () => {
+  const item = { ...hotel, type: "Spa" };
+  const payment = { paymentId: "p", appointmentId: "aabbccdd", kind: "Spa", amount: 120000 };
+  const unpaid = render(h(AppointmentDetailScreen), item, [{ ...payment, status: "Unpaid" }]);
+  for (const text of ["Cập nhật trạng thái", "Sao chép số tiền", "Sao chép nội dung chuyển khoản", "Tải mã QR"]) assert.ok(unpaid.includes(text));
+  assert.ok(!unpaid.includes("Lưu PDF"));
+  const paid = render(h(AppointmentDetailScreen), item, [{ ...payment, status: "Paid", method: "Cash" }]);
+  assert.ok(paid.includes("Lưu PDF"));
+  assert.doesNotMatch(paid, /Tải mã QR|Cập nhật trạng thái/);
+});
+
+test("Đánh dấu đã đọc qua nhiều trang, bỏ qua mục trùng và đếm lỗi riêng", async () => {
+  const { markAllRead } = await import("../lib/queries/notifications.ts");
+  const ids = [];
+  const failed = await markAllRead(async ({ page }) => ({
+    total: 4, pageSize: 2, unread: 3,
+    items: page === 1 ? [{ notificationId: "a", isRead: true }, { notificationId: "b" }]
+      : [{ notificationId: "b" }, { notificationId: "c" }],
+  }), async (id) => {
+    ids.push(id);
+    if (id === "b") throw new Error();
+  });
+  assert.deepEqual(ids, ["b", "c"]);
+  assert.equal(failed, 1);
+});

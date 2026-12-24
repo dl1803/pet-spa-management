@@ -1,3 +1,4 @@
+import { ReceiptButton } from "@/components/domain/receipt-button";
 import { PaymentBadge } from "@/components/domain/payment-badge";
 import { TransferQr } from "@/components/domain/transfer-qr";
 import { ErrorAlert } from "@/components/feedback/error-alert";
@@ -11,6 +12,7 @@ import { PAYMENT_KIND_LABELS, PAYMENT_METHOD_LABELS } from "@/lib/labels";
 
 type AppointmentPaymentCardProps = {
   type: AppointmentType;
+  petName: string;
   payments: Payment[];
   transferKind?: PaymentKind;
   isLoading: boolean;
@@ -47,6 +49,7 @@ function PaidRow({ label, value }: { label: string; value: string }) {
 export function AppointmentPaymentCard({
   type,
   payments,
+  petName,
   transferKind,
   isLoading,
   error,
@@ -76,8 +79,15 @@ export function AppointmentPaymentCard({
 
   return (
     <Card>
-      <CardHeader title="Thanh toán" />
+      <CardHeader title="Thanh toán">
+        {payments.some((p) => p.status === "Unpaid") && (
+          <Button size="sm" variant="secondary" onClick={onRetry} disabled={isRetrying}>
+            {isRetrying ? "Đang kiểm tra…" : "Cập nhật trạng thái"}
+          </Button>
+        )}
+      </CardHeader>
       <CardBody>
+        {error != null && <ErrorAlert error={error} />}
         {payments.length === 0 ? <p className="text-muted">Chưa có khoản thanh toán.</p> : (
           <ul className="divide-y divide-line-soft">
             {payments.map((payment) => (
@@ -94,6 +104,9 @@ export function AppointmentPaymentCard({
                     {payment.method && <PaidRow label="Phương thức" value={PAYMENT_METHOD_LABELS[payment.method]} />}
                     {payment.paidAt && <PaidRow label="Thời điểm" value={formatDayAndTime(payment.paidAt)} />}
                   </dl>
+                )}
+                {payment.status === "Paid" && (
+                  <div className="mt-3"><ReceiptButton payment={payment} petName={petName} /></div>
                 )}
                 {payment.status === "Unpaid" && payment.kind === transferKind && !error && !isLoading && (
                   <details className="mt-4 rounded-xl border border-line open:pb-4">
