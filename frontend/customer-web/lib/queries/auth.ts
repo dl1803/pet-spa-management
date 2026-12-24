@@ -1,7 +1,18 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { loginSession, logoutSession, register } from "@/lib/api/endpoints/auth";
-import type { LoginRequest, RegisterRequest } from "@/lib/api/types";
-import { setAccessToken } from "@/lib/auth/session";
+import {
+  changePassword,
+  completeAccountAction,
+  loginSession,
+  logoutSession,
+  register,
+} from "@/lib/api/endpoints/auth";
+import type {
+  ChangePasswordRequest,
+  CompleteAccountActionRequest,
+  LoginRequest,
+  RegisterRequest,
+} from "@/lib/api/types";
+import { broadcastSessionEvent, clearAccessToken, setAccessToken } from "@/lib/auth/session";
 import { ROUTES } from "@/lib/routes";
 import { meKeys } from "./me";
 
@@ -22,11 +33,31 @@ export function useLogin() {
 
 export function useLogout() {
   return useMutation({
-    mutationFn: () => logoutSession(),
+    mutationFn: () => {
+      clearAccessToken();
+      broadcastSessionEvent("logout");
+      return logoutSession();
+    },
     // Dù thành công hay lỗi đều tải hẳn trang đăng nhập để xóa access token và bộ đệm (cookie đã bị route handler xóa).
     onSettled: () => {
       window.location.replace(ROUTES.login);
     },
+  });
+}
+
+export function useChangePassword() {
+  return useMutation({
+    mutationFn: (request: ChangePasswordRequest) => changePassword(request),
+    retry: false,
+    gcTime: 0,
+  });
+}
+
+export function useCompleteAccountAction() {
+  return useMutation({
+    mutationFn: (request: CompleteAccountActionRequest) => completeAccountAction(request),
+    retry: false,
+    gcTime: 0,
   });
 }
 
