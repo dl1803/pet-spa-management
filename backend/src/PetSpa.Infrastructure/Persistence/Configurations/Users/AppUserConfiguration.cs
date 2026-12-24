@@ -19,6 +19,7 @@ public class AppUserConfiguration : IEntityTypeConfiguration<AppUser>
         b.Property(u => u.Role).HasConversion<string>().HasMaxLength(20).IsRequired();
         // HasSentinel: để IsActive = false khi tạo mới vẫn được lưu là false
         b.Property(u => u.IsActive).HasDefaultValue(true).HasSentinel(true);
+        b.Property(u => u.SessionVersion).HasDefaultValue(0).IsRequired();
         b.Property(u => u.CreatedAt).IsRequired();
     }
 }

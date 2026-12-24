@@ -5,6 +5,7 @@ public class RefreshToken
 {
     public Guid TokenId { get; set; }
     public Guid UserId { get; set; }
+    public int SessionVersion { get; set; }
     public string TokenHash { get; set; } = string.Empty;
     public DateTimeOffset ExpiresAt { get; set; }
     public DateTimeOffset? RevokedAt { get; set; }

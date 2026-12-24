@@ -316,3 +316,22 @@ Các đề xuất dưới đây cần nhóm xác nhận; sau khi xác nhận có
 
 - **FR-PAY-04:** Req 4.2.9 chỉ nêu actor QL; việc KH, LT, NVS xem thanh toán của một lịch hẹn theo Req 5.1 và SA 5.1.3 (UC-25).
 - **Ca làm việc, cấu hình tham số:** ma trận Req 5.1 chưa có; thêm theo SA (X-01, X-09), cần cập nhật lại Req.
+
+---
+
+## 11. Bổ sung Đổi mật khẩu, Cấp mã một lần và Kích hoạt hồ sơ vãng lai (A1–A5)
+
+- Policy mới: `CustomerOrReceptionistOrSpaStaff` cho phép `Customer`, `Receptionist`, `SpaStaff` và từ chối `Manager`.
+- JWT Bearer bổ sung claim `sv` (`SessionVersion`). `OnTokenValidated` kiểm tra đồng thời `AppUser.IsActive` và `sv` khớp `AppUser.SessionVersion`. Token thiếu `sv` hoặc `sv` cũ bị từ chối `401 UNAUTHENTICATED`.
+
+| Mã | Endpoint | Quyền / Policy | Giới hạn tần suất |
+| --- | --- | --- | --- |
+| A1 | `POST /api/v1/auth/change-password` | `CustomerOrReceptionistOrSpaStaff` | 5 lần / 15 phút / tài khoản |
+| A2 | `POST /api/v1/customers/{id}/password-reset-code` | `Manager` | 3 lần / 15 phút / đích |
+| A3 | `POST /api/v1/staff/{id}/password-reset-code` | `Manager` | 3 lần / 15 phút / đích |
+| A4 | `POST /api/v1/customers/{id}/activation-code` | `Manager` | 3 lần / 15 phút / đích |
+| A5 | `POST /api/v1/auth/complete-account-action` | `AllowAnonymous` | 10 lần / 15 phút / IP |
+
+- Mã xác minh gồm 8 chữ số CSPRNG, hiệu lực 15 phút, tối đa 5 lần nhập sai, chỉ lưu HMAC-SHA256 kèm ngữ cảnh. Response A2–A4 gắn `Cache-Control: no-store`.
+- Khi bị giới hạn `429 RATE_LIMITED`, API trả kèm header `Retry-After` (giây) và đã expose trong CORS.
+

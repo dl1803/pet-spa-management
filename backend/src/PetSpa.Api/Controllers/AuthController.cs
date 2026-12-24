@@ -4,12 +4,16 @@ using Microsoft.AspNetCore.RateLimiting;
 using PetSpa.Api.Dtos;
 using PetSpa.Api.Security;
 using PetSpa.Application.Services.Auth;
+using PetSpa.Domain.Enums;
 
 namespace PetSpa.Api.Controllers;
 
 [ApiController]
 [Route("api/v1/auth")]
-public sealed class AuthController(AccountService accountService, AuthService authService) : ControllerBase
+public sealed class AuthController(
+    AccountService accountService,
+    AuthService authService,
+    AccountChallengeService challengeService) : ControllerBase
 {
     [HttpPost("register")]
     [AllowAnonymous]
@@ -52,6 +56,44 @@ public sealed class AuthController(AccountService accountService, AuthService au
     public async Task<IActionResult> Logout([FromBody] RefreshRequest request, CancellationToken ct)
     {
         await authService.LogoutAsync(request.RefreshToken, ct);
+        return NoContent();
+    }
+
+    [HttpPost("change-password")]
+    [Authorize(Policy = AuthorizationPolicies.CustomerOrReceptionistOrSpaStaff)]
+    [EnableRateLimiting(RateLimitPolicies.PasswordChange)]
+    [EndpointSummary("Đổi mật khẩu tài khoản hiện tại")]
+    [EndpointDescription("Áp dụng cho Customer, Receptionist và SpaStaff. Xác minh mật khẩu hiện tại, tăng SessionVersion, hủy mã chờ và thu hồi toàn bộ refresh token. Sai mật khẩu cũ trả 400 CURRENT_PASSWORD_INVALID.")]
+    public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordRequest request, CancellationToken ct)
+    {
+        await challengeService.ChangePasswordAsync(
+            User.ToCurrentUser(),
+            request.CurrentPassword,
+            request.NewPassword,
+            request.ConfirmPassword,
+            ct);
+        return NoContent();
+    }
+
+    [HttpPost("complete-account-action")]
+    [AllowAnonymous]
+    [EnableRateLimiting(RateLimitPolicies.CompleteAccountAction)]
+    [EndpointSummary("Hoàn tất đặt lại mật khẩu hoặc kích hoạt hồ sơ vãng lai bằng mã 8 chữ số")]
+    [EndpointDescription("Công khai, yêu cầu mã xác minh một lần do quản lý cấp tại quầy (hiệu lực 15 phút, tối đa 5 lần sai). Trả 204 khi thành công, không tự đăng nhập.")]
+    public async Task<IActionResult> CompleteAccountAction(
+        [FromBody] CompleteAccountActionRequest request, CancellationToken ct)
+    {
+        var subjectType = Enum.Parse<AccountChallengeSubjectType>(request.SubjectType, ignoreCase: false);
+        var purpose = Enum.Parse<AccountChallengePurpose>(request.Purpose, ignoreCase: false);
+
+        await challengeService.CompleteAccountActionAsync(
+            request.UserName,
+            subjectType,
+            purpose,
+            request.Code,
+            request.NewPassword,
+            request.ConfirmPassword,
+            ct);
         return NoContent();
     }
 }

@@ -17,6 +17,7 @@ public static class AuthorizationPolicies
     public const string SpaStaffOrManager = "SpaStaffOrManager";
     public const string CustomerOrReceptionistOrManager = "CustomerOrReceptionistOrManager";
     public const string CustomerOrSpaStaffOrManager = "CustomerOrSpaStaffOrManager";
+    public const string CustomerOrReceptionistOrSpaStaff = "CustomerOrReceptionistOrSpaStaff";
 
     public static IServiceCollection AddPetSpaAuthorization(this IServiceCollection services)
     {
@@ -35,6 +36,7 @@ public static class AuthorizationPolicies
         Add(builder, SpaStaffOrManager, Actor.SpaStaff, Actor.Manager);
         Add(builder, CustomerOrReceptionistOrManager, Actor.Customer, Actor.Receptionist, Actor.Manager);
         Add(builder, CustomerOrSpaStaffOrManager, Actor.Customer, Actor.SpaStaff, Actor.Manager);
+        Add(builder, CustomerOrReceptionistOrSpaStaff, Actor.Customer, Actor.Receptionist, Actor.SpaStaff);
 
         services.AddScoped<IAuthorizationHandler, ActorHandler>();
         services.AddSingleton<IAuthorizationMiddlewareResultHandler, ApiAuthorizationResultHandler>();

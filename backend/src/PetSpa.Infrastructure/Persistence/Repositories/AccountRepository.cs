@@ -96,6 +96,15 @@ public sealed class AccountRepository(UserManager<AppUser> userManager, AppDbCon
                 customer.Phone = phone;
             }
 
+            // Theo quy ước bảo mật: PUT /me có truyền số điện thoại thì hủy mã đang chờ, kể cả khi đổi về số cũ.
+            if (phone is not null)
+            {
+                var now = DateTimeOffset.UtcNow;
+                await db.Set<AccountChallenge>()
+                    .Where(c => c.CustomerId == customer.CustomerId && c.ConsumedAt == null && c.RevokedAt == null)
+                    .ExecuteUpdateAsync(s => s.SetProperty(c => c.RevokedAt, (DateTimeOffset?)now), ct);
+            }
+
             customer.FullName = fullName;
             customer.Email = email;
             await db.SaveChangesAsync(ct);
