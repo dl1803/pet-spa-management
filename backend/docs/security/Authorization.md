@@ -335,3 +335,23 @@ Các đề xuất dưới đây cần nhóm xác nhận; sau khi xác nhận có
 - Mã xác minh gồm 8 chữ số CSPRNG, hiệu lực 15 phút, tối đa 5 lần nhập sai, chỉ lưu HMAC-SHA256 kèm ngữ cảnh. Response A2–A4 gắn `Cache-Control: no-store`.
 - Khi bị giới hạn `429 RATE_LIMITED`, API trả kèm header `Retry-After` (giây) và đã expose trong CORS.
 
+---
+
+## 12. Bổ sung Danh bạ khách hàng, Khóa/Mở khóa đăng nhập và Nhật ký quản trị (B1–B5, C1–C2)
+
+Tất cả các endpoint dưới đây chỉ cho phép vai trò `Manager` (`401` khi thiếu/sai token, `403` khi là khách hàng hoặc nhân viên).
+
+| Mã | Endpoint | Quyền / Policy | Hành vi chính |
+| --- | --- | --- | --- |
+| C1 | `GET /api/v1/customers/directory` | `Manager` | Danh bạ khách hàng phân trang, lọc `search`, `accountStatus`, `isBookingLocked`, sắp xếp `createdAt DESC, customerId ASC`. Giữ nguyên `GET /customers` cũ. |
+| C2 | `GET /api/v1/customers/{id}` | `Manager` | Chi tiết khách hàng (`CustomerDetail`), `404 NOT_FOUND` nếu không có. |
+| B1 | `POST /api/v1/customers/{id}/deactivate` | `Manager` | `IsActive = false`, tăng `SessionVersion`, hủy mã chờ, thu hồi refresh token. Không chạm `IsBookingLocked`, lịch hẹn, thanh toán. `409 ACCOUNT_NOT_LINKED` với `WalkIn`. Idempotent `204`. |
+| B2 | `POST /api/v1/customers/{id}/activate` | `Manager` | `IsActive = true`, giữ `SessionVersion` và `IsBookingLocked`, không cấp lại token cũ. `409 ACCOUNT_NOT_LINKED` với `WalkIn`. Idempotent `204`. |
+| B3 | `POST /api/v1/staff/{id}/deactivate` | `Manager` | `IsActive = false`, tăng `SessionVersion`, hủy mã chờ, thu hồi refresh token, trả lịch spa đã xác nhận về chờ và thông báo khách có tài khoản. Lặp lại trả `200 { returnedToPending: 0 }`. |
+| B4 | `POST /api/v1/staff/{id}/activate` | `Manager` | `IsActive = true`, kiểm tra `Role = Staff`, giữ vai trò, ca làm và `SessionVersion`, không tự gán lại lịch cũ. Idempotent `204`. |
+| B5 | `POST /api/v1/customers/{id}/unlock-booking` | `Manager` | Giữ nguyên hành vi hiện tại (`204`, `404 NOT_FOUND`, `409 CUSTOMER_NOT_LOCKED`). |
+
+- Các thao tác đổi trạng thái và cấp/dùng mã đều ghi nhật ký quản trị qua `IAccountAuditLogger` vào log cấu trúc và bảng `AccountAuditLog` (kèm `TraceId`, không ghi mật khẩu, mã xác minh hay token).
+- Lỗi toàn vẹn liên kết (`UserId` mất `AppUser` hoặc sai `Role`) bị chặn và ghi log nội bộ mức `Error`, trả `500` không lộ chi tiết nội bộ.
+- `GET /api/v1/staff` vẫn bao gồm cả nhân viên đang bị khóa (`isActive = false`) để quản lý mở lại; gợi ý phân công chỉ lấy nhân viên `isActive = true`.
+

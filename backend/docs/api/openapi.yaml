@@ -331,6 +331,86 @@ paths:
         '409':
           description: "DUPLICATE_CONTACT — thông tin liên hệ đã thuộc khách hiện có."
           content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
+  /customers/directory:
+    get:
+      tags: ["Khách hàng"]
+      operationId: getCustomerDirectory
+      summary: Quản lý xem danh bạ khách hàng
+      description: "Chỉ quản lý. Lọc theo `search` (tên không phân biệt hoa thường hoặc một phần số điện thoại chuẩn hóa, tối đa 150 ký tự), `accountStatus` (WalkIn | Active | Disabled), `isBookingLocked` (true | false). Kết hợp bộ lọc bằng AND. Sắp xếp `createdAt` giảm dần, `customerId` tăng dần."
+      x-roles: [QL]
+      parameters:
+        - name: search
+          in: query
+          schema: { type: string, maxLength: 150 }
+        - name: accountStatus
+          in: query
+          schema: { $ref: '#/components/schemas/CustomerAccountStatus' }
+        - name: isBookingLocked
+          in: query
+          schema: { type: boolean }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+      responses:
+        '200':
+          description: Danh bạ khách hàng phân trang.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CustomerDetailPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /customers/{id}:
+    get:
+      tags: ["Khách hàng"]
+      operationId: getCustomerDetail
+      summary: Quản lý xem chi tiết hồ sơ khách hàng
+      description: "Chỉ quản lý. Không trả mã xác minh, mật khẩu băm hoặc thông tin phiên nội bộ."
+      x-roles: [QL]
+      parameters:
+        - { $ref: '#/components/parameters/CustomerId' }
+      responses:
+        '200':
+          description: Chi tiết khách hàng.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CustomerDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /customers/{id}/deactivate:
+    post:
+      tags: ["Khách hàng"]
+      operationId: deactivateCustomer
+      summary: Quản lý vô hiệu hóa đăng nhập khách hàng
+      description: "Đặt IsActive = false, tăng SessionVersion, hủy mã chờ và thu hồi mọi refresh token. Không thay đổi IsBookingLocked, lịch hẹn hay thanh toán. Lặp lệnh trả 204 không tạo thêm tác dụng phụ."
+      x-roles: [QL]
+      parameters:
+        - { $ref: '#/components/parameters/CustomerId' }
+      responses:
+        '204': { description: Đã vô hiệu hóa (hoặc đã bị vô hiệu hóa từ trước). }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: "ACCOUNT_NOT_LINKED — hồ sơ khách vãng lai chưa có tài khoản đăng nhập."
+          content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
+  /customers/{id}/activate:
+    post:
+      tags: ["Khách hàng"]
+      operationId: activateCustomer
+      summary: Quản lý mở lại đăng nhập khách hàng
+      description: "Đặt IsActive = true. Không giảm SessionVersion, không cấp lại token cũ, giữ nguyên IsBookingLocked. Lặp lệnh trả 204 không tạo thêm tác dụng phụ."
+      x-roles: [QL]
+      parameters:
+        - { $ref: '#/components/parameters/CustomerId' }
+      responses:
+        '204': { description: Đã mở lại (hoặc đã hoạt động từ trước). }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: "ACCOUNT_NOT_LINKED — hồ sơ khách vãng lai chưa có tài khoản đăng nhập."
+          content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
   /customers/{id}/unlock-booking:
     post:
       tags: ["Khách hàng"]
@@ -1681,7 +1761,7 @@ paths:
       tags: ["Nhân viên"]
       operationId: deactivateStaff
       summary: Vô hiệu hóa nhân viên
-      description: "IsActive = false, thu hồi refresh token, mất quyền đăng nhập ngay. Nhân viên spa: lịch spa Confirmed có họ về Pending (xóa phân công), khách được thông báo (BR-27)."
+      description: "IsActive = false, tăng SessionVersion, hủy mã chờ, thu hồi refresh token, mất quyền đăng nhập ngay. Nhân viên spa: lịch spa Confirmed có họ về Pending (xóa phân công), khách có tài khoản được thông báo (BR-27). Gọi lại trên nhân viên đã vô hiệu hóa trả 200 với returnedToPending = 0."
       x-roles: [QL]
       x-fr: [FR-STF-03]
       parameters:
@@ -1694,9 +1774,20 @@ paths:
               schema: { $ref: '#/components/schemas/DeactivateResult' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
-        '409':
-          description: "HOTEL_PRICING_NOT_CONFIGURED (còn chuồng nhưng chưa thiết lập giá lưu trú cho loài và nhóm kích cỡ) hoặc NO_CAPACITY (hết chuồng khi chưa thiết lập giá)."
-          content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /staff/{id}/activate:
+    post:
+      tags: ["Nhân viên"]
+      operationId: activateStaff
+      summary: Mở lại tài khoản nhân viên
+      description: "Chỉ quản lý. Đặt IsActive = true; giữ nguyên vai trò, ca làm và SessionVersion, không tự gán lại lịch cũ. Lặp lệnh trả 204 không tạo thêm tác dụng phụ."
+      x-roles: [QL]
+      parameters:
+        - { $ref: '#/components/parameters/StaffId' }
+      responses:
+        '204': { description: Đã mở lại (hoặc đã hoạt động từ trước). }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
   # ───────────── Thông báo ─────────────
   /notifications:
@@ -1984,6 +2075,27 @@ components:
           required: [items]
           properties:
             items: { type: array, items: { $ref: '#/components/schemas/Customer' } }
+    CustomerAccountStatus:
+      type: string
+      enum: [WalkIn, Active, Disabled]
+    CustomerDetail:
+      type: object
+      required: [customerId, fullName, phone, email, accountStatus, isBookingLocked, createdAt]
+      properties:
+        customerId: { type: string, format: uuid }
+        fullName: { type: string }
+        phone: { type: string }
+        email: { type: string, nullable: true }
+        accountStatus: { $ref: '#/components/schemas/CustomerAccountStatus' }
+        isBookingLocked: { type: boolean }
+        createdAt: { type: string, format: date-time }
+    CustomerDetailPage:
+      allOf:
+        - $ref: '#/components/schemas/PageInfo'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/CustomerDetail' } }
     WalkInRequest:
       type: object
       required: [fullName, phone]
