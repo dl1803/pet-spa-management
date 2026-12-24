@@ -22,11 +22,13 @@ const more: NavItem[] = [
   { href: ROUTES.cages, label: "Chuồng & giá", icon: "kennel" },
   { href: ROUTES.staff, label: "Nhân viên", icon: "users" },
   { href: ROUTES.workShifts, label: "Lịch làm việc", icon: "clock" },
-  { href: ROUTES.lockedCustomers, label: "Khách bị khóa", icon: "lock" },
+  { href: ROUTES.customers, label: "Khách hàng", icon: "user" },
+  { href: ROUTES.lockedCustomers, label: "Khóa đặt lịch", icon: "lock" },
   { href: ROUTES.config, label: "Cấu hình", icon: "sliders" },
 ];
 
-const tabClass = "relative inline-flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-control px-1.5 text-xs font-medium hover:bg-mist max-md:whitespace-nowrap max-[370px]:px-0.5 md:py-1 md:max-lg:px-1 lg:px-2 lg:text-[13px] 2xl:flex-row 2xl:gap-1.5";
+const tabClass =
+  "relative inline-flex min-h-11 flex-col items-center justify-center gap-0.5 whitespace-nowrap rounded-control px-1.5 text-[11px] font-medium hover:bg-mist max-[370px]:px-0.5 md:py-1 md:max-lg:px-1 lg:px-2 lg:text-xs xl:px-1.5 2xl:flex-row 2xl:gap-1.5 2xl:px-2 2xl:text-[13px]";
 const activeClass = "bg-mist font-semibold";
 
 export function HeaderNav({ pathname, pendingCount }: { pathname: string | null; pendingCount: number | null }) {

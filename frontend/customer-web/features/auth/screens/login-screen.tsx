@@ -24,7 +24,14 @@ import {
   type LoginFormValues,
 } from "@/features/auth/forms";
 import { useLogin } from "@/lib/queries/auth";
-import { getSafeNextPath, ROUTES, SESSION_EXPIRED_PARAM, SESSION_EXPIRED_VALUE } from "@/lib/routes";
+import {
+  AUTH_NOTICE_PARAM,
+  AUTH_NOTICE_VALUES,
+  getSafeNextPath,
+  ROUTES,
+  SESSION_EXPIRED_PARAM,
+  SESSION_EXPIRED_VALUE,
+} from "@/lib/routes";
 import { validatePasswordRequired } from "@/lib/validation";
 
 export function LoginScreen() {
@@ -33,6 +40,15 @@ export function LoginScreen() {
   const searchParams = useSearchParams();
   const nextPath = getSafeNextPath(searchParams.get("next"));
   const isSessionExpired = searchParams.get(SESSION_EXPIRED_PARAM) === SESSION_EXPIRED_VALUE;
+  const notice = searchParams.get(AUTH_NOTICE_PARAM);
+  const noticeMessage =
+    notice === AUTH_NOTICE_VALUES.passwordChanged
+      ? "Đã đổi mật khẩu. Vui lòng đăng nhập lại."
+      : notice === AUTH_NOTICE_VALUES.passwordReset
+        ? "Đã đặt lại mật khẩu. Hãy đăng nhập bằng mật khẩu mới."
+        : notice === AUTH_NOTICE_VALUES.accountActivated
+          ? "Đã kích hoạt tài khoản. Hãy đăng nhập bằng mật khẩu mới."
+          : null;
   const {
     register,
     handleSubmit,
@@ -60,6 +76,7 @@ export function LoginScreen() {
       <h1 className="text-[clamp(28px,3vw,36px)]">Đăng nhập khách hàng</h1>
       <p className="mt-2 text-muted">Dùng số điện thoại bạn đã đăng ký.</p>
 
+      {noticeMessage && <Alert tone="success" className="mt-4">{noticeMessage}</Alert>}
       {isSessionExpired && <Alert tone="warn" className="mt-4">{SESSION_EXPIRED_MESSAGE}</Alert>}
       {error !== null &&
         (isWrongWebError(error) ? (
@@ -101,9 +118,20 @@ export function LoginScreen() {
             Đăng nhập
           </Button>
 
-          <p className="text-center text-muted">
-            Chưa có tài khoản? <AuthSwitchLink href={ROUTES.register}>Đăng ký</AuthSwitchLink>
-          </p>
+          <div className="space-y-2 text-center text-sm text-muted">
+            <p>
+              <AuthSwitchLink href={ROUTES.resetPassword}>Đã có mã đặt lại mật khẩu?</AuthSwitchLink>
+            </p>
+            <p className="text-xs">
+              Liên hệ quản lý tại quầy để xác minh tài khoản và nhận mã.
+            </p>
+            <p>
+              Đã từng đến spa? <AuthSwitchLink href={ROUTES.activate}>Kích hoạt tài khoản</AuthSwitchLink>
+            </p>
+            <p>
+              Chưa có tài khoản? <AuthSwitchLink href={ROUTES.register}>Đăng ký</AuthSwitchLink>
+            </p>
+          </div>
         </fieldset>
       </form>
     </AuthLayout>

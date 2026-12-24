@@ -10,10 +10,20 @@ import { useToast } from "@/components/feedback/toast";
 import { Button } from "@/components/ui/button";
 import { Drawer } from "@/components/ui/drawer";
 import { FilterChip } from "@/components/ui/filter-chip";
+import { IssueCodeDialog } from "@/features/account-actions/components/issue-code-dialog";
 import { isForbiddenError } from "@/lib/api/errors";
 import type { Staff, StaffCreateRequest, StaffUpdateRequest } from "@/lib/api/types";
-import { useCreateStaff, useDeactivateStaff, useStaffList, useUpdateStaff } from "@/lib/queries/staff";
+import { STAFF_ROLE_LABELS } from "@/lib/labels";
+import {
+  useActivateStaff,
+  useCreateStaff,
+  useDeactivateStaff,
+  useIssueStaffResetCode,
+  useStaffList,
+  useUpdateStaff,
+} from "@/lib/queries/staff";
 import { ROUTES, withQuery } from "@/lib/routes";
+import { ActivateStaffDialog } from "../components/activate-staff-dialog";
 import { DeactivateStaffDialog } from "../components/deactivate-staff-dialog";
 import { StaffForm } from "../components/staff-form";
 import { StaffTable } from "../components/staff-table";
@@ -31,8 +41,12 @@ export function StaffScreen() {
   const createStaff = useCreateStaff();
   const updateStaff = useUpdateStaff();
   const deactivateStaff = useDeactivateStaff();
+  const activateStaff = useActivateStaff();
+  const issueResetCode = useIssueStaffResetCode();
   const [drawer, setDrawer] = useState<DrawerState>(null);
   const [deactivating, setDeactivating] = useState<Staff | null>(null);
+  const [activating, setActivating] = useState<Staff | null>(null);
+  const [resetting, setResetting] = useState<Staff | null>(null);
 
   const staff = page?.items;
   const filter = parseStaffFilter(searchParams.get("filter"));
@@ -74,6 +88,21 @@ export function StaffScreen() {
         if (outcome.openPending) router.push(ROUTES.pending);
       },
       onError: (failure) => showError(failure),
+    });
+  }
+
+  function handleConfirmActivate() {
+    if (!activating || activateStaff.isPending) return;
+    const { staffId, fullName } = activating;
+    activateStaff.mutate(staffId, {
+      onSuccess: () => {
+        setActivating(null);
+        showSuccess(`Đã mở lại đăng nhập cho ${fullName}. Hãy vào Lịch làm việc để kiểm tra ca và phân công thủ công.`);
+      },
+      onError: (failure) => {
+        setActivating(null);
+        showError(failure);
+      },
     });
   }
 
@@ -123,7 +152,10 @@ export function StaffScreen() {
           staff={filterStaff(staff, filter)}
           onEdit={(member) => setDrawer({ mode: "edit", staff: member })}
           onDeactivate={setDeactivating}
+          onActivate={setActivating}
+          onResetPassword={setResetting}
           isDeactivating={deactivateStaff.isPending}
+          isActivating={activateStaff.isPending}
         />
         <p className="text-xs text-muted">
           Tạo tài khoản lễ tân và nhân viên spa. <Link href={ROUTES.workShifts} className="text-lagoon-700 underline">Xem lịch làm việc của nhân viên spa</Link>.
@@ -172,6 +204,28 @@ export function StaffScreen() {
 
       {deactivating && (
         <DeactivateStaffDialog staff={deactivating} onConfirm={handleConfirmDeactivate} onCancel={() => setDeactivating(null)} />
+      )}
+
+      {activating && (
+        <ActivateStaffDialog
+          staff={activating}
+          isSubmitting={activateStaff.isPending}
+          onConfirm={handleConfirmActivate}
+          onCancel={() => setActivating(null)}
+        />
+      )}
+
+      {resetting && (
+        <IssueCodeDialog
+          kind="staff-reset"
+          fullName={resetting.fullName}
+          phone={resetting.userName}
+          accountTypeLabel="Nhân viên"
+          roleLabel={STAFF_ROLE_LABELS[resetting.staffRole]}
+          onIssue={() => issueResetCode.mutateAsync(resetting.staffId)}
+          onRefreshTarget={() => void refetch()}
+          onClose={() => setResetting(null)}
+        />
       )}
     </div>
   );

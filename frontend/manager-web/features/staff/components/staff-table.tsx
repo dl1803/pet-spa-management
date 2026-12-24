@@ -12,14 +12,25 @@ type StaffTableProps = {
   staff: Staff[];
   onEdit: (staff: Staff) => void;
   onDeactivate: (staff: Staff) => void;
-  // Đang chờ server vô hiệu hóa một tài khoản: khóa mọi nút Vô hiệu hóa để chống bấm đúp và nuốt thao tác.
+  onActivate?: (staff: Staff) => void;
+  onResetPassword?: (staff: Staff) => void;
+  // Đang chờ server vô hiệu hóa / mở khóa một tài khoản: khóa thao tác để chống bấm đúp.
   isDeactivating?: boolean;
+  isActivating?: boolean;
 };
 
 const headerClass = "px-4 py-3 text-left text-xs font-semibold text-muted";
 
 // MW-08 vùng 3 – Bảng nhân viên (UI-Screens.md). Không có cột Ngày tạo vì GET /staff chưa trả ngày tạo.
-export function StaffTable({ staff, onEdit, onDeactivate, isDeactivating = false }: StaffTableProps) {
+export function StaffTable({
+  staff,
+  onEdit,
+  onDeactivate,
+  onActivate,
+  onResetPassword,
+  isDeactivating = false,
+  isActivating = false,
+}: StaffTableProps) {
   if (staff.length === 0) {
     return (
       <Card>
@@ -60,20 +71,44 @@ export function StaffTable({ staff, onEdit, onDeactivate, isDeactivating = false
                   {member.isActive ? <Tag tone="ok">Đang hoạt động</Tag> : <Tag tone="default">Đã vô hiệu hóa</Tag>}
                 </td>
                 <td className="px-4 py-3.5">
-                  <div className="flex justify-end gap-1">
+                  <div className="flex flex-wrap justify-end gap-1.5">
                     <Button variant="ghost" size="sm" aria-label={`Sửa nhân viên ${member.fullName}`} onClick={() => onEdit(member)}>
                       <Icon name="edit" className="size-4" />
                       Sửa
                     </Button>
+                    {member.isActive && onResetPassword && (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        aria-label={`Đặt lại mật khẩu cho ${member.fullName}`}
+                        disabled={isDeactivating || isActivating}
+                        onClick={() => onResetPassword(member)}
+                      >
+                        <Icon name="key" className="size-4" />
+                        Đặt lại mật khẩu
+                      </Button>
+                    )}
                     {member.isActive && (
                       <Button
                         variant="danger"
                         size="sm"
                         aria-label={`Vô hiệu hóa tài khoản ${member.fullName}`}
-                        disabled={isDeactivating}
+                        disabled={isDeactivating || isActivating}
                         onClick={() => onDeactivate(member)}
                       >
                         Vô hiệu hóa
+                      </Button>
+                    )}
+                    {!member.isActive && onActivate && (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        aria-label={`Mở khóa đăng nhập cho ${member.fullName}`}
+                        disabled={isDeactivating || isActivating}
+                        onClick={() => onActivate(member)}
+                      >
+                        <Icon name="unlock" className="size-4" />
+                        Mở khóa đăng nhập
                       </Button>
                     )}
                   </div>

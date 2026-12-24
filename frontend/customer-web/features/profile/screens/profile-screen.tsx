@@ -10,6 +10,7 @@ import { Card, CardBody, CardFooter, CardHeader } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ChangePasswordCard } from "@/features/profile/components/change-password-card";
 import { ProfileSummary } from "@/features/profile/components/profile-summary";
 import {
   DUPLICATE_CONTACT_MESSAGE,
@@ -110,60 +111,64 @@ function ProfileContent({ me }: { me: Me }) {
 
   return (
     <div className={LAYOUT_CLASS}>
-      <form onSubmit={handleSubmit(onSubmit)} noValidate>
-        <Card>
-          <CardHeader title="Thông tin của bạn" />
-          <CardBody>
-            {showAlert && <ErrorAlert error={error} className="mb-4" />}
-            <div className="flex flex-col gap-4">
-              <Field id="profile-full-name" label="Họ tên" required error={errors.fullName?.message}>
-                {(control) => (
-                  <Input {...control} autoComplete="name" {...register("fullName", { validate: validateFullName })} />
-                )}
-              </Field>
+      <div className="flex min-w-0 flex-col gap-6">
+        <form onSubmit={handleSubmit(onSubmit)} noValidate>
+          <Card>
+            <CardHeader title="Thông tin của bạn" />
+            <CardBody>
+              {showAlert && <ErrorAlert error={error} className="mb-4" />}
+              <div className="flex flex-col gap-4">
+                <Field id="profile-full-name" label="Họ tên" required error={errors.fullName?.message}>
+                  {(control) => (
+                    <Input {...control} autoComplete="name" {...register("fullName", { validate: validateFullName })} />
+                  )}
+                </Field>
 
-              <div className="grid grid-cols-2 items-start gap-4 max-[640px]:grid-cols-1">
-                <div>
-                  <Field id="profile-phone" label="Số điện thoại" required error={errors.phone?.message}>
+                <div className="grid grid-cols-2 items-start gap-4 max-[640px]:grid-cols-1">
+                  <div>
+                    <Field id="profile-phone" label="Số điện thoại" required error={errors.phone?.message}>
+                      {(control) => (
+                        <Input
+                          {...control}
+                          aria-describedby={[control["aria-describedby"], PHONE_HINT_ID].filter(Boolean).join(" ")}
+                          type="tel"
+                          inputMode="tel"
+                          autoComplete="tel"
+                          {...register("phone", { validate: validatePhone })}
+                        />
+                      )}
+                    </Field>
+                    <p id={PHONE_HINT_ID} className="mt-1.5 text-xs text-muted">
+                      {PHONE_HINT}
+                    </p>
+                  </div>
+
+                  <Field id="profile-email" label="Email" optional error={errors.email?.message}>
                     {(control) => (
                       <Input
                         {...control}
-                        aria-describedby={[control["aria-describedby"], PHONE_HINT_ID].filter(Boolean).join(" ")}
-                        type="tel"
-                        inputMode="tel"
-                        autoComplete="tel"
-                        {...register("phone", { validate: validatePhone })}
+                        type="email"
+                        autoComplete="email"
+                        {...register("email", { validate: validateOptionalEmail })}
                       />
                     )}
                   </Field>
-                  <p id={PHONE_HINT_ID} className="mt-1.5 text-xs text-muted">
-                    {PHONE_HINT}
-                  </p>
                 </div>
-
-                <Field id="profile-email" label="Email" optional error={errors.email?.message}>
-                  {(control) => (
-                    <Input
-                      {...control}
-                      type="email"
-                      autoComplete="email"
-                      {...register("email", { validate: validateOptionalEmail })}
-                    />
-                  )}
-                </Field>
               </div>
-            </div>
-          </CardBody>
-          <CardFooter className="items-center justify-between">
-            <Button variant="secondary" onClick={onCancel} disabled={isPending}>
-              Hủy bỏ
-            </Button>
-            <Button type="submit" loading={isPending}>
-              Lưu thay đổi
-            </Button>
-          </CardFooter>
-        </Card>
-      </form>
+            </CardBody>
+            <CardFooter className="items-center justify-between">
+              <Button variant="secondary" onClick={onCancel} disabled={isPending}>
+                Hủy bỏ
+              </Button>
+              <Button type="submit" loading={isPending}>
+                Lưu thay đổi
+              </Button>
+            </CardFooter>
+          </Card>
+        </form>
+
+        <ChangePasswordCard />
+      </div>
 
       <aside className="flex flex-col gap-3">
         <ProfileSummary fullName={me.fullName ?? ""} />

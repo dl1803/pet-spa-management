@@ -66,7 +66,7 @@ test("đã có cookie phiên: rời màn đăng nhập; khung hiện chỗ chờ
   assert.match(html, /<header\b[^>]*>[\s\S]*?<nav\b[^>]*aria-label="Menu quản lý"[\s\S]*?<\/header>[\s\S]*?<main\b/);
   assert.match(navigation, /<button\b[^>]*aria-expanded="false"[^>]*aria-controls="manager-more"[^>]*>[\s\S]*?<span>Thêm<\/span>/);
   assert.match(navigation, /<div id="manager-more" class="[^"]*md:contents[^"]*max-md:hidden/);
-  assert.equal((navigation.match(/<a\b/g) ?? []).length, 10);
+  assert.equal((navigation.match(/<a\b/g) ?? []).length, 11);
   assert.match(navigation, /<a\b[^>]*aria-current="page"[^>]*>[\s\S]*?<span>Tổng quan<\/span><\/a>/);
   assert.match(navigation, /<a\b[^>]*href="\/lich-hen"[^>]*>[\s\S]*?<span>Lịch hẹn<\/span><\/a>/);
   assert.match(navigation, /<a\b[^>]*href="\/cho-xac-nhan"[^>]*>[\s\S]*?<span>Chờ xác nhận<\/span><\/a>/);
@@ -74,7 +74,8 @@ test("đã có cookie phiên: rời màn đăng nhập; khung hiện chỗ chờ
   assert.match(navigation, /<a\b[^>]*href="\/chuong-va-gia"[^>]*>[\s\S]*?<span>Chuồng &amp; giá<\/span><\/a>/);
   assert.match(navigation, /<a\b[^>]*href="\/nhan-vien"[^>]*>[\s\S]*?<span>Nhân viên<\/span><\/a>/);
   assert.match(navigation, /<a\b[^>]*href="\/thanh-toan"[^>]*>[\s\S]*?<span>Thanh toán<\/span><\/a>/);
-  assert.match(navigation, /<a\b[^>]*href="\/go-khoa-dat-lich"[^>]*>[\s\S]*?<span>Khách bị khóa<\/span><\/a>/);
+  assert.match(navigation, /<a\b[^>]*href="\/khach-hang"[^>]*>[\s\S]*?<span>Khách hàng<\/span><\/a>/);
+  assert.match(navigation, /<a\b[^>]*href="\/go-khoa-dat-lich"[^>]*>[\s\S]*?<span>Khóa đặt lịch<\/span><\/a>/);
   assert.equal((navigation.match(/aria-disabled="true"/g) ?? []).length, 0);
   assert.match(navigation, /href="\/lich-lam-viec"/);
   assert.match(navigation, /href="\/cau-hinh"/);

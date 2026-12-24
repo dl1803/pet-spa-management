@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { ChangePasswordCard } from "@/features/staff-profile/components/change-password-card";
 import { getErrorMessage } from "@/lib/api/errors";
 import { useSession } from "@/lib/auth/session-context";
 import { STAFF_ROLE_LABELS } from "@/lib/labels";
@@ -30,56 +31,60 @@ export function StaffProfileScreen() {
     <>
       <PageHeader title="Hồ sơ cá nhân" description="Thông tin tài khoản nhân viên của bạn." />
       <div className="grid items-start gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <Card>
-          <CardHeader title="Thông tin cá nhân" />
-          <CardBody>
-            <form
-              noValidate
-              className="grid gap-4"
-              onSubmit={handleSubmit(async ({ fullName }) => {
-                const name = fullName.trim();
-                if (name === (me.fullName ?? "")) {
-                  reset({ fullName: name });
-                  return;
-                }
-                try {
-                  await saveFullName(name);
-                  reset({ fullName: name });
-                  showSuccess("Đã cập nhật hồ sơ cá nhân.");
-                } catch (error) {
-                  setError("root.server", { message: getErrorMessage(error) });
-                }
-              })}
-            >
-              {errors.root?.server && <Alert tone="danger">{errors.root.server.message}</Alert>}
-              <Field id="staff-full-name" label="Họ tên" required error={errors.fullName?.message}>
-                {(control) => (
-                  <Input {...control} {...register("fullName", { validate: validateFullName })}
-                    autoComplete="name" disabled={isSubmitting} />
-                )}
-              </Field>
-              <div>
-                <Field id="staff-username" label="Số điện thoại">
-                  {(control) => <Input {...control} value={me.userName} readOnly aria-describedby="staff-username-help" />}
+        <div className="flex min-w-0 flex-col gap-4">
+          <Card>
+            <CardHeader title="Thông tin cá nhân" />
+            <CardBody>
+              <form
+                noValidate
+                className="grid gap-4"
+                onSubmit={handleSubmit(async ({ fullName }) => {
+                  const name = fullName.trim();
+                  if (name === (me.fullName ?? "")) {
+                    reset({ fullName: name });
+                    return;
+                  }
+                  try {
+                    await saveFullName(name);
+                    reset({ fullName: name });
+                    showSuccess("Đã cập nhật hồ sơ cá nhân.");
+                  } catch (error) {
+                    setError("root.server", { message: getErrorMessage(error) });
+                  }
+                })}
+              >
+                {errors.root?.server && <Alert tone="danger">{errors.root.server.message}</Alert>}
+                <Field id="staff-full-name" label="Họ tên" required error={errors.fullName?.message}>
+                  {(control) => (
+                    <Input {...control} {...register("fullName", { validate: validateFullName })}
+                      autoComplete="name" disabled={isSubmitting} />
+                  )}
                 </Field>
-                <p id="staff-username-help" className="mt-1.5 text-xs text-muted">
-                  Số điện thoại được dùng làm tên đăng nhập.
-                </p>
-              </div>
-              <div>
-                <Field id="staff-role" label="Vai trò">
-                  {(control) => <Input {...control} value={role} readOnly aria-describedby="staff-role-help" />}
-                </Field>
-                <p id="staff-role-help" className="mt-1.5 text-xs text-muted">Do quản lý thiết lập.</p>
-              </div>
-              <div className="flex flex-wrap justify-end gap-2">
-                <Button variant="secondary" disabled={!isDirty || isSubmitting}
-                  onClick={() => reset({ fullName: me.fullName ?? "" })}>Hủy bỏ</Button>
-                <Button type="submit" disabled={!isDirty} loading={isSubmitting}>Lưu thay đổi</Button>
-              </div>
-            </form>
-          </CardBody>
-        </Card>
+                <div>
+                  <Field id="staff-username" label="Số điện thoại">
+                    {(control) => <Input {...control} value={me.userName} readOnly aria-describedby="staff-username-help" />}
+                  </Field>
+                  <p id="staff-username-help" className="mt-1.5 text-xs text-muted">
+                    Số điện thoại được dùng làm tên đăng nhập.
+                  </p>
+                </div>
+                <div>
+                  <Field id="staff-role" label="Vai trò">
+                    {(control) => <Input {...control} value={role} readOnly aria-describedby="staff-role-help" />}
+                  </Field>
+                  <p id="staff-role-help" className="mt-1.5 text-xs text-muted">Do quản lý thiết lập.</p>
+                </div>
+                <div className="flex flex-wrap justify-end gap-2">
+                  <Button variant="secondary" disabled={!isDirty || isSubmitting}
+                    onClick={() => reset({ fullName: me.fullName ?? "" })}>Hủy bỏ</Button>
+                  <Button type="submit" disabled={!isDirty} loading={isSubmitting}>Lưu thay đổi</Button>
+                </div>
+              </form>
+            </CardBody>
+          </Card>
+
+          <ChangePasswordCard />
+        </div>
         <Card>
           <CardBody>
             <div className="flex flex-wrap items-center gap-3">

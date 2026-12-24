@@ -1,13 +1,19 @@
 import { apiClient } from "@/lib/api/client";
-import type { LoginRequest, RegisterRequest, RegisterResponse } from "@/lib/api/types";
+import type {
+  ChangePasswordRequest,
+  CompleteAccountActionRequest,
+  LoginRequest,
+  RegisterRequest,
+  RegisterResponse,
+} from "@/lib/api/types";
 import { SESSION_API } from "@/lib/auth/config";
 import type { SessionLoginResponse, SessionRefreshResponse } from "@/lib/auth/types";
 
 // Lời gọi tới route handler của chính web này (cùng origin), không đi tới backend.
-const SAME_ORIGIN = { baseURL: "", skipAuthRefresh: true } as const;
+const SAME_ORIGIN = { baseURL: "", skipAuthRefresh: true, skipAuthHeader: true } as const;
 
 export async function register(request: RegisterRequest) {
-  const { data } = await apiClient.post<RegisterResponse>("/auth/register", request, { skipAuthRefresh: true });
+  const { data } = await apiClient.post<RegisterResponse>("/auth/register", request, { skipAuthRefresh: true, skipAuthHeader: true });
   return data;
 }
 
@@ -23,5 +29,20 @@ export async function refreshSession() {
 
 export async function logoutSession(): Promise<void> {
   await apiClient.post(SESSION_API.logout, undefined, SAME_ORIGIN);
+}
+
+export async function clearLocalSession(): Promise<void> {
+  await apiClient.post(SESSION_API.clear, undefined, SAME_ORIGIN);
+}
+
+export async function changePassword(request: ChangePasswordRequest): Promise<void> {
+  await apiClient.post("/auth/change-password", request, { skipAuthRefresh: true });
+}
+
+export async function completeAccountAction(request: CompleteAccountActionRequest): Promise<void> {
+  await apiClient.post("/auth/complete-account-action", request, {
+    skipAuthRefresh: true,
+    skipAuthHeader: true,
+  });
 }
 

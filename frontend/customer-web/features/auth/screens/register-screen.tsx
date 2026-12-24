@@ -144,9 +144,14 @@ export function RegisterScreen() {
             Tạo tài khoản
           </Button>
 
-          <p className="text-center text-muted">
-            Đã có tài khoản? <AuthSwitchLink href={ROUTES.login}>Đăng nhập</AuthSwitchLink>
-          </p>
+          <div className="space-y-2 text-center text-sm text-muted">
+            <p>
+              Đã từng đến spa? <AuthSwitchLink href={ROUTES.activate}>Kích hoạt tài khoản</AuthSwitchLink>
+            </p>
+            <p>
+              Đã có tài khoản? <AuthSwitchLink href={ROUTES.login}>Đăng nhập</AuthSwitchLink>
+            </p>
+          </div>
         </fieldset>
       </form>
     </AuthLayout>

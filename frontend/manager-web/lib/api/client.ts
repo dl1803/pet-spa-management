@@ -33,6 +33,13 @@ export function setSessionHandlers(handlers: SessionHandlers | null) {
   sessionHandlers = handlers;
 }
 
+declare module "axios" {
+  interface AxiosRequestConfig {
+    // true: không phát lại request sau khi làm mới phiên (dùng cho lệnh POST cấp mã, khóa, mở khóa).
+    skipSessionRetry?: boolean;
+  }
+}
+
 type RetriableConfig = InternalAxiosRequestConfig & { sessionRetried?: boolean };
 
 export const apiClient = axios.create({
@@ -56,12 +63,16 @@ apiClient.interceptors.request.use((config) => {
 function shouldRefreshSession(error: unknown): error is { config: RetriableConfig } {
   if (sessionHandlers === null || !isAxiosError(error) || error.response?.status !== 401 || !error.config) return false;
   const config = error.config as RetriableConfig;
-  return !config.sessionRetried && !config.url?.startsWith("/auth/");
+  return !config.sessionRetried && !config.skipSessionRetry && !config.url?.startsWith("/auth/");
 }
 
 apiClient.interceptors.response.use(
   (response) => response,
   async (error: unknown) => {
+    if (isAxiosError(error) && error.response?.status === 401 && error.config?.skipSessionRetry && sessionHandlers !== null) {
+      sessionHandlers.onExpired();
+      throw toApiError(error);
+    }
     if (!shouldRefreshSession(error) || sessionHandlers === null) throw toApiError(error);
     const handlers = sessionHandlers;
 
