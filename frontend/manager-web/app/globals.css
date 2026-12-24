@@ -102,6 +102,14 @@
 }
 
 @layer base {
+  html {
+    scroll-padding-top: 68px;
+  }
+
+  @media (width < 980px) {
+    html { scroll-padding-top: 120px; }
+  }
+
   body {
     background-color: var(--color-mist);
     color: var(--color-ink);
