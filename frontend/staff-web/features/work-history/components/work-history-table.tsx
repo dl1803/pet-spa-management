@@ -5,7 +5,7 @@ import { formatDate, formatTimeRange } from "@/lib/format";
 import { ROUTES } from "@/lib/routes";
 import type { WorkHistoryEntry } from "@/features/work-history/list";
 
-const headerClass = "px-4 py-3 text-left text-xs font-semibold text-muted";
+const headerClass = "px-4 py-3 text-xs font-semibold text-muted";
 
 function describeServices(entry: WorkHistoryEntry) {
   const names = (entry.appointment.services ?? []).flatMap((service) => (service.name ? [service.name] : []));
@@ -17,14 +17,14 @@ export function WorkHistoryTable({ entries }: { entries: WorkHistoryEntry[] }) {
   return (
     <div className="relative overflow-x-auto" role="region" aria-label="Bảng lịch sử công việc" tabIndex={0}>
       <table className="w-full min-w-[760px] border-collapse">
-        <thead className="bg-oat">
+        <thead className="text-left bg-oat">
           <tr>
             <th scope="col" className={headerClass}>Ngày</th>
             <th scope="col" className={headerClass}>Khung giờ</th>
             <th scope="col" className={headerClass}>Thú cưng</th>
             <th scope="col" className={headerClass}>Dịch vụ</th>
             <th scope="col" className={headerClass}>Trạng thái</th>
-            <th scope="col" className={`${headerClass} text-right`}>
+            <th scope="col" className={`${headerClass} text-center`}>
               <span className="sr-only">Thao tác</span>
             </th>
           </tr>
@@ -54,7 +54,7 @@ export function WorkHistoryTable({ entries }: { entries: WorkHistoryEntry[] }) {
                 <td className="px-4 py-3">
                   <StatusBadge status={status} />
                 </td>
-                <td className="px-4 py-3 text-right">
+                <td className="px-4 py-3 text-center">
                   <ButtonLink
                     href={ROUTES.appointmentExecution(appointmentId)}
                     variant="ghost"

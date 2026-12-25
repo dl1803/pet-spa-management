@@ -18,7 +18,7 @@ type CageTableProps = {
   pendingCageId?: string | null;
 };
 
-const headerClass = "px-4 py-3 text-left text-xs font-semibold text-muted";
+const headerClass = "px-4 py-3 text-xs font-semibold text-muted";
 
 const STATUS_TONE = { Empty: "ok", Occupied: "busy", Inactive: "default" } as const satisfies Record<CageStatus, "ok" | "busy" | "default">;
 
@@ -49,14 +49,14 @@ export function CageTable({
       <div className="overflow-x-auto">
         <table className="w-full min-w-[760px] border-collapse">
           <caption className="sr-only">Danh sách chuồng lưu trú</caption>
-          <thead className="bg-oat">
+          <thead className="text-left bg-oat">
             <tr>
               <th scope="col" className={headerClass}>Mã</th>
               <th scope="col" className={headerClass}>Loài</th>
               <th scope="col" className={headerClass}>Nhóm</th>
               <th scope="col" className={headerClass}>Tình trạng</th>
               <th scope="col" className={headerClass}>Đang chứa</th>
-              <th scope="col" className={`${headerClass} text-right`}>Thao tác</th>
+              <th scope="col" className={`${headerClass} text-center`}>Thao tác</th>
             </tr>
           </thead>
           <tbody>
@@ -84,7 +84,7 @@ export function CageTable({
                     )}
                   </td>
                   <td className="px-4 py-3.5">
-                    <div className="flex justify-end gap-1">
+                    <div className="flex justify-center gap-1">
                       <Button variant="ghost" size="sm" aria-label={`Sửa chuồng ${cage.code}`} onClick={() => onEdit(cage)}>
                         Sửa
                       </Button>

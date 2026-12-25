@@ -126,6 +126,10 @@ test("detail uses the assigned cage code and separates current catalog estimates
   const current = render(h(AppointmentDetailsCard, { appointment: spa, species: "Cat" }), spa, [], data);
   assert.match(current, /35\.000đ/);
   assert.match(current, /25 phút/);
+  const cancelled = { ...spa, status: "Cancelled" };
+  const cancelledHtml = render(h(AppointmentDetailsCard, { appointment: cancelled, species: "Cat" }), cancelled, [], data);
+  assert.match(cancelledHtml, /Giá tham khảo hiện tại: 35\.000đ · 25 phút/);
+  assert.doesNotMatch(cancelledHtml, /Tạm tính|tại thời điểm đặt|Chưa xong/);
   const old = { ...spa, status: "Completed" };
   const history = render(h(AppointmentDetailsCard, { appointment: old, species: "Cat" }), old, [], data);
   assert.match(history, /tại thời điểm đặt/);
@@ -145,19 +149,20 @@ test("completed history includes actual payments and preserves an unpaid late fe
     assert.ok(html.includes(value), value);
 });
 
-test("hotel detail selects the current food rate for the pet and shows the current late fee separately", () => {
+test("hotel detail selects the current nightly rates for the pet and shows the current late fee separately", () => {
   const appointment = { ...hotel, sizeGroup: "Medium" };
   const rates = [[hotelKeys.pricing, { pricing: [
     { species: "Dog", sizeGroup: "Medium", foodPerNight: 95000 },
     { species: "Cat", sizeGroup: "Small", foodPerNight: 85000 },
-    { species: "Cat", sizeGroup: "Medium", foodPerNight: 12000 },
+    { species: "Cat", sizeGroup: "Medium", pricePerNight: 130000, foodPerNight: 12000 },
   ], lateFeePerBlock: 18000 }]];
   const detail = (species) => render(h(AppointmentDetailsCard, { appointment, species }), appointment, [], rates);
   const html = detail("Cat");
-  assert.match(html, /Giá hiện hành 12\.000đ\/đêm/);
+  assert.match(html, /142\.000đ\/đêm/);
+  assert.match(html, /Chỗ ở 130\.000đ \+ thức ăn 12\.000đ/);
   assert.match(html, /Mức hiện hành: 18\.000đ mỗi kỳ tính phí/);
   assert.doesNotMatch(html, /95\.000đ|85\.000đ/);
-  assert.doesNotMatch(detail("Rabbit"), /Giá hiện hành/);
+  assert.doesNotMatch(detail("Rabbit"), /Đơn giá hiện hành|NaN/);
 });
 
 test("payment return stops after five successful reads and makes no claim about the bank debit", () => {

@@ -9,6 +9,7 @@ import { ForbiddenState } from "@/components/feedback/forbidden-state";
 import { useToast } from "@/components/feedback/toast";
 import { Icon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Tabs } from "@/components/ui/tabs";
 import { isForbiddenError } from "@/lib/api/errors";
 import type { Cage, CageCreateRequest } from "@/lib/api/types";
@@ -42,6 +43,7 @@ export function CagesScreen() {
   const { showError, showSuccess } = useToast();
   const [loadedAt] = useState(() => new Date().toISOString());
   const [modal, setModal] = useState<ModalState>(null);
+  const [stopping, setStopping] = useState<Cage | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
 
   const cagesQuery = useCages();
@@ -96,6 +98,7 @@ export function CagesScreen() {
   }
 
   function handleStop(cage: Cage) {
+    setStopping(null);
     changeStatus(cage, false, `Đã ngừng sử dụng chuồng ${cage.code}`);
   }
 
@@ -147,7 +150,7 @@ export function CagesScreen() {
           cages={cages}
           now={now}
           onEdit={(cage) => setModal({ mode: "edit", cage })}
-          onStop={handleStop}
+          onStop={setStopping}
           onReopen={handleReopen}
           isChangingStatus={setCageStatus.isPending}
           pendingCageId={setCageStatus.isPending ? (setCageStatus.variables?.cageId ?? null) : null}
@@ -208,6 +211,17 @@ export function CagesScreen() {
           </form>
         </HotelPricingGate>
       </div>
+
+      {stopping && (
+        <ConfirmDialog
+          icon="ban"
+          title={`Ngừng sử dụng chuồng ${stopping.code}?`}
+          description="Chuồng này sẽ không còn được xếp cho lịch lưu trú mới. Bạn có thể mở lại khi cần."
+          confirmLabel="Ngừng sử dụng"
+          onConfirm={() => handleStop(stopping)}
+          onCancel={() => setStopping(null)}
+        />
+      )}
 
       {modal && (
         <CageForm

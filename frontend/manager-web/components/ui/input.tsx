@@ -36,11 +36,8 @@ export function Textarea(props: Omit<ComponentProps<"textarea">, "className">) {
 
 export function Select({ children, ...rest }: Omit<ComponentProps<"select">, "className">) {
   return (
-    <div className="relative">
-      <select className={`${controlClass} cursor-pointer appearance-none pr-9`} {...rest}>
-        {children}
-      </select>
-      <Icon name="chev-d" className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
-    </div>
+    <select className={`${controlClass} min-w-0 cursor-pointer appearance-auto whitespace-nowrap`} {...rest}>
+      {children}
+    </select>
   );
 }

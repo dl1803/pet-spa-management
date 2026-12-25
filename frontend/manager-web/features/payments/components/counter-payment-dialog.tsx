@@ -55,8 +55,12 @@ export function CounterPaymentDialog({ payment, onSubmit, onClose, fallbackFocus
   });
 
   const method = useWatch({ control, name: "method" });
+  const receivedAmount = useWatch({ control, name: "receivedAmount" });
+  const validateCash = validateReceivedAmount(payment.amount);
   const [bankConfirmed, setBankConfirmed] = useState(false);
   const canConfirmTransfer = bankConfirmed && isTransferAmount(payment.amount);
+
+  const canSubmit = method === "Cash" ? validateCash(receivedAmount) === true : canConfirmTransfer;
 
   // Lỗi gửi không gắn với một ô (Frontend-Conventions 4.1, 5.1): hiện bằng ErrorAlert đầu form.
   const [submitError, setSubmitError] = useState<unknown>(null);
@@ -155,7 +159,7 @@ export function CounterPaymentDialog({ payment, onSubmit, onClose, fallbackFocus
                 aria-required="true"
                 aria-invalid={errors.receivedAmount ? true : undefined}
                 aria-describedby={describedBy(receivedId, { hasHint: true, hasError: Boolean(errors.receivedAmount) })}
-                {...register("receivedAmount", { validate: validateReceivedAmount(payment.amount) })}
+                {...register("receivedAmount", { validate: validateCash })}
               />
             </Field>
           ) : (
@@ -176,7 +180,7 @@ export function CounterPaymentDialog({ payment, onSubmit, onClose, fallbackFocus
 
         <div className="flex justify-end gap-2.5 px-6 pb-6">
           <Button variant="ghost" data-initial-focus disabled={isSubmitting} onClick={close}>Hủy bỏ</Button>
-          <Button type="submit" disabled={isSubmitting || (method === "BankQR" && !canConfirmTransfer)}>
+          <Button type="submit" disabled={isSubmitting || !canSubmit}>
             {isSubmitting ? "Đang gửi…" : "Xác nhận đã thanh toán"}
           </Button>
         </div>

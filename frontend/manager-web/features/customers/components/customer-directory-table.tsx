@@ -14,7 +14,7 @@ type CustomerDirectoryTableProps = {
   onClearFilters: () => void;
 };
 
-const headerClass = "px-4 py-3 text-left text-xs font-semibold text-muted";
+const headerClass = "px-4 py-3 text-xs font-semibold text-muted";
 
 export function CustomerDirectoryTable({ customers, hasFilters, onClearFilters }: CustomerDirectoryTableProps) {
   if (customers.length === 0) {
@@ -47,14 +47,14 @@ export function CustomerDirectoryTable({ customers, hasFilters, onClearFilters }
           <div className="overflow-x-auto">
           <table className="w-full min-w-[780px] border-collapse">
             <caption className="sr-only">Danh bạ khách hàng</caption>
-            <thead className="bg-oat">
+            <thead className="text-left bg-oat">
               <tr>
                 <th scope="col" className={headerClass}>Khách hàng</th>
                 <th scope="col" className={headerClass}>Số điện thoại</th>
                 <th scope="col" className={headerClass}>Email</th>
                 <th scope="col" className={headerClass}>Tài khoản</th>
                 <th scope="col" className={headerClass}>Tự đặt lịch</th>
-                <th scope="col" className={`${headerClass} text-right`}>Thao tác</th>
+                <th scope="col" className={`${headerClass} text-center`}>Thao tác</th>
               </tr>
             </thead>
             <tbody>
@@ -79,7 +79,7 @@ export function CustomerDirectoryTable({ customers, hasFilters, onClearFilters }
                       isBookingLocked={customer.isBookingLocked}
                     />
                   </td>
-                  <td className="px-4 py-3.5 text-right">
+                  <td className="px-4 py-3.5 text-center">
                     <Link
                       href={ROUTES.customerDetail(customer.customerId)}
                       className="inline-flex min-h-9 items-center justify-center rounded-full border border-control bg-white px-3 text-[13px] font-medium text-ink transition-colors hover:bg-mist"

@@ -19,7 +19,7 @@ type ServiceTableProps = {
   isChangingStatus?: boolean;
 };
 
-const headerClass = "px-4 py-3 text-left text-xs font-semibold text-muted";
+const headerClass = "px-4 py-3 text-xs font-semibold text-muted";
 
 // MW-06 vùng 2 – Bảng dịch vụ (UI-Screens.md).
 export function ServiceTable({
@@ -34,14 +34,14 @@ export function ServiceTable({
     <Card>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[820px] border-collapse">
-          <thead className="bg-oat">
+          <thead className="text-left bg-oat">
             <tr>
               <th scope="col" className={headerClass}>Dịch vụ</th>
               <th scope="col" className={headerClass}>Loài áp dụng</th>
               <th scope="col" className={`${headerClass} text-right`}>Giá từ</th>
               <th scope="col" className={headerClass}>Bắt đầu muộn nhất</th>
               <th scope="col" className={headerClass}>Trạng thái</th>
-              <th scope="col" className={`${headerClass} text-right`}>Thao tác</th>
+              <th scope="col" className={`${headerClass} text-center`}>Thao tác</th>
             </tr>
           </thead>
           <tbody>
@@ -71,7 +71,7 @@ export function ServiceTable({
                     {service.isActive ? <Tag tone="ok">Đang cung cấp</Tag> : <Tag tone="default">Đã ngừng</Tag>}
                   </td>
                   <td className="px-4 py-3.5">
-                    <div className="flex justify-end gap-1">
+                    <div className="flex justify-center gap-1">
                       <Button variant="ghost" size="sm" aria-label={`Sửa dịch vụ ${service.name}`} onClick={() => onEdit(service)}>
                         <Icon name="edit" className="size-4" />
                         Sửa
