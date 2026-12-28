@@ -57,8 +57,11 @@ export function ShiftForm({ week, staff, initial, onClose }: { week: string; sta
     },
     onSettled: () => setDeleting(false),
   });
-  const error = validateShift(staffId, date, start, end, endDate) ??
-    (staff.some((member) => member.staffId === staffId) ? null : "Vui lòng chọn nhân viên spa đang hoạt động.");
+  const staffError = staffId && !staff.some((member) => member.staffId === staffId)
+    ? "Vui lòng chọn nhân viên spa đang hoạt động."
+    : undefined;
+  const timeError = staffId ? validateShift(staffId, date, start, end, endDate) ?? undefined : undefined;
+  const canSave = !!staffId && !staffError && !timeError;
   const conflict = change.error?.code === "SHIFT_HAS_APPOINTMENTS"
     ? "Còn lịch hẹn đã xác nhận trong ca này, hãy phân công lại trước."
     : change.error?.code === "SHIFT_OVERLAP" ? "Nhân viên đã có ca trong khoảng này." : null;
@@ -66,20 +69,22 @@ export function ShiftForm({ week, staff, initial, onClose }: { week: string; sta
     <Drawer size="narrow" title={initial ? "Sửa ca làm" : "Thêm ca làm"} onClose={() => { if (!change.isPending) onClose(); }}>
       <form className="grid gap-4 overflow-y-auto p-6" onChange={() => change.reset()} onSubmit={(event) => {
         event.preventDefault();
-        if (!error && !change.isPending && !conflict) change.mutate("save");
+        if (canSave && !change.isPending && !conflict) change.mutate("save");
       }}>
         {conflict ? <Alert tone="warn" role="alert">{conflict}</Alert> : <ErrorAlert error={change.error} />}
         <fieldset disabled={change.isPending} className="grid gap-4">
-          <Field id="shift-staff" label="Nhân viên spa"><Select id="shift-staff" required value={staffId} disabled={!!initial} onChange={(event) => setStaffId(event.target.value)}>
-            <option value="">Chọn nhân viên</option>
-            {staff.map((member) => <option key={member.staffId} value={member.staffId}>{member.fullName}</option>)}
-          </Select></Field>
+          <Field id="shift-staff" label="Nhân viên spa" required hint={!staffId ? "Chọn nhân viên để lưu ca làm." : undefined} error={staffError}>
+            <Select id="shift-staff" required aria-invalid={!!staffError} aria-describedby={staffError ? "shift-staff-error" : !staffId ? "shift-staff-hint" : undefined} value={staffId} disabled={!!initial} onChange={(event) => setStaffId(event.target.value)}>
+              <option value="">Chọn nhân viên</option>
+              {staff.map((member) => <option key={member.staffId} value={member.staffId}>{member.fullName}</option>)}
+            </Select>
+          </Field>
           <Field id="shift-day" label="Ngày làm việc"><Input id="shift-day" type="date" required value={date} onChange={(event) => { const next = event.target.value; if (endDate === date || endDate < next) setEndDate(next); setDate(next); }} /></Field>
           <Field id="shift-start" label="Từ"><Input id="shift-start" type="time" required value={start} onChange={(event) => setStart(event.target.value)} /></Field>
           <Field id="shift-end-day" label="Ngày kết thúc"><Input id="shift-end-day" type="date" required value={endDate} onChange={(event) => setEndDate(event.target.value)} /></Field>
-          <Field id="shift-end" label="Đến" error={start && end ? error ?? undefined : undefined}><Input id="shift-end" type="time" required value={end} onChange={(event) => setEnd(event.target.value)} /></Field>
+          <Field id="shift-end" label="Đến" error={timeError}><Input id="shift-end" aria-invalid={!!timeError} aria-describedby={timeError ? "shift-end-error" : undefined} type="time" required value={end} onChange={(event) => setEnd(event.target.value)} /></Field>
           <div className="flex flex-wrap gap-2">
-            <Button type="submit" disabled={!!error || !!conflict}>Lưu ca</Button>
+            <Button type="submit" disabled={!canSave || !!conflict}>Lưu ca</Button>
             {initial && <Button variant="danger" onClick={() => setDeleting(true)}>Xóa ca</Button>}
             <Button variant="ghost" onClick={onClose}>Hủy bỏ</Button>
           </div>

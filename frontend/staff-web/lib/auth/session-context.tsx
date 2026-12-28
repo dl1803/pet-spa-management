@@ -7,16 +7,83 @@ import { setAccessTokenProvider, setSessionHandlers } from "@/lib/api/client";
 import { ApiError, toApiError } from "@/lib/api/errors";
 import type { LoginRequest, Me, StaffRole } from "@/lib/api/types";
 import { SERVING_CUSTOMER_STORAGE_KEY } from "@/lib/serving-customer";
-import { buildLoginPath } from "./paths";
+import { LOGIN_REASON_PASSWORD_CHANGED } from "./constants";
+import { buildLoginPath, type LoginPathReason } from "./paths";
 import { isStaffMe } from "./roles";
-import { refreshAccessToken, requestLogin, requestLogout } from "./session-client";
+import { refreshAccessToken, requestClearSession, requestLogin, requestLogout } from "./session-client";
+
+const SESSION_CHANNEL_NAME = "ps_staff_session";
+const SESSION_EVENT_STORAGE_KEY = "ps_staff_session_event";
+
+export type StaffSessionBroadcastEvent = "logout" | "password-changed";
 
 // Access token chỉ nằm trong biến của module này (bộ nhớ trình duyệt), mất khi tải lại trang.
 let accessToken: string | null = null;
+let isClearingSession = false;
+let sessionEpoch = 0;
 
 function storeAccessToken(token: string | null) {
+  sessionEpoch += 1;
   accessToken = token;
+  if (token !== null) isClearingSession = false;
   setAccessTokenProvider(() => accessToken);
+}
+
+export function broadcastStaffSessionEvent(event: StaffSessionBroadcastEvent) {
+  if (typeof window === "undefined") return;
+  try {
+    if (typeof BroadcastChannel === "function") {
+      const channel = new BroadcastChannel(SESSION_CHANNEL_NAME);
+      channel.postMessage(event);
+      channel.close();
+    }
+  } catch {
+    // Bỏ qua nếu trình duyệt chặn BroadcastChannel.
+  }
+  try {
+    window.localStorage.setItem(SESSION_EVENT_STORAGE_KEY, `${event}:${Date.now()}`);
+    window.localStorage.removeItem(SESSION_EVENT_STORAGE_KEY);
+  } catch {
+    // Bỏ qua nếu trình duyệt chặn localStorage.
+  }
+}
+
+export function subscribeStaffSessionEvents(onEvent: (event: StaffSessionBroadcastEvent) => void): () => void {
+  if (typeof window === "undefined") return () => {};
+
+  const parse = (raw: unknown): StaffSessionBroadcastEvent | null => {
+    if (raw === "logout" || raw === "password-changed") return raw;
+    if (typeof raw === "string") {
+      const prefix = raw.split(":")[0];
+      if (prefix === "logout" || prefix === "password-changed") return prefix;
+    }
+    return null;
+  };
+
+  let channel: BroadcastChannel | null = null;
+  try {
+    if (typeof BroadcastChannel === "function") {
+      channel = new BroadcastChannel(SESSION_CHANNEL_NAME);
+      channel.onmessage = (message) => {
+        const event = parse(message.data);
+        if (event) onEvent(event);
+      };
+    }
+  } catch {
+    channel = null;
+  }
+
+  const handleStorage = (storageEvent: StorageEvent) => {
+    if (storageEvent.key !== SESSION_EVENT_STORAGE_KEY || !storageEvent.newValue) return;
+    const event = parse(storageEvent.newValue);
+    if (event) onEvent(event);
+  };
+  window.addEventListener("storage", handleStorage);
+
+  return () => {
+    channel?.close();
+    window.removeEventListener("storage", handleStorage);
+  };
 }
 
 export type SessionStatus = "idle" | "restoring" | "authenticated" | "failed";
@@ -31,21 +98,23 @@ type SessionContextValue = {
   signIn: (request: LoginRequest) => Promise<Me>;
   restore: () => Promise<void>;
   signOut: () => Promise<void>;
+  clearAfterPasswordChange: () => Promise<void>;
+  forceLeaveExpired: () => void;
   saveFullName: (fullName: string) => Promise<void>;
 };
 
 const SessionContext = createContext<SessionContextValue | null>(null);
 
 // Xóa mọi dấu vết phiên rồi tải lại trang đăng nhập: bộ nhớ (token, bộ đệm Query, khách đang phục vụ) sạch hoàn toàn.
-function leaveSession(options: { expired: boolean }) {
+function leaveSession(options: { expired: boolean; reason?: LoginPathReason }) {
   storeAccessToken(null);
   try {
     window.sessionStorage.removeItem(SERVING_CUSTOMER_STORAGE_KEY);
   } catch {
     // Trình duyệt chặn sessionStorage: không có gì để xóa.
   }
-  const next = options.expired ? window.location.pathname + window.location.search : null;
-  window.location.replace(buildLoginPath({ next, expired: options.expired }));
+  const next = options.expired && !options.reason ? window.location.pathname + window.location.search : null;
+  window.location.replace(buildLoginPath({ next, expired: options.expired, reason: options.reason }));
 }
 
 export function SessionProvider({ children }: { children: ReactNode }) {
@@ -59,9 +128,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const registerHandlers = useCallback(() => {
     setSessionHandlers({
       refresh: async () => {
-        storeAccessToken(await refreshAccessToken());
+        if (isClearingSession) throw new ApiError({ kind: "http", status: 401, code: "UNAUTHENTICATED" });
+        const startEpoch = sessionEpoch;
+        const nextToken = await refreshAccessToken();
+        if (isClearingSession || sessionEpoch !== startEpoch) {
+          throw new ApiError({ kind: "http", status: 401, code: "UNAUTHENTICATED" });
+        }
+        storeAccessToken(nextToken);
       },
       onExpired: () => {
+        if (isClearingSession) return;
         queryClient.clear();
         leaveSession({ expired: true });
       },
@@ -70,6 +146,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const signIn = useCallback(
     async (request: LoginRequest) => {
+      isClearingSession = false;
       const result = await requestLogin(request);
       storeAccessToken(result.accessToken);
       registerHandlers();
@@ -82,20 +159,25 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   );
 
   const restore = useCallback(async () => {
-    if (restoring.current) return;
+    if (restoring.current || isClearingSession) return;
     restoring.current = true;
     setStatus("restoring");
     setError(null);
     registerHandlers();
     let refreshed = false;
     try {
-      storeAccessToken(await refreshAccessToken());
+      const startEpoch = sessionEpoch;
+      const nextToken = await refreshAccessToken();
+      if (isClearingSession || sessionEpoch !== startEpoch) return;
+      storeAccessToken(nextToken);
       refreshed = true;
       const current = await getMe();
+      if (isClearingSession) return;
       if (!isStaffMe(current)) throw new ApiError({ kind: "http", status: 403, code: "FORBIDDEN" });
       setMe(current);
       setStatus("authenticated");
     } catch (failure) {
+      if (isClearingSession) return;
       const apiError = toApiError(failure);
       if (apiError.status === 401 || apiError.status === 403) {
         setSessionHandlers(null);
@@ -125,6 +207,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(async () => {
     if (signingOut.current) return;
     signingOut.current = true;
+    isClearingSession = true;
     setSessionHandlers(null);
     storeAccessToken(null);
     try {
@@ -136,22 +219,55 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setError(toApiError(failure));
       setStatus("failed");
       signingOut.current = false;
+      isClearingSession = false;
       return;
     }
+    broadcastStaffSessionEvent("logout");
     queryClient.clear();
     leaveSession({ expired: false });
+  }, [queryClient]);
+
+  const clearAfterPasswordChange = useCallback(async () => {
+    isClearingSession = true;
+    setSessionHandlers(null);
+    storeAccessToken(null);
+    await requestClearSession();
+    broadcastStaffSessionEvent("password-changed");
+    await queryClient.cancelQueries();
+    queryClient.clear();
+    leaveSession({ expired: false, reason: LOGIN_REASON_PASSWORD_CHANGED });
+  }, [queryClient]);
+
+  const forceLeaveExpired = useCallback(() => {
+    isClearingSession = true;
+    setSessionHandlers(null);
+    storeAccessToken(null);
+    void queryClient.cancelQueries();
+    queryClient.clear();
+    leaveSession({ expired: true });
   }, [queryClient]);
 
   const userId = me?.userId;
   const saveFullName = useCallback(async (fullName: string) => {
     await updateMe(fullName);
-    if (signingOut.current) return;
+    if (signingOut.current || isClearingSession) return;
     setMe((current) => current && current.userId === userId ? { ...current, fullName } : current);
   }, [userId]);
 
   const value = useMemo<SessionContextValue>(
-    () => ({ status, me, staffRole: me?.staffRole ?? null, error, signIn, restore, signOut, saveFullName }),
-    [status, me, error, signIn, restore, signOut, saveFullName],
+    () => ({
+      status,
+      me,
+      staffRole: me?.staffRole ?? null,
+      error,
+      signIn,
+      restore,
+      signOut,
+      clearAfterPasswordChange,
+      forceLeaveExpired,
+      saveFullName,
+    }),
+    [status, me, error, signIn, restore, signOut, clearAfterPasswordChange, forceLeaveExpired, saveFullName],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

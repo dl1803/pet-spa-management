@@ -6,12 +6,14 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "node --import ./tests/register.mjs --test tests/account-logic.test.mjs tests/appointment-presentation.test.mjs"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.104.3",
     "axios": "^1.20.0",
     "next": "16.4.6",
+    "qrcode.react": "4.2.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-hook-form": "^7.90.0"

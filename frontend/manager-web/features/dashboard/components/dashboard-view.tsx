@@ -18,14 +18,14 @@ export function DashboardView({ snapshot, issues = {} }: { snapshot: DashboardSn
           <h1>Tổng quan hôm nay</h1>
           <p className="mt-1 text-muted">{describeUpdatedAt(snapshot.now)}</p>
         </div>
-        <Link href={ROUTES.appointments} className="inline-flex min-h-[42px] items-center rounded-control border border-control bg-white px-4 font-semibold text-lagoon-700 hover:bg-lagoon-25">
+        <Link href={ROUTES.appointments} className="inline-flex min-h-11 items-center rounded-full border border-control bg-white px-5 font-medium text-ink hover:border-ink">
           Tất cả lịch hẹn
         </Link>
       </header>
       <KpiSummary snapshot={snapshot} issues={issues} />
-      <div className="grid grid-cols-[minmax(0,1fr)_340px] items-start gap-5 max-[1100px]:grid-cols-1">
+      <div className="grid grid-cols-[minmax(0,1fr)_340px] items-start gap-5 max-[1320px]:grid-cols-1">
         {issues.timeline ? <SectionFeedback label="Tiến độ spa theo nhân viên" issue={issues.timeline} /> : <StaffTimeline snapshot={snapshot} />}
-        <div className="flex flex-col gap-5">
+        <div className="grid gap-5 min-[800px]:max-[1320px]:grid-cols-2">
           {issues.attention ? <SectionFeedback label="Cần chú ý" issue={issues.attention} /> : <AttentionList items={buildAttentionItems(snapshot)} />}
           {issues.occupied ? <SectionFeedback label="Chuồng đang chứa" issue={issues.occupied} /> : <OccupiedCages cages={listOccupiedCages(snapshot)} />}
         </div>

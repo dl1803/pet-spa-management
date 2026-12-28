@@ -12,6 +12,7 @@ export const SESSION_API = {
   login: "/api/session/login",
   refresh: "/api/session/refresh",
   logout: "/api/session/logout",
+  clear: "/api/session/clear",
 } as const;
 
 export const WRONG_WEB_TITLE = "Tài khoản không có quyền truy cập web này";

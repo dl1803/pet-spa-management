@@ -22,3 +22,23 @@ public sealed class ListCustomersQuery
     public int Page { get; init; } = 1;
     public int PageSize { get; init; } = 20;
 }
+
+// GET /customers/directory?search=&accountStatus=&isBookingLocked=&page=&pageSize=
+public sealed class ListCustomerDirectoryQuery
+{
+    public string? Search { get; init; }
+    public CustomerAccountStatus? AccountStatus { get; init; }
+    public bool? IsBookingLocked { get; init; }
+    public int Page { get; init; } = 1;
+    public int PageSize { get; init; } = 20;
+}
+
+// Phản hồi cho C1 (items) và C2.
+public sealed record CustomerDetailResponse(
+    Guid CustomerId,
+    string FullName,
+    string Phone,
+    string? Email,
+    CustomerAccountStatus AccountStatus,
+    bool IsBookingLocked,
+    DateTimeOffset CreatedAt);

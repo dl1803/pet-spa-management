@@ -59,7 +59,7 @@ export function BookingGuide() {
             <li>Bạn có thể tự đổi hoặc hủy trong thời hạn cho phép. Mốc mặc định là 60 phút trước giờ hẹn.</li>
             <li>Theo cấu hình mặc định, cửa hàng giữ chỗ 15 phút và tạm khóa tự đặt lịch khi khách vắng mặt quá 3 lần trong 30 ngày.</li>
             <li>Cửa hàng cân lại khi nhận bé. Nếu cần xác nhận chi phí mới, hãy phản hồi trước thời hạn ghi trên lịch hẹn.</li>
-            <li>Thanh toán spa sau khi hoàn tất, tại quầy hoặc trực tuyến. Tiền lưu trú được thu tại quầy khi gửi bé.</li>
+            <li>Thanh toán spa sau khi hoàn tất, tại quầy hoặc trực tuyến. Khi đã chốt chi phí lưu trú, bạn có thể chuyển khoản QR hoặc trả tại quầy trước khi gửi bé.</li>
           </ul>
         </CardBody>
       </Card>

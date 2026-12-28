@@ -7,6 +7,8 @@ export const ROUTES = {
   cages: "/chuong-va-gia",
   staff: "/nhan-vien",
   workShifts: "/lich-lam-viec",
+  customers: "/khach-hang",
+  customerDetail: (customerId: string) => `/khach-hang/${encodeURIComponent(customerId)}`,
   lockedCustomers: "/go-khoa-dat-lich",
   payments: "/thanh-toan",
   config: "/cau-hinh",

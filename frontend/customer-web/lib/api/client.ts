@@ -1,6 +1,13 @@
 import axios from "axios";
 import { toApiError } from "./errors";
 
+declare module "axios" {
+  interface AxiosRequestConfig {
+    // true: không gắn Authorization header dù bộ nhớ đang có access token (dùng cho endpoint công khai như A5).
+    skipAuthHeader?: boolean;
+  }
+}
+
 type AccessTokenProvider = () => string | null;
 
 let getAccessToken: AccessTokenProvider = () => null;
@@ -15,9 +22,11 @@ export const apiClient = axios.create({
 });
 
 apiClient.interceptors.request.use((config) => {
-  const token = getAccessToken();
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
+  if (!config.skipAuthHeader) {
+    const token = getAccessToken();
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
   }
   return config;
 });

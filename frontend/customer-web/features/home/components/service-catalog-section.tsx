@@ -79,15 +79,15 @@ export function ServiceCatalogSection() {
 
   return (
     <section aria-labelledby={TITLE_ID}>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h2 id={TITLE_ID}>Danh mục dịch vụ spa</h2>
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <h2 id={TITLE_ID} className="text-[clamp(24px,2.5vw,32px)]">Danh mục dịch vụ spa</h2>
         <SegmentedControl
           label="Chọn loài"
           items={CATALOG_SPECIES.map((item) => ({
             value: item,
             label: (
               <>
-                <PetGlyph species={item} className="size-5 max-[360px]:hidden" />
+                <PetGlyph species={item} className="size-5 max-[480px]:hidden" />
                 {SPECIES_LABELS[item]}
               </>
             ),

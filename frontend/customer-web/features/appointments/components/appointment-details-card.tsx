@@ -21,7 +21,7 @@ function TimeRow({ label, value }: { label: string; value: string | null | undef
 
 export function AppointmentDetailsCard({ appointment, species }: { appointment: AppointmentDetail; species?: Species }) {
   const active = appointment.status !== "Completed" && appointment.status !== "Cancelled";
-  const showRate = appointment.type === "Spa" && active && Boolean(species && appointment.services?.length);
+  const showRate = appointment.type === "Spa" && appointment.status !== "Completed" && Boolean(species && appointment.services?.length);
   const catalog = useServices(showRate);
   const pricing = useHotelPricing(appointment.type === "Hotel");
   const group = appointment.pendingCostConfirmation?.newSizeGroup ?? appointment.sizeGroup;
@@ -60,11 +60,19 @@ export function AppointmentDetailsCard({ appointment, species }: { appointment: 
             )}
             <div>
               <dt className="text-muted">Thức ăn</dt>
-              <dd>
-                <span className="font-semibold">Cửa hàng chuẩn bị trong thời gian lưu trú</span>
-                {rate && <span className="block text-sm text-muted">Giá hiện hành {formatMoney(rate.foodPerNight)}/đêm</span>}
-              </dd>
+              <dd className="font-semibold">Cửa hàng chuẩn bị trong thời gian lưu trú</dd>
             </div>
+            {rate && (
+              <div>
+                <dt className="text-muted">Đơn giá hiện hành mỗi đêm</dt>
+                <dd className="tabular-nums">
+                  <strong>{formatMoney(rate.pricePerNight + rate.foodPerNight)}/đêm</strong>
+                  <span className="block text-sm text-muted">
+                    Chỗ ở {formatMoney(rate.pricePerNight)} + thức ăn {formatMoney(rate.foodPerNight)}
+                  </span>
+                </dd>
+              </div>
+            )}
           </dl>
           <p className="mt-3 text-sm text-muted">
             Tiền lưu trú gồm chỗ ở và thức ăn. Phí đón trễ có thể phát sinh nếu trả bé sau thời gian miễn phí của cửa hàng.
@@ -101,7 +109,7 @@ export function AppointmentDetailsCard({ appointment, species }: { appointment: 
               <div className="min-w-0 break-words">
                 <p className="font-semibold">{name || "Dịch vụ"}</p>
                 <p className="text-sm text-muted">
-                  {isDone ? "Đã xong" : "Chưa xong"}
+                  {isDone ? "Đã xong" : appointment.status === "Cancelled" ? "Đã hủy" : "Chưa xong"}
                   {isDone && doneAt && <> lúc <time dateTime={doneAt}>{formatTime(doneAt)}, {formatDate(doneAt)}</time></>}
                 </p>
                 {rate && <p className="text-sm text-muted">Giá tham khảo hiện tại: {formatMoney(rate.price)} · {rate.durationMinutes} phút</p>}
@@ -112,8 +120,8 @@ export function AppointmentDetailsCard({ appointment, species }: { appointment: 
         </ul>
         {showRate && catalog.isError && <p className="mt-3 text-sm text-muted">Chưa tải được giá tham khảo.{" "}
           <button className="underline" onClick={() => void catalog.refetch()}>Thử lại</button></p>}
-        {allPriced && <p className="mt-3 text-sm font-semibold">Tạm tính theo bảng giá hiện tại: {formatMoney(lines.reduce((sum, line) => sum + (line.rate?.price ?? 0), 0))}</p>}
-        {!active && services.length > 0 && <p className="mt-3 text-sm text-muted">Lịch này chưa có dữ liệu đơn giá và thời lượng từng dịch vụ tại thời điểm đặt.</p>}
+        {active && allPriced && <p className="mt-3 text-sm font-semibold">Tạm tính theo bảng giá hiện tại: {formatMoney(lines.reduce((sum, line) => sum + (line.rate?.price ?? 0), 0))}</p>}
+        {appointment.status === "Completed" && services.length > 0 && <p className="mt-3 text-sm text-muted">Lịch này chưa có dữ liệu đơn giá và thời lượng từng dịch vụ tại thời điểm đặt.</p>}
         {active && <p className="mt-2 text-sm text-muted">Khoản thanh toán được ghi nhận khi lịch spa hoàn tất.</p>}
       </CardBody>
     </Card>

@@ -94,3 +94,33 @@ export function useMarkNotificationRead() {
     onSettled: () => queryClient.invalidateQueries({ queryKey: notificationKeys.all }),
   });
 }
+
+// Đọc danh sách trước khi cập nhật để không bỏ sót thông báo ở trang sau.
+export async function markAllRead(load = listNotifications, mark = markNotificationRead) {
+  const ids = new Set<string>();
+  const first = await load({ page: 1, pageSize: 100 });
+  const pages = Math.ceil(first.total / first.pageSize);
+  for (let page = 1; page <= pages; page++) {
+    const result = page === 1 ? first : await load({ page, pageSize: first.pageSize });
+    for (const item of result.items) {
+      if (!item.isRead) ids.add(item.notificationId);
+    }
+    if (ids.size >= first.unread) break;
+  }
+
+  const pending = Array.from(ids);
+  let failed = 0;
+  for (let i = 0; i < pending.length; i += 4) {
+    const batch = await Promise.allSettled(pending.slice(i, i + 4).map((id) => mark(id)));
+    failed += batch.filter((item) => item.status === "rejected").length;
+  }
+  return failed;
+}
+
+export function useMarkAllRead() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () => markAllRead(),
+    onSettled: () => client.invalidateQueries({ queryKey: notificationKeys.all }),
+  });
+}

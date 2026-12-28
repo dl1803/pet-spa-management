@@ -4,7 +4,9 @@ import { useEffect, type ReactNode } from "react";
 import { ErrorAlert } from "@/components/feedback/error-alert";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useSession } from "./session-context";
+import { LOGIN_REASON_PASSWORD_CHANGED } from "./constants";
+import { buildLoginPath } from "./paths";
+import { subscribeStaffSessionEvents, useSession } from "./session-context";
 
 // Lớp 2 của route guard (Frontend-Architecture 4.2): lấy access token và GET /me trước khi hiện màn.
 export function SessionGate({ children }: { children: ReactNode }) {
@@ -14,6 +16,27 @@ export function SessionGate({ children }: { children: ReactNode }) {
     if (status === "idle") void restore();
   }, [status, restore]);
 
+  useEffect(() => {
+    const unsubscribe = subscribeStaffSessionEvents((event) => {
+      const target = event === "password-changed"
+        ? buildLoginPath({ reason: LOGIN_REASON_PASSWORD_CHANGED })
+        : buildLoginPath();
+      window.location.replace(target);
+    });
+
+    const handlePageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) {
+        window.location.reload();
+      }
+    };
+    window.addEventListener("pageshow", handlePageShow);
+
+    return () => {
+      unsubscribe();
+      window.removeEventListener("pageshow", handlePageShow);
+    };
+  }, []);
+
   if (status === "authenticated") return <>{children}</>;
 
   if (status === "failed") {
@@ -22,7 +45,7 @@ export function SessionGate({ children }: { children: ReactNode }) {
         <ErrorAlert error={error} className="w-full" />
         <div className="flex flex-wrap gap-2">
           <Button onClick={() => void restore()}>Thử lại</Button>
-          <Button variant="secondary" onClick={() => void signOut()}>
+          <Button variant="danger" onClick={() => void signOut()}>
             Đăng xuất
           </Button>
         </div>

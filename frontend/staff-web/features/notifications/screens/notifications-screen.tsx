@@ -7,6 +7,7 @@ import { useStoreToday } from "@/lib/use-store-clock";
 import { NotificationItem } from "@/components/domain/notification-item";
 import { ErrorAlert } from "@/components/feedback/error-alert";
 import { ForbiddenState } from "@/components/feedback/forbidden-state";
+import { useMarkAllRead } from "@/lib/queries/notifications";
 import { useToast } from "@/components/feedback/toast";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
@@ -30,7 +31,18 @@ function mergeNotificationPages(pages: { items: Notification[] }[]): Notificatio
 }
 
 export function NotificationsScreen() {
-  const { showError } = useToast();
+  const { showError, showSuccess } = useToast();
+  const markAll = useMarkAllRead();
+
+  function handleMarkAll() {
+    markAll.mutate(undefined, {
+      onSuccess: (failed) => {
+        if (failed) showError(`Còn ${failed} thông báo chưa cập nhật được. Vui lòng thử lại.`);
+        else showSuccess("Đã đánh dấu tất cả là đã đọc.");
+      },
+      onError: (error) => showError(error),
+    });
+  }
   const todayKey = useStoreToday();
   const query = useNotificationList();
   const { mutate: markRead } = useMarkNotificationRead();
@@ -72,7 +84,13 @@ export function NotificationsScreen() {
 
   return (
     <>
-      <PageHeader title={TITLE} description={DESCRIPTION} />
+      <PageHeader title={TITLE} description={DESCRIPTION}>
+        {(query.data.pages[0]?.unread ?? 0) > 0 && (
+          <Button variant="secondary" size="sm" onClick={handleMarkAll} loading={markAll.isPending} loadingText="Đang cập nhật…">
+            Đánh dấu tất cả đã đọc
+          </Button>
+        )}
+      </PageHeader>
 
       <div className="max-w-[860px]">
         {notifications.length === 0 ? (

@@ -13,6 +13,7 @@ public class RefreshTokenConfiguration : IEntityTypeConfiguration<RefreshToken>
         b.HasKey(t => t.TokenId);
 
         b.Property(t => t.TokenHash).IsRequired();
+        b.Property(t => t.SessionVersion).HasDefaultValue(0).IsRequired();
         b.Property(t => t.ExpiresAt).IsRequired();
         b.Property(t => t.CreatedAt).IsRequired();
 

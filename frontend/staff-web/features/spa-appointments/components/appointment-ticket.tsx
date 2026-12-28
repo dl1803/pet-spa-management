@@ -118,25 +118,24 @@ export function AppointmentTicketView({
         {/* Cột phải */}
         <div className="flex shrink-0 flex-col items-end gap-2.5 max-[640px]:w-full max-[640px]:flex-row max-[640px]:items-center max-[640px]:justify-between">
           <StatusBadge status={appointment.status} />
-          {variant === "today" &&
-            (canOpenExecution(appointment.status) ? (
-              <ButtonLink
-                href={ROUTES.appointmentExecution(appointment.appointmentId)}
-                variant="secondary"
-                size="sm"
-                aria-label={`Mở lịch của ${petName}`}
-              >
-                Mở
-              </ButtonLink>
-            ) : (
-              <Link
-                href={ROUTES.appointmentDetail(appointment.appointmentId)}
-                aria-label={`Xem lịch của ${petName}`}
-                className="font-semibold text-ink hover:text-lagoon"
-              >
-                Xem
-              </Link>
-            ))}
+          {variant === "today" && canOpenExecution(appointment.status) ? (
+            <ButtonLink
+              href={ROUTES.appointmentExecution(appointment.appointmentId)}
+              variant="secondary"
+              size="sm"
+              aria-label={`Mở lịch của ${petName}`}
+            >
+              Mở
+            </ButtonLink>
+          ) : (
+            <Link
+              href={ROUTES.appointmentDetail(appointment.appointmentId)}
+              aria-label={`Xem lịch của ${petName}`}
+              className="font-semibold text-ink hover:text-lagoon"
+            >
+              Xem
+            </Link>
+          )}
         </div>
       </div>
     </li>
@@ -155,7 +154,11 @@ export function AppointmentTicket({
   const detail = useAppointment(detailId);
   const pet = usePet(appointment.petId);
   const detailState =
-    detail.isPending || pet.isPending ? "loading" : detail.isError || pet.isError ? "error" : "ready";
+    (detailId !== null && detail.isPending) || pet.isPending
+      ? "loading"
+      : (detailId !== null && detail.isError) || pet.isError
+        ? "error"
+        : "ready";
   return (
     <AppointmentTicketView
       appointment={appointment}

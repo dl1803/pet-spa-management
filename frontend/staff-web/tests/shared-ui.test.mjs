@@ -18,7 +18,7 @@ const render = (element) => renderToStaticMarkup(element);
 test("Button mặc định giữ nguyên: primary, cỡ md, type=button, không chiếm hết bề ngang", () => {
   const html = render(React.createElement(Button, null, "Lưu"));
   assert.match(html, /^<button type="button"/);
-  assert.match(html, /bg-lagoon text-white/);
+  assert.match(html, /bg-action text-white/);
   assert.match(html, /min-h-11 px-4 text-sm/);
   assert.doesNotMatch(html, /w-full/);
   assert.doesNotMatch(html, /\sdisabled=""/);
@@ -158,4 +158,3 @@ test("nhãn loại khoản, trạng thái và phương thức thanh toán", () =
   assert.deepEqual(PAYMENT_STATUS_LABELS, { Unpaid: "Chưa thanh toán", Paid: "Đã thanh toán" });
   assert.deepEqual(PAYMENT_METHOD_LABELS, { Cash: "Tiền mặt", BankQR: "Chuyển khoản QR", Online: "Trực tuyến" });
 });
-

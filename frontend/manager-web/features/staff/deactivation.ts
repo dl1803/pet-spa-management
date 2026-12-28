@@ -5,11 +5,10 @@ export type DeactivationOutcome = {
   openPending: boolean;
 };
 
-// Kết quả của POST /staff/{id}/deactivate (BR-27). Lễ tân và nhân viên spa không có lịch Đã xác nhận trả 0:
-// chỉ nêu số lịch khi có lịch về Chờ xác nhận, tránh câu "0 lịch" vô nghĩa.
+// Kết quả của POST /staff/{id}/deactivate: luôn báo số lịch quay về Chờ xác nhận, kể cả 0.
 export function describeDeactivation(fullName: string, returnedToPending: number): DeactivationOutcome {
   if (returnedToPending > 0) {
     return { message: `Đã vô hiệu hóa ${fullName}. ${returnedToPending} lịch đã về Chờ xác nhận.`, openPending: true };
   }
-  return { message: `Đã vô hiệu hóa ${fullName}.`, openPending: false };
+  return { message: `Đã vô hiệu hóa ${fullName}. 0 lịch đã về Chờ xác nhận.`, openPending: false };
 }

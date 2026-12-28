@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Sidebar } from "@/components/layout/sidebar";
+import { SiteHeader } from "@/components/layout/site-header";
 import { SessionGate } from "@/lib/auth/session-gate";
 
 export default function MainLayout({ children }: { children: ReactNode }) {
@@ -11,16 +11,14 @@ export default function MainLayout({ children }: { children: ReactNode }) {
       >
         Đến nội dung chính
       </a>
-      <Sidebar />
-      <div className="ml-62 max-[980px]:ml-0">
-        <main
-          id="main-content"
-          tabIndex={-1}
-          className="mx-auto w-full max-w-[1280px] px-8 pb-[72px] pt-7 max-[980px]:px-4 max-[980px]:pb-14 max-[980px]:pt-5"
-        >
-          <SessionGate>{children}</SessionGate>
-        </main>
-      </div>
+      <SiteHeader />
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="mx-auto w-full max-w-[1280px] px-8 pb-[72px] pt-7 max-[980px]:px-4 max-[980px]:pb-14 max-[980px]:pt-5"
+      >
+        <SessionGate>{children}</SessionGate>
+      </main>
     </>
   );
 }

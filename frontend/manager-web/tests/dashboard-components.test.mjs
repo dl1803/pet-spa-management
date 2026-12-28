@@ -79,3 +79,13 @@ test("DashboardView: tiêu đề, dòng cập nhật, đủ 5 vùng và không c
   assert.equal(count(html, /<button/g), 0);
   assert.match(html, /<a [^>]*href="\/lich-hen"[^>]*>Tất cả lịch hẹn<\/a>/);
 });
+
+test("Tiến độ spa lấy hình theo hồ sơ, vẫn mở được lịch nếu chưa tải được loài", () => {
+  const pet = MOCK_DASHBOARD.spaToday.find((item) => item.status === "Confirmed");
+  const snapshot = { ...MOCK_DASHBOARD, speciesByPet: new Map([[pet.petId, "Rabbit"]]) };
+  const html = render(StaffTimeline, { snapshot });
+  assert.ok(html.includes('data-species="Rabbit"'));
+  assert.ok(html.includes('href="/lich-hen/' + pet.appointmentId + '"'));
+  assert.equal(count(html, /data-status="/g), 6);
+  assert.ok(!html.includes("data-species=\"Dog\""));
+});

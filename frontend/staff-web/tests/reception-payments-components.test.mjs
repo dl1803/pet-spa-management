@@ -90,20 +90,22 @@ test("tiền mặt: nhận đủ hiện Tiền thối lại; thiếu tiền đ�
   assert.match(short, /Số tiền chưa đủ, chưa thể ghi nhận đã thanh toán\./);
 });
 
-test("chuyển khoản tại quầy: đối chiếu thủ công, không hiển thị QR hoặc tài khoản mẫu", () => {
+test("chuyển khoản tại quầy: mã QR chứa thông tin cố định, vẫn phải đối chiếu thủ công", () => {
   const html = renderToStaticMarkup(
     React.createElement(QrPanel, {
       appointmentId: stay.appointment.appointmentId,
-      receivedId: "received",
+      amount: 250000,
       confirmId: "confirm",
-      receivedRegistration: registration("receivedAmount"),
       confirmRegistration: registration("bankConfirmed"),
     }),
   );
-  assert.match(html, /mã QR chính thức của cửa hàng tại quầy/);
+  assert.match(html, /<svg/);
+  assert.match(html, /NGUYEN PHI LONG/);
+  assert.match(html, /0976064570/);
   assert.doesNotMatch(html, /0071 0006 86868|Vietcombank|Mã QR chuyển khoản \(hình minh họa\)/);
   assert.match(html, />LHA2800001<\/dd>/);
-  assert.match(html, /Số tiền đã nhận/);
+  assert.match(html, />Số tiền<.*250\.000đ/);
+  assert.doesNotMatch(html, /Số tiền đã nhận|receivedAmount|type="text"/);
   assert.match(html, /<input id="confirm" type="checkbox"/);
   assert.match(html, /Đã kiểm tra tiền vào tài khoản cửa hàng/);
 });

@@ -32,12 +32,13 @@ import {
 import { classifyRescheduleError } from "../intervention-error";
 
 type RescheduleSpaDialogProps = {
+  focusStaff?: boolean;
   appointment: AppointmentDetail;
   onClose: () => void;
   fallbackFocusRef: RefObject<HTMLElement | null>;
 };
 
-export function RescheduleSpaDialog({ appointment, onClose, fallbackFocusRef }: RescheduleSpaDialogProps) {
+export function RescheduleSpaDialog({ focusStaff = false, appointment, onClose, fallbackFocusRef }: RescheduleSpaDialogProps) {
   const id = useId();
   const dateId = `${id}-date`;
   const timeId = `${id}-time`;
@@ -216,7 +217,7 @@ export function RescheduleSpaDialog({ appointment, onClose, fallbackFocusRef }: 
             </div>
 
             {isConfirmed && (
-              <fieldset className="flex flex-col gap-2">
+              <fieldset data-initial-focus={focusStaff || undefined} tabIndex={-1} className="flex flex-col gap-2">
                 <legend className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-[13px] font-semibold leading-[18px]">
                   <span>Nhân viên spa phụ trách, cần {staffRequired} người</span>
                   <span className="text-xs font-normal text-muted">
@@ -262,7 +263,7 @@ export function RescheduleSpaDialog({ appointment, onClose, fallbackFocusRef }: 
           </div>
 
           <div className="flex justify-end gap-2.5 px-6 pb-6">
-            <Button variant="ghost" data-initial-focus disabled={isSubmitting || isConfirmingOutOfShift} onClick={close}>
+            <Button variant="ghost" data-initial-focus={!focusStaff || undefined} disabled={isSubmitting || isConfirmingOutOfShift} onClick={close}>
               Hủy bỏ
             </Button>
             <Button

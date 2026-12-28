@@ -17,11 +17,141 @@ namespace PetSpa.Infrastructure.Persistence.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "9.0.22")
+                .HasAnnotation("ProductVersion", "9.0.23")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "btree_gist");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+            modelBuilder.Entity("PetSpa.Domain.Entities.AccountAuditLog", b =>
+                {
+                    b.Property<Guid>("AuditLogId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid?>("ActorUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("NewState")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("PreviousState")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<Guid>("TargetId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("TargetType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("TraceId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.HasKey("AuditLogId");
+
+                    b.HasIndex("ActorUserId");
+
+                    b.HasIndex("CreatedAt");
+
+                    b.HasIndex("TargetType", "TargetId", "CreatedAt");
+
+                    b.ToTable("AccountAuditLog", (string)null);
+                });
+
+            modelBuilder.Entity("PetSpa.Domain.Entities.AccountChallenge", b =>
+                {
+                    b.Property<Guid>("ChallengeId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CodeDigest")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<DateTimeOffset?>("ConsumedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CustomerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("FailedAttempts")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
+
+                    b.Property<Guid>("IssuedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("PhoneDigest")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<string>("Purpose")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<DateTimeOffset?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("SessionVersion")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("StaffId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("SubjectType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("ChallengeId");
+
+                    b.HasIndex("UserId", "Purpose");
+
+                    b.HasIndex("PhoneDigest", "SubjectType", "Purpose");
+
+                    b.HasIndex("SubjectType", "CustomerId", "Purpose");
+
+                    b.HasIndex("SubjectType", "StaffId", "Purpose");
+
+                    b.ToTable("AccountChallenge", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_AccountChallenge_ActivateCustomerOnly", "\"Purpose\" <> 'Activate' OR (\"SubjectType\" = 'Customer' AND \"UserId\" IS NULL AND \"SessionVersion\" IS NULL)");
+
+                            t.HasCheckConstraint("CK_AccountChallenge_Purpose", "\"Purpose\" IN ('ResetPassword', 'Activate')");
+
+                            t.HasCheckConstraint("CK_AccountChallenge_ResetHasUser", "\"Purpose\" <> 'ResetPassword' OR (\"UserId\" IS NOT NULL AND \"SessionVersion\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_AccountChallenge_SingleTarget", "(\"SubjectType\" = 'Customer' AND \"CustomerId\" IS NOT NULL AND \"StaffId\" IS NULL) OR (\"SubjectType\" = 'Staff' AND \"StaffId\" IS NOT NULL AND \"CustomerId\" IS NULL)");
+
+                            t.HasCheckConstraint("CK_AccountChallenge_SubjectType", "\"SubjectType\" IN ('Customer', 'Staff')");
+                        });
+                });
 
             modelBuilder.Entity("PetSpa.Domain.Entities.Appointment", b =>
                 {
@@ -594,6 +724,11 @@ namespace PetSpa.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset?>("RevokedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int>("SessionVersion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
+
                     b.Property<string>("TokenHash")
                         .IsRequired()
                         .HasColumnType("text");
@@ -870,6 +1005,11 @@ namespace PetSpa.Infrastructure.Persistence.Migrations
                     b.Property<string>("SecurityStamp")
                         .HasColumnType("text");
 
+                    b.Property<int>("SessionVersion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
+
                     b.Property<bool>("TwoFactorEnabled")
                         .HasColumnType("boolean");
 
@@ -969,6 +1109,30 @@ namespace PetSpa.Infrastructure.Persistence.Migrations
                         });
 
                     b.HasDiscriminator().HasValue("Spa");
+                });
+
+            modelBuilder.Entity("PetSpa.Domain.Entities.AccountChallenge", b =>
+                {
+                    b.HasOne("PetSpa.Domain.Entities.Customer", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("PetSpa.Infrastructure.Identity.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("IssuedByUserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("PetSpa.Domain.Entities.Staff", null)
+                        .WithMany()
+                        .HasForeignKey("StaffId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("PetSpa.Infrastructure.Identity.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.NoAction);
                 });
 
             modelBuilder.Entity("PetSpa.Domain.Entities.Appointment", b =>

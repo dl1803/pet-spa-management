@@ -44,5 +44,10 @@ test("decideProxy: chưa có cookie về đăng nhập; có cookie rời màn đ
     to: "/",
   });
   assert.deepEqual(decideProxy({ pathname: "/dang-nhap", search: "", hasSession: false }), { action: "next" });
+  assert.deepEqual(decideProxy({ pathname: "/dat-lai-mat-khau", search: "", hasSession: false }), { action: "next" });
+  assert.deepEqual(decideProxy({ pathname: "/dat-lai-mat-khau", search: "", hasSession: true }), {
+    action: "redirect",
+    to: "/",
+  });
   assert.deepEqual(decideProxy({ pathname: "/khach-hang", search: "", hasSession: true }), { action: "next" });
 });

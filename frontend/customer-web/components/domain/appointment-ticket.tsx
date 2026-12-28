@@ -50,7 +50,7 @@ export function AppointmentTicket({ appointment, petName, species, todayKey }: A
   const needsDetail = appointment.status !== "Cancelled" && (appointment.type === "Spa" || appointment.status === "Confirmed");
   const detail = useAppointment(needsDetail ? appointment.appointmentId : null);
   const payments = useAppointmentPayments(appointment.appointmentId, {
-    enabled: appointment.type === "Hotel" && appointment.status !== "Pending" && appointment.status !== "Cancelled",
+    enabled: appointment.status === "Completed" || (appointment.type === "Hotel" && ["Confirmed", "InStay"].includes(appointment.status)),
     isPolling: false,
   });
   const stay = appointment.type === "Hotel" && appointment.status !== "Cancelled" ? payments.data?.find((p) => p.kind === "Stay") : null;
@@ -83,6 +83,9 @@ export function AppointmentTicket({ appointment, petName, species, todayKey }: A
           </div>
           {description && <div className="mt-0.5 text-[13px] leading-5 text-muted">{description}</div>}
           {stay && <div className="text-[13px] text-muted">Tiền lưu trú: {formatMoney(stay.amount)}</div>}
+          {appointment.status !== "Cancelled" && payments.data?.some((item) => item.status === "Unpaid") && (
+            <p className="mt-1 text-xs font-semibold text-apricot-700">Chưa thanh toán</p>
+          )}
           {showRequest && (
             <div className="mt-2 flex flex-wrap items-center gap-2 text-sm font-semibold text-apricot-700">
               Cần bạn xác nhận chi phí mới

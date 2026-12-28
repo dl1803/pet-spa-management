@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE_NAME } from "@/lib/auth/config";
 import { getSafeNextPath, ROUTES, withQuery } from "@/lib/routes";
 
-const PUBLIC_PATHS: string[] = [ROUTES.login, ROUTES.register];
+const PUBLIC_PATHS: string[] = [ROUTES.login, ROUTES.register, ROUTES.resetPassword, ROUTES.activate];
 
 // Chỉ kiểm tra có cookie phiên hay không; tính hợp lệ do SessionGate kiểm tra bằng GET /me.
 export function proxy(request: NextRequest) {

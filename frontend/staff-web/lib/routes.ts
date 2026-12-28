@@ -1,6 +1,7 @@
 export const ROUTES = {
   home: "/",
   login: "/dang-nhap",
+  resetPassword: "/dat-lai-mat-khau",
   appointments: "/lich-hen",
   appointmentDetail: (appointmentId: string) => `/lich-hen/${appointmentId}`,
   appointmentExecution: (appointmentId: string) => `/lich-hen/${appointmentId}/thuc-hien`,

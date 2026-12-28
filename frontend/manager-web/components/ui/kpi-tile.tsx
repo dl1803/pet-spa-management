@@ -12,12 +12,12 @@ type KpiTileProps = {
 
 export function KpiTile({ icon, label, value, caption, accent = false }: KpiTileProps) {
   return (
-    <div className={`rounded-panel border p-4 ${accent ? "border-apricot-100 bg-apricot-50" : "border-line bg-white"}`}>
-      <div className="flex items-center gap-2 text-muted">
+    <div className={`h-full rounded-surface p-5 max-sm:p-4 ${accent ? "bg-apricot-50 text-apricot-700" : "bg-white"}`}>
+      <div className="flex items-center gap-2 text-[13px] font-medium text-ink">
         {icon && <Icon name={icon} />}
         {label}
       </div>
-      <div className="mt-1 text-[32px] font-bold leading-[34px] tabular-nums">{value}</div>
+      <div className="my-2 text-[36px] font-semibold leading-tight tabular-nums">{value}</div>
       <div className="text-xs text-muted">{caption}</div>
     </div>
   );

@@ -114,3 +114,18 @@ test("trang kế tiếp: còn thông báo chưa tải thì +1, hết thì undefi
   assert.equal(getNextNotificationPage({ items: [], page: 2, pageSize: 20, total: 40, unread: 0 }), undefined);
   assert.equal(getNextNotificationPage({ items: [], page: 1, pageSize: 20, total: 0, unread: 0 }), undefined);
 });
+
+test("Đánh dấu đã đọc qua nhiều trang, bỏ qua mục trùng và đếm lỗi riêng", async () => {
+  const { markAllRead } = await import("../lib/queries/notifications.ts");
+  const ids = [];
+  const failed = await markAllRead(async ({ page }) => ({
+    total: 4, pageSize: 2, unread: 3,
+    items: page === 1 ? [{ notificationId: "a", isRead: true }, { notificationId: "b" }]
+      : [{ notificationId: "b" }, { notificationId: "c" }],
+  }), async (id) => {
+    ids.push(id);
+    if (id === "b") throw new Error();
+  });
+  assert.deepEqual(ids, ["b", "c"]);
+  assert.equal(failed, 1);
+});

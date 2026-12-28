@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { PetAvatar } from "@/components/domain/pet-avatar";
+import { ReceiptButton } from "@/components/domain/receipt-button";
 import { PaymentBadge } from "@/components/domain/payment-badge";
 import { StatusBadge } from "@/components/domain/status-badge";
 import { Alert } from "@/components/feedback/alert";
@@ -266,6 +267,7 @@ export function StaffAppointmentDetailScreen({ receptionist }: { receptionist: b
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="font-semibold tabular-nums">{formatMoney(payment.amount)}</span>
                           <PaymentBadge status={payment.status} />
+                          {receptionist && <ReceiptButton payment={payment} petName={petName} />}
                         </div>
                       </li>
                     ))}

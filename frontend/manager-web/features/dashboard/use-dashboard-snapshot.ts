@@ -11,7 +11,9 @@ import {
   keepStoreDay,
   needsDetail,
 } from "@/features/dashboard/live-snapshot";
-import type { DashboardSnapshot } from "@/features/dashboard/overview";
+import { petKeys } from "@/lib/queries/pets";
+import { getPet } from "@/lib/api/endpoints/pets";
+import { isTrackedSpa, type DashboardSnapshot } from "@/features/dashboard/overview";
 import { isOutstanding, isUnpaidStay } from "@/features/payments/collection";
 import { getAppointment, listAppointments } from "@/lib/api/endpoints/appointments";
 import { listPayments } from "@/lib/api/endpoints/payments";
@@ -91,6 +93,15 @@ export function useDashboardSnapshot(): DashboardSnapshotResult {
   });
 
   const detailItems = (spaToday.data?.items ?? []).filter(needsDetail);
+  // Một thú cưng có thể có nhiều lịch hoặc được hai nhân viên cùng chăm sóc.
+  const petIds = [...new Set((spaToday.data?.items ?? []).filter(isTrackedSpa).map((item) => item.petId))];
+  const pets = useQueries({
+    queries: petIds.map((id) => ({
+      queryKey: petKeys.detail(id),
+      queryFn: () => getPet(id),
+      staleTime: 5 * 60_000,
+    })),
+  });
   const hasUnpaidStays = unpaidPayments.data?.items.some(isUnpaidStay) === true;
   const confirmedStays = useConfirmedStayIds(hasUnpaidStays);
   const details = useQueries({
@@ -137,6 +148,7 @@ export function useDashboardSnapshot(): DashboardSnapshotResult {
       shifts: shifts.data ?? [],
       bufferMinutes: typeof buffer === "number" ? buffer : 0,
       pendingCounts: { spa: pendingSpa.data?.total ?? 0, hotel: pendingHotel.data?.total ?? 0 },
+      speciesByPet: new Map(pets.flatMap(({ data }) => data ? [[data.petId, data.species] as const] : [])),
       spaItems: spaToday.data?.items ?? [],
       spaTodayTotal: spaToday.data?.total,
       spaDateKey: spaToday.data?.dateKey,

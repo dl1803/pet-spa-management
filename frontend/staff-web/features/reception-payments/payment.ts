@@ -84,11 +84,6 @@ export function getPaymentSubtitle(row: CounterPaymentRow) {
   return `${formatAppointmentCode(row.appointment.appointmentId)}. ${getCustomerName(row)}`;
 }
 
-// Nội dung chuyển khoản “LH<mã>”: mã lịch hiển thị bỏ dấu gạch.
-export function getTransferContent(appointmentId: string) {
-  return formatAppointmentCode(appointmentId).replace("-", "");
-}
-
 // Dòng mô tả trên phiếu rút gọn.
 export function describePaymentRow(row: CounterPaymentRow, todayKey: string) {
   const code = formatAppointmentCode(row.appointment.appointmentId);

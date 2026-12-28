@@ -316,3 +316,42 @@ Các đề xuất dưới đây cần nhóm xác nhận; sau khi xác nhận có
 
 - **FR-PAY-04:** Req 4.2.9 chỉ nêu actor QL; việc KH, LT, NVS xem thanh toán của một lịch hẹn theo Req 5.1 và SA 5.1.3 (UC-25).
 - **Ca làm việc, cấu hình tham số:** ma trận Req 5.1 chưa có; thêm theo SA (X-01, X-09), cần cập nhật lại Req.
+
+---
+
+## 11. Bổ sung Đổi mật khẩu, Cấp mã một lần và Kích hoạt hồ sơ vãng lai (A1–A5)
+
+- Policy mới: `CustomerOrReceptionistOrSpaStaff` cho phép `Customer`, `Receptionist`, `SpaStaff` và từ chối `Manager`.
+- JWT Bearer bổ sung claim `sv` (`SessionVersion`). `OnTokenValidated` kiểm tra đồng thời `AppUser.IsActive` và `sv` khớp `AppUser.SessionVersion`. Token thiếu `sv` hoặc `sv` cũ bị từ chối `401 UNAUTHENTICATED`.
+
+| Mã | Endpoint | Quyền / Policy | Giới hạn tần suất |
+| --- | --- | --- | --- |
+| A1 | `POST /api/v1/auth/change-password` | `CustomerOrReceptionistOrSpaStaff` | 5 lần / 15 phút / tài khoản |
+| A2 | `POST /api/v1/customers/{id}/password-reset-code` | `Manager` | 3 lần / 15 phút / đích |
+| A3 | `POST /api/v1/staff/{id}/password-reset-code` | `Manager` | 3 lần / 15 phút / đích |
+| A4 | `POST /api/v1/customers/{id}/activation-code` | `Manager` | 3 lần / 15 phút / đích |
+| A5 | `POST /api/v1/auth/complete-account-action` | `AllowAnonymous` | 10 lần / 15 phút / IP |
+
+- Mã xác minh gồm 8 chữ số CSPRNG, hiệu lực 15 phút, tối đa 5 lần nhập sai, chỉ lưu HMAC-SHA256 kèm ngữ cảnh. Response A2–A4 gắn `Cache-Control: no-store`.
+- Khi bị giới hạn `429 RATE_LIMITED`, API trả kèm header `Retry-After` (giây) và đã expose trong CORS.
+
+---
+
+## 12. Bổ sung Danh bạ khách hàng, Khóa/Mở khóa đăng nhập và Nhật ký quản trị (B1–B5, C1–C2)
+
+Tất cả các endpoint dưới đây chỉ cho phép vai trò `Manager` (`401` khi thiếu/sai token, `403` khi là khách hàng hoặc nhân viên).
+
+| Mã | Endpoint | Quyền / Policy | Hành vi chính |
+| --- | --- | --- | --- |
+| C1 | `GET /api/v1/customers/directory` | `Manager` | Danh bạ khách hàng phân trang, lọc `search`, `accountStatus`, `isBookingLocked`, sắp xếp `createdAt DESC, customerId ASC`. Giữ nguyên `GET /customers` cũ. |
+| C2 | `GET /api/v1/customers/{id}` | `Manager` | Chi tiết khách hàng (`CustomerDetail`), `404 NOT_FOUND` nếu không có. |
+| B1 | `POST /api/v1/customers/{id}/deactivate` | `Manager` | `IsActive = false`, tăng `SessionVersion`, hủy mã chờ, thu hồi refresh token. Không chạm `IsBookingLocked`, lịch hẹn, thanh toán. `409 ACCOUNT_NOT_LINKED` với `WalkIn`. Idempotent `204`. |
+| B2 | `POST /api/v1/customers/{id}/activate` | `Manager` | `IsActive = true`, giữ `SessionVersion` và `IsBookingLocked`, không cấp lại token cũ. `409 ACCOUNT_NOT_LINKED` với `WalkIn`. Idempotent `204`. |
+| B3 | `POST /api/v1/staff/{id}/deactivate` | `Manager` | `IsActive = false`, tăng `SessionVersion`, hủy mã chờ, thu hồi refresh token, trả lịch spa đã xác nhận về chờ và thông báo khách có tài khoản. Lặp lại trả `200 { returnedToPending: 0 }`. |
+| B4 | `POST /api/v1/staff/{id}/activate` | `Manager` | `IsActive = true`, kiểm tra `Role = Staff`, giữ vai trò, ca làm và `SessionVersion`, không tự gán lại lịch cũ. Idempotent `204`. |
+| B5 | `POST /api/v1/customers/{id}/unlock-booking` | `Manager` | Giữ nguyên hành vi hiện tại (`204`, `404 NOT_FOUND`, `409 CUSTOMER_NOT_LOCKED`). |
+
+- Các thao tác đổi trạng thái và cấp/dùng mã đều ghi nhật ký quản trị qua `IAccountAuditLogger` vào log cấu trúc và bảng `AccountAuditLog` (kèm `TraceId`, không ghi mật khẩu, mã xác minh hay token).
+- Lỗi toàn vẹn liên kết (`UserId` mất `AppUser` hoặc sai `Role`) bị chặn và ghi log nội bộ mức `Error`, trả `500` không lộ chi tiết nội bộ.
+- `GET /api/v1/staff` vẫn bao gồm cả nhân viên đang bị khóa (`isActive = false`) để quản lý mở lại; gợi ý phân công chỉ lấy nhân viên `isActive = true`.
+

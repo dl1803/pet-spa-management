@@ -411,4 +411,22 @@ export type SessionRefreshResponse = {
   accessToken: string;
 };
 
+export type AccountChallengeSubjectType = "Customer" | "Staff";
+export type AccountChallengePurpose = "ResetPassword" | "Activate";
+
+export type ChangePasswordRequest = {
+  currentPassword: string;
+  newPassword: string;
+  confirmPassword: string;
+};
+
+export type CompleteAccountActionRequest = {
+  userName: string;
+  subjectType: AccountChallengeSubjectType;
+  purpose: AccountChallengePurpose;
+  code: string;
+  newPassword: string;
+  confirmPassword: string;
+};
+
 

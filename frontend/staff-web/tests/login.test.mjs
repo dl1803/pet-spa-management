@@ -41,15 +41,15 @@ test("isStaffMe chỉ nhận Staff có staffRole hợp lệ", () => {
   assert.equal(isStaffMe(null), false);
 });
 
-test("AuthLayout: giữ nhãn vai trò, tiêu đề, mô tả và nội dung form", () => {
+test("AuthLayout: hiển thị thương hiệu và giữ một tiêu đề đăng nhập theo vai trò", () => {
   const html = renderToStaticMarkup(
-    createElement(AuthLayout, { heading: "Bắt đầu ca làm việc.", description: "Mô tả" }, createElement("form", null, "NỘI DUNG")),
+    createElement(AuthLayout, null,
+      createElement("h1", null, "Đăng nhập nhân viên"),
+      createElement("form", null, "NỘI DUNG"),
+    ),
   );
-  assert.match(html, /Web nhân viên/);
-  assert.match(html, /Bắt đầu ca làm việc\./);
-  assert.match(html, /Mô tả/);
-  assert.doesNotMatch(html, /<h2\b/);
-  assert.match(html, /NỘI DUNG/);
-  assert.equal((html.match(/viewBox="0 0 48 48"/g) ?? []).length, 2);
-  assert.doesNotMatch(html, /bg-sp-/);
+  assert.match(html, /Spa thú cưng/);
+  assert.equal((html.match(/<h1\b/g) ?? []).length, 1);
+  assert.match(html, /Đăng nhập nhân viên/);
+  assert.match(html, /<form>NỘI DUNG<\/form>/);
 });

@@ -120,7 +120,7 @@ export function PaymentsWorkspace({ data, appointmentId, todayKey, onPaymentReco
       </Card>
       <Card>
         <CounterPaymentForm
-          key={selectedPayment.paymentId}
+          key={`${selectedPayment.paymentId}-${selectedPayment.amount}`}
           row={selected}
           confirmerName={confirmerName}
           isSubmitting={payMutation.isPending}

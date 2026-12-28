@@ -4,6 +4,9 @@ public static class ErrorCodes
 {
     // 400
     public const string ValidationError = "VALIDATION_ERROR";
+    public const string CurrentPasswordInvalid = "CURRENT_PASSWORD_INVALID";
+    public const string PasswordReused = "PASSWORD_REUSED";
+    public const string CodeInvalidOrExpired = "CODE_INVALID_OR_EXPIRED";
 
     // 401
     public const string Unauthenticated = "UNAUTHENTICATED";
@@ -36,6 +39,9 @@ public static class ErrorCodes
     public const string DuplicateCageCode = "DUPLICATE_CAGE_CODE";
     public const string CostConfirmationExpired = "COST_CONFIRMATION_EXPIRED";
     public const string HotelPricingNotConfigured = "HOTEL_PRICING_NOT_CONFIGURED";
+    public const string AccountNotLinked = "ACCOUNT_NOT_LINKED";
+    public const string AccountDisabled = "ACCOUNT_DISABLED";
+    public const string AccountAlreadyLinked = "ACCOUNT_ALREADY_LINKED";
 
     // 429
     public const string RateLimited = "RATE_LIMITED";

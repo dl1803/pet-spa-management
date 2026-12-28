@@ -119,6 +119,129 @@ paths:
         '204': { description: Đã thu hồi. }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+  /auth/change-password:
+    post:
+      tags: ["Xác thực & tài khoản"]
+      operationId: changePassword
+      summary: Đổi mật khẩu tài khoản hiện tại (A1)
+      description: Áp dụng cho Customer, Receptionist và SpaStaff. Xác minh mật khẩu cũ trước lỗi trùng; tăng SessionVersion, hủy mã chờ và thu hồi toàn bộ refresh token.
+      x-roles: [Customer, Receptionist, SpaStaff]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ChangePasswordRequest' }
+      responses:
+        '204': { description: Đổi mật khẩu thành công, mọi phiên cũ đã bị thu hồi. }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { description: Vượt giới hạn 5 lần / 15 phút / tài khoản (RATE_LIMITED, kèm header Retry-After). }
+  /auth/complete-account-action:
+    post:
+      tags: ["Xác thực & tài khoản"]
+      operationId: completeAccountAction
+      summary: Hoàn tất đặt lại mật khẩu hoặc kích hoạt hồ sơ vãng lai bằng mã 8 chữ số (A5)
+      description: Công khai. Yêu cầu mã xác minh một lần (hiệu lực 15 phút, tối đa 5 lần sai). Trả 204 khi thành công, không tự cấp phiên.
+      security: []
+      x-roles: [Công khai]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CompleteAccountActionRequest' }
+      responses:
+        '204': { description: Hoàn tất thành công. }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '409': { description: Xung đột dữ liệu (DUPLICATE_CONTACT). }
+        '429': { description: Vượt giới hạn 10 lần / 15 phút / IP (RATE_LIMITED, kèm header Retry-After). }
+  /customers/{id}/password-reset-code:
+    post:
+      tags: ["Xác thực & tài khoản"]
+      operationId: issueCustomerResetCode
+      summary: Quản lý cấp mã đặt lại mật khẩu cho khách hàng (A2)
+      description: Chỉ Manager sau khi xác minh danh tính trực tiếp tại quầy. Trả mã 8 chữ số một lần kèm Cache-Control no-store.
+      x-roles: [Manager]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/IssueCodeRequest' }
+      responses:
+        '200':
+          description: Đã cấp mã một lần (Cache-Control no-store).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IssueCodeResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: Không tìm thấy hồ sơ khách hàng (NOT_FOUND). }
+        '409': { description: ACCOUNT_NOT_LINKED hoặc ACCOUNT_DISABLED. }
+        '429': { description: Vượt giới hạn 3 lần / 15 phút / đích (RATE_LIMITED). }
+  /staff/{id}/password-reset-code:
+    post:
+      tags: ["Xác thực & tài khoản"]
+      operationId: issueStaffResetCode
+      summary: Quản lý cấp mã đặt lại mật khẩu cho nhân viên (A3)
+      description: Chỉ Manager sau khi xác minh danh tính trực tiếp tại quầy. Áp dụng cho Receptionist và SpaStaff đang hoạt động.
+      x-roles: [Manager]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/IssueCodeRequest' }
+      responses:
+        '200':
+          description: Đã cấp mã một lần (Cache-Control no-store).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IssueCodeResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: Không tìm thấy nhân viên (NOT_FOUND). }
+        '409': { description: ACCOUNT_DISABLED. }
+        '429': { description: Vượt giới hạn 3 lần / 15 phút / đích (RATE_LIMITED). }
+  /customers/{id}/activation-code:
+    post:
+      tags: ["Xác thực & tài khoản"]
+      operationId: issueCustomerActivationCode
+      summary: Quản lý cấp mã kích hoạt cho hồ sơ khách hàng vãng lai (A4)
+      description: Chỉ Manager sau khi xác minh trực tiếp tại quầy. Chỉ áp dụng cho hồ sơ chưa liên kết AppUser; chưa tạo tài khoản khi phát mã.
+      x-roles: [Manager]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/IssueCodeRequest' }
+      responses:
+        '200':
+          description: Đã cấp mã một lần (Cache-Control no-store).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IssueCodeResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: Không tìm thấy hồ sơ khách hàng (NOT_FOUND). }
+        '409': { description: ACCOUNT_ALREADY_LINKED hoặc DUPLICATE_CONTACT. }
+        '429': { description: Vượt giới hạn 3 lần / 15 phút / đích (RATE_LIMITED). }
   /me:
     get:
       tags: ["Xác thực & tài khoản"]
@@ -207,6 +330,86 @@ paths:
           content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
         '409':
           description: "DUPLICATE_CONTACT — thông tin liên hệ đã thuộc khách hiện có."
+          content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
+  /customers/directory:
+    get:
+      tags: ["Khách hàng"]
+      operationId: getCustomerDirectory
+      summary: Quản lý xem danh bạ khách hàng
+      description: "Chỉ quản lý. Lọc theo `search` (tên không phân biệt hoa thường hoặc một phần số điện thoại chuẩn hóa, tối đa 150 ký tự), `accountStatus` (WalkIn | Active | Disabled), `isBookingLocked` (true | false). Kết hợp bộ lọc bằng AND. Sắp xếp `createdAt` giảm dần, `customerId` tăng dần."
+      x-roles: [QL]
+      parameters:
+        - name: search
+          in: query
+          schema: { type: string, maxLength: 150 }
+        - name: accountStatus
+          in: query
+          schema: { $ref: '#/components/schemas/CustomerAccountStatus' }
+        - name: isBookingLocked
+          in: query
+          schema: { type: boolean }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+      responses:
+        '200':
+          description: Danh bạ khách hàng phân trang.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CustomerDetailPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /customers/{id}:
+    get:
+      tags: ["Khách hàng"]
+      operationId: getCustomerDetail
+      summary: Quản lý xem chi tiết hồ sơ khách hàng
+      description: "Chỉ quản lý. Không trả mã xác minh, mật khẩu băm hoặc thông tin phiên nội bộ."
+      x-roles: [QL]
+      parameters:
+        - { $ref: '#/components/parameters/CustomerId' }
+      responses:
+        '200':
+          description: Chi tiết khách hàng.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CustomerDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /customers/{id}/deactivate:
+    post:
+      tags: ["Khách hàng"]
+      operationId: deactivateCustomer
+      summary: Quản lý vô hiệu hóa đăng nhập khách hàng
+      description: "Đặt IsActive = false, tăng SessionVersion, hủy mã chờ và thu hồi mọi refresh token. Không thay đổi IsBookingLocked, lịch hẹn hay thanh toán. Lặp lệnh trả 204 không tạo thêm tác dụng phụ."
+      x-roles: [QL]
+      parameters:
+        - { $ref: '#/components/parameters/CustomerId' }
+      responses:
+        '204': { description: Đã vô hiệu hóa (hoặc đã bị vô hiệu hóa từ trước). }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: "ACCOUNT_NOT_LINKED — hồ sơ khách vãng lai chưa có tài khoản đăng nhập."
+          content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
+  /customers/{id}/activate:
+    post:
+      tags: ["Khách hàng"]
+      operationId: activateCustomer
+      summary: Quản lý mở lại đăng nhập khách hàng
+      description: "Đặt IsActive = true. Không giảm SessionVersion, không cấp lại token cũ, giữ nguyên IsBookingLocked. Lặp lệnh trả 204 không tạo thêm tác dụng phụ."
+      x-roles: [QL]
+      parameters:
+        - { $ref: '#/components/parameters/CustomerId' }
+      responses:
+        '204': { description: Đã mở lại (hoặc đã hoạt động từ trước). }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: "ACCOUNT_NOT_LINKED — hồ sơ khách vãng lai chưa có tài khoản đăng nhập."
           content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
   /customers/{id}/unlock-booking:
     post:
@@ -1558,7 +1761,7 @@ paths:
       tags: ["Nhân viên"]
       operationId: deactivateStaff
       summary: Vô hiệu hóa nhân viên
-      description: "IsActive = false, thu hồi refresh token, mất quyền đăng nhập ngay. Nhân viên spa: lịch spa Confirmed có họ về Pending (xóa phân công), khách được thông báo (BR-27)."
+      description: "IsActive = false, tăng SessionVersion, hủy mã chờ, thu hồi refresh token, mất quyền đăng nhập ngay. Nhân viên spa: lịch spa Confirmed có họ về Pending (xóa phân công), khách có tài khoản được thông báo (BR-27). Gọi lại trên nhân viên đã vô hiệu hóa trả 200 với returnedToPending = 0."
       x-roles: [QL]
       x-fr: [FR-STF-03]
       parameters:
@@ -1571,9 +1774,20 @@ paths:
               schema: { $ref: '#/components/schemas/DeactivateResult' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
-        '409':
-          description: "HOTEL_PRICING_NOT_CONFIGURED (còn chuồng nhưng chưa thiết lập giá lưu trú cho loài và nhóm kích cỡ) hoặc NO_CAPACITY (hết chuồng khi chưa thiết lập giá)."
-          content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /staff/{id}/activate:
+    post:
+      tags: ["Nhân viên"]
+      operationId: activateStaff
+      summary: Mở lại tài khoản nhân viên
+      description: "Chỉ quản lý. Đặt IsActive = true; giữ nguyên vai trò, ca làm và SessionVersion, không tự gán lại lịch cũ. Lặp lệnh trả 204 không tạo thêm tác dụng phụ."
+      x-roles: [QL]
+      parameters:
+        - { $ref: '#/components/parameters/StaffId' }
+      responses:
+        '204': { description: Đã mở lại (hoặc đã hoạt động từ trước). }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
   # ───────────── Thông báo ─────────────
   /notifications:
@@ -1861,6 +2075,27 @@ components:
           required: [items]
           properties:
             items: { type: array, items: { $ref: '#/components/schemas/Customer' } }
+    CustomerAccountStatus:
+      type: string
+      enum: [WalkIn, Active, Disabled]
+    CustomerDetail:
+      type: object
+      required: [customerId, fullName, phone, email, accountStatus, isBookingLocked, createdAt]
+      properties:
+        customerId: { type: string, format: uuid }
+        fullName: { type: string }
+        phone: { type: string }
+        email: { type: string, nullable: true }
+        accountStatus: { $ref: '#/components/schemas/CustomerAccountStatus' }
+        isBookingLocked: { type: boolean }
+        createdAt: { type: string, format: date-time }
+    CustomerDetailPage:
+      allOf:
+        - $ref: '#/components/schemas/PageInfo'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/CustomerDetail' } }
     WalkInRequest:
       type: object
       required: [fullName, phone]
@@ -2477,3 +2712,32 @@ components:
           properties:
             items: { type: array, items: { $ref: '#/components/schemas/Notification' } }
             unread: { type: integer, description: Số thông báo chưa đọc. }
+    # ── Mật khẩu & mã xác minh một lần (A1–A5) ──
+    ChangePasswordRequest:
+      type: object
+      required: [currentPassword, newPassword, confirmPassword]
+      properties:
+        currentPassword: { type: string, format: password }
+        newPassword: { type: string, format: password, minLength: 8, maxLength: 128 }
+        confirmPassword: { type: string, format: password }
+    IssueCodeRequest:
+      type: object
+      required: [identityVerified]
+      properties:
+        identityVerified: { type: boolean, enum: [true] }
+    IssueCodeResponse:
+      type: object
+      required: [code, expiresAt]
+      properties:
+        code: { type: string, pattern: '^[0-9]{8}$' }
+        expiresAt: { type: string, format: date-time }
+    CompleteAccountActionRequest:
+      type: object
+      required: [userName, subjectType, purpose, code, newPassword, confirmPassword]
+      properties:
+        userName: { type: string, maxLength: 20 }
+        subjectType: { type: string, enum: [Customer, Staff] }
+        purpose: { type: string, enum: [ResetPassword, Activate] }
+        code: { type: string, pattern: '^[0-9]{8}$' }
+        newPassword: { type: string, format: password, minLength: 8, maxLength: 128 }
+        confirmPassword: { type: string, format: password }

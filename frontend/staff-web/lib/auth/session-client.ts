@@ -50,3 +50,7 @@ export const refreshAccessToken = singleFlight(() =>
 export async function requestLogout() {
   await sessionClient.post("/logout");
 }
+
+export async function requestClearSession() {
+  await sessionClient.post("/clear");
+}

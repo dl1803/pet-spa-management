@@ -51,3 +51,25 @@ public sealed class ListCustomersQueryValidator : AbstractValidator<ListCustomer
             .InclusiveBetween(1, 100).WithMessage("pageSize phải từ 1 đến 100.");
     }
 }
+
+public sealed class ListCustomerDirectoryQueryValidator : AbstractValidator<ListCustomerDirectoryQuery>
+{
+    public ListCustomerDirectoryQueryValidator()
+    {
+        RuleFor(x => x.Search)
+            .Must(s => s!.Trim().Length <= 150)
+            .WithMessage("search tối đa 150 ký tự.")
+            .When(x => x.Search is not null);
+
+        RuleFor(x => x.AccountStatus)
+            .IsInEnum()
+            .WithMessage("accountStatus không hợp lệ (chỉ nhận WalkIn, Active hoặc Disabled).")
+            .When(x => x.AccountStatus.HasValue);
+
+        RuleFor(x => x.Page)
+            .InclusiveBetween(1, 1_000_000).WithMessage("page phải từ 1 đến 1.000.000.");
+
+        RuleFor(x => x.PageSize)
+            .InclusiveBetween(1, 100).WithMessage("pageSize phải từ 1 đến 100.");
+    }
+}

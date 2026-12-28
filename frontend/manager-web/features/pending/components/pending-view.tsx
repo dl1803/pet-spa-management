@@ -102,7 +102,7 @@ export function PendingView({ type, requestedId, onTypeChange, onSelect }: Pendi
             <Alert tone="warn">Lịch hẹn đã chọn không còn trong danh sách chờ xác nhận.</Alert>
           )
         )}
-        <div className="grid grid-cols-[minmax(280px,380px)_1fr] items-start gap-5 max-[980px]:grid-cols-1">
+        <div className="grid grid-cols-1 items-start gap-5 min-[1140px]:grid-cols-[minmax(280px,32%)_minmax(0,1fr)]">
           {visible.length === 0 ? (
             <Card>
               <p className="p-5 text-muted">Không có lịch nào thuộc loại này đang chờ xác nhận.</p>

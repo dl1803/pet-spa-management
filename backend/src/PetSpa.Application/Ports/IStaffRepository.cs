@@ -16,7 +16,9 @@ public interface IStaffRepository
 
     Task UpdateAsync(Guid staffId, string fullName, StaffRole staffRole, CancellationToken ct = default);
 
-    Task DeactivateAsync(Guid staffId, CancellationToken ct = default);
+    Task<AccountStateChangeResult> DeactivateAsync(Guid staffId, CancellationToken ct = default);
+
+    Task<AccountStateChangeResult> ActivateAsync(Guid staffId, CancellationToken ct = default);
 
     Task<IReadOnlyList<Guid>> ListConfirmedSpaAppointmentIdsAsync(Guid staffId, CancellationToken ct = default);
 

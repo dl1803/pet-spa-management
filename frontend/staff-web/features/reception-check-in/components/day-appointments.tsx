@@ -28,7 +28,7 @@ function DayAppointment({ item, day, selected }: { item: Appointment; day: strin
       <span className="text-xs font-semibold tabular-nums">{time ? formatTime(time) : "—"}<br />
         {event === "checkOut" ? "Trả" : item.type === "Hotel" ? "Lưu trú" : "Spa"}</span>
       {pet.data && <PetAvatar species={pet.data.species} size="sm" />}
-      <span className="min-w-0 flex-1"><strong className="block">{item.petName || pet.data?.name || "Thú cưng"}</strong>
+      <span className="min-w-[90px] flex-1 wrap-anywhere"><strong className="block">{item.petName || pet.data?.name || "Thú cưng"}</strong>
         <span className="text-xs text-muted">{item.customerName}</span></span>
       <StatusBadge status={item.status} />
     </Link>

@@ -24,8 +24,14 @@ import {
   type LoginFormValues,
 } from "@/features/auth/forms";
 import { useLogin } from "@/lib/queries/auth";
-import { getSafeNextPath, ROUTES, SESSION_EXPIRED_PARAM, SESSION_EXPIRED_VALUE } from "@/lib/routes";
-import { STORE_HOTLINE } from "@/lib/store-info";
+import {
+  AUTH_NOTICE_PARAM,
+  AUTH_NOTICE_VALUES,
+  getSafeNextPath,
+  ROUTES,
+  SESSION_EXPIRED_PARAM,
+  SESSION_EXPIRED_VALUE,
+} from "@/lib/routes";
 import { validatePasswordRequired } from "@/lib/validation";
 
 export function LoginScreen() {
@@ -34,6 +40,15 @@ export function LoginScreen() {
   const searchParams = useSearchParams();
   const nextPath = getSafeNextPath(searchParams.get("next"));
   const isSessionExpired = searchParams.get(SESSION_EXPIRED_PARAM) === SESSION_EXPIRED_VALUE;
+  const notice = searchParams.get(AUTH_NOTICE_PARAM);
+  const noticeMessage =
+    notice === AUTH_NOTICE_VALUES.passwordChanged
+      ? "Đã đổi mật khẩu. Vui lòng đăng nhập lại."
+      : notice === AUTH_NOTICE_VALUES.passwordReset
+        ? "Đã đặt lại mật khẩu. Hãy đăng nhập bằng mật khẩu mới."
+        : notice === AUTH_NOTICE_VALUES.accountActivated
+          ? "Đã kích hoạt tài khoản. Hãy đăng nhập bằng mật khẩu mới."
+          : null;
   const {
     register,
     handleSubmit,
@@ -57,14 +72,11 @@ export function LoginScreen() {
   }
 
   return (
-    <AuthLayout
-      heading="Chào mừng bạn quay lại. Bé nhà mình hôm nay thế nào?"
-      description="Đăng nhập để xem lịch hẹn, xác nhận chi phí khi cần và nhận thông báo từ cửa hàng."
-      species={["Cat", "Dog"]}
-    >
-      <h1>Đăng nhập khách hàng</h1>
-      <p className="mt-1 text-muted">Dùng số điện thoại bạn đã đăng ký.</p>
+    <AuthLayout>
+      <h1 className="text-[clamp(28px,3vw,36px)]">Đăng nhập khách hàng</h1>
+      <p className="mt-2 text-muted">Dùng số điện thoại bạn đã đăng ký.</p>
 
+      {noticeMessage && <Alert tone="success" className="mt-4">{noticeMessage}</Alert>}
       {isSessionExpired && <Alert tone="warn" className="mt-4">{SESSION_EXPIRED_MESSAGE}</Alert>}
       {error !== null &&
         (isWrongWebError(error) ? (
@@ -106,15 +118,22 @@ export function LoginScreen() {
             Đăng nhập
           </Button>
 
-          <p className="text-center text-muted">
-            Chưa có tài khoản? <AuthSwitchLink href={ROUTES.register}>Đăng ký</AuthSwitchLink>
-          </p>
-          <p className="text-center text-xs text-muted">
-            Cần hỗ trợ tài khoản? {STORE_HOTLINE ? <a className="font-semibold underline" href={`tel:${STORE_HOTLINE.replace(/\s/g, "")}`}>Gọi {STORE_HOTLINE}</a> : "Liên hệ cửa hàng."}
-          </p>
+          <div className="space-y-2 text-center text-sm text-muted">
+            <p>
+              <AuthSwitchLink href={ROUTES.resetPassword}>Đã có mã đặt lại mật khẩu?</AuthSwitchLink>
+            </p>
+            <p className="text-xs">
+              Liên hệ quản lý tại quầy để xác minh tài khoản và nhận mã.
+            </p>
+            <p>
+              Đã từng đến spa? <AuthSwitchLink href={ROUTES.activate}>Kích hoạt tài khoản</AuthSwitchLink>
+            </p>
+            <p>
+              Chưa có tài khoản? <AuthSwitchLink href={ROUTES.register}>Đăng ký</AuthSwitchLink>
+            </p>
+          </div>
         </fieldset>
       </form>
     </AuthLayout>
   );
 }
-

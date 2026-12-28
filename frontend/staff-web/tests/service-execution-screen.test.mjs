@@ -125,7 +125,18 @@ test("màn hoàn tất chỉ hiển thị ảnh lịch sử dù thời hạn ả
   const completed = createMockCompletedExecutions()[0];
   const html = render({ ...completed, appointment: { ...completed.appointment, hasValidBeforePhoto: false } });
   assert.match(html, /alt="Ảnh trước chăm sóc/);
-  assert.doesNotMatch(html, /Cần chụp ảnh mới|Đổi ảnh trước chăm sóc/);
+  assert.doesNotMatch(html, /Chưa hợp lệ|Hợp lệ|Cần chụp ảnh mới|Đổi ảnh trước chăm sóc/);
+  assert.match(html, /Ảnh trước chăm sóc<\/h2><span[^>]*>Đã có/);
+});
+
+test("sau khi bắt đầu, trạng thái ảnh của lịch không phụ thuộc hạn dùng hiện tại", () => {
+  const base = byId(MOCK_APPOINTMENT_IDS.inProgress);
+  const expired = render({ ...base, appointment: { ...base.appointment, hasValidBeforePhoto: false } });
+  assert.doesNotMatch(expired, /Chưa hợp lệ|Cần chụp ảnh mới/);
+  assert.match(expired, /Ảnh trước chăm sóc<\/h2><span[^>]*>Đã có/);
+  const reused = render({ ...base, photos: [], appointment: { ...base.appointment, hasValidBeforePhoto: true } });
+  assert.match(reused, /không có ảnh trước chăm sóc riêng/);
+  assert.doesNotMatch(reused, /Chưa hợp lệ|Hợp lệ|Đã có/);
 });
 
 test("màn: đang thực hiện (dịch vụ xong có giờ và ghi chú, ô ghi chú, không có nút bắt đầu hay hoàn tất)", () => {
@@ -232,8 +243,8 @@ test("màn: trạng thái ngoài Received/InProgress không có thao tác nào",
   assert.match(html, /Hoàn tất/);
   assert.doesNotMatch(html, /Bắt đầu thực hiện/);
   assert.doesNotMatch(html, /<textarea/);
-  assert.match(html, /Chưa thể tải ảnh sau/);
-  assert.doesNotMatch(html, /Hoàn tất lịch hẹn/);
+  assert.match(html, /Không có ảnh sau chăm sóc cho lịch đã hoàn tất/);
+  assert.doesNotMatch(html, /Hoàn tất lịch hẹn|Chưa thể tải ảnh sau/);
 });
 
 test("màn: nút Đổi ảnh chỉ hiện khi đã có ảnh và lịch còn cho tải loại ảnh đó", () => {

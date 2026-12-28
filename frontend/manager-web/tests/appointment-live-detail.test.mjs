@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ToastProvider } from "../components/feedback/toast.tsx";
 import { AppointmentsTable } from "../features/appointments/components/appointments-table.tsx";
+import { AppointmentProgress } from "../features/appointments/components/appointment-progress.tsx";
 import { LiveAppointmentDetail } from "../features/appointments/components/live-appointment-detail.tsx";
 import { appointmentsHref, readAppointmentFilters } from "../features/appointments/list.ts";
 import { ApiError } from "../lib/api/errors.ts";
@@ -345,4 +346,21 @@ test("Tiếp nhận giới hạn -60 phút và hạn giữ chỗ; đối chiếu
   const ahead = { ...SAMPLE_SPA_APPOINTMENT, type:"Hotel", appointmentId:HOTEL_ID, status:"Confirmed", plannedCheckIn:"2090-01-01T09:00:00+07:00" };
   const first = renderDetail(HOTEL_ID, { appointment:ahead });
   assert.ok(first.includes("Đối chiếu cân nặng") && !first.includes("Có thể tiếp nhận từ"));
+});
+
+test("Vòng đời tách đúng các bước spa, lưu trú và lịch đã hủy", () => {
+  for (const [type, status, count, label] of [
+    ["Spa", "Received", 5, "Đã tiếp nhận"],
+    ["Spa", "InProgress", 5, "Đang thực hiện"],
+    ["Hotel", "InStay", 4, "Đang lưu trú"],
+    ["Hotel", "Completed", 4, "Hoàn tất"],
+    ["Spa", "Cancelled", 2, "Đã hủy"],
+  ]) {
+    const appointment = { type, status, createdAt: "2026-12-24T09:00:00+07:00" };
+    const html = renderToStaticMarkup(React.createElement(AppointmentProgress, { appointment }));
+    assert.equal(html.match(/<li\b/g)?.length, count);
+    assert.equal(html.match(/aria-current="step"/g)?.length, 1);
+    assert.ok(html.split('aria-current="step"')[1].split("</li>")[0].includes(label));
+    if (status === "Cancelled") assert.ok(!html.includes("Hoàn tất") && html.includes("bg-danger"));
+  }
 });

@@ -34,6 +34,21 @@ test("bảng nhân viên: người đã vô hiệu hóa chỉ có nút Sửa và
   assert.ok(html.includes(">NH<") && html.includes(">ĐP<") && html.includes(">VL<"));
 });
 
+test("bảng nhân viên: nút Đặt lại mật khẩu chỉ hiện với người đang hoạt động, Mở khóa đăng nhập chỉ hiện với người đã khóa", () => {
+  const html = renderToStaticMarkup(
+    React.createElement(StaffTable, {
+      staff: MOCK_STAFF,
+      onEdit: noop,
+      onDeactivate: noop,
+      onActivate: noop,
+      onResetPassword: noop,
+    }),
+  );
+  assert.equal(count(html, /aria-label="Đặt lại mật khẩu cho /g), 5);
+  assert.equal(count(html, /aria-label="Mở khóa đăng nhập cho /g), 1);
+  assert.ok(html.includes('aria-label="Mở khóa đăng nhập cho Đặng Hoàng Phúc"'));
+});
+
 test("bảng nhân viên: khi đang vô hiệu hóa (isDeactivating), mọi nút Vô hiệu hóa bị khóa, nút Sửa vẫn dùng được", () => {
   const busy = renderToStaticMarkup(React.createElement(StaffTable, { staff: MOCK_STAFF, onEdit: noop, onDeactivate: noop, isDeactivating: true }));
   const deactivateButtons = busy.match(/<button[^>]*aria-label="Vô hiệu hóa tài khoản [^"]*"[^>]*>/g) ?? [];

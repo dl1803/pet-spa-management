@@ -61,12 +61,9 @@ export function LoginScreen() {
   }
 
   return (
-    <AuthLayout
-      heading="Điều hành cửa hàng"
-      description="Quản lý lịch hẹn, ca làm, chuồng lưu trú và thanh toán."
-    >
-      <h1>Đăng nhập quản lý</h1>
-      <p className="mt-1 text-muted">Dùng số điện thoại và mật khẩu của tài khoản quản lý.</p>
+    <AuthLayout>
+      <h1 className="text-center text-[32px]">Đăng nhập quản lý</h1>
+      <p className="mt-2 text-center text-muted">Dùng số điện thoại của tài khoản quản lý.</p>
 
       {sessionExpired && error === null && (
         <Alert tone="info" className="mt-4">

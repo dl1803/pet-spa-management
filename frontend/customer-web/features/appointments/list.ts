@@ -6,7 +6,7 @@ import { countNights } from "@/lib/time";
 export type AppointmentTab = "upcoming" | "completed" | "cancelled";
 
 export const APPOINTMENT_TABS: { value: AppointmentTab; label: string }[] = [
-  { value: "upcoming", label: "Đang diễn ra và sắp tới" },
+  { value: "upcoming", label: "Hiện tại và sắp tới" },
   { value: "completed", label: "Đã hoàn tất" },
   { value: "cancelled", label: "Đã hủy" },
 ];

@@ -33,6 +33,13 @@ export function setSessionHandlers(handlers: SessionHandlers | null) {
   sessionHandlers = handlers;
 }
 
+declare module "axios" {
+  interface AxiosRequestConfig {
+    // true: không gắn Authorization header dù bộ nhớ đang có access token (dùng cho endpoint công khai như complete-account-action).
+    skipAuthHeader?: boolean;
+  }
+}
+
 type RetriableConfig = InternalAxiosRequestConfig & { sessionRetried?: boolean };
 
 export const apiClient = axios.create({
@@ -46,9 +53,11 @@ apiClient.interceptors.request.use((config) => {
   if (!config.baseURL?.trim()) {
     throw new ApiError({ kind: "configuration", detail: "Thiếu NEXT_PUBLIC_API_BASE_URL. Hãy cấu hình URL backend trong .env.local và khởi động lại ứng dụng." });
   }
-  const token = getAccessToken();
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
+  if (!config.skipAuthHeader) {
+    const token = getAccessToken();
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
   }
   return config;
 });

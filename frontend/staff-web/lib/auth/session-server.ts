@@ -247,3 +247,12 @@ export async function handleLogout(request: NextRequest) {
   clearRefreshCookie(request, response);
   return response;
 }
+
+// Chỉ xóa cookie cục bộ sau khi BE đã thu hồi phiên (đổi mật khẩu thành công). Không gọi BE.
+export async function handleClearSession(request: NextRequest) {
+  if (!isSameOrigin(request)) return errorResponse({ status: 403, code: "FORBIDDEN", title: "Yêu cầu không hợp lệ" });
+
+  const response = new NextResponse(null, { status: 204, headers: NO_STORE });
+  clearRefreshCookie(request, response);
+  return response;
+}

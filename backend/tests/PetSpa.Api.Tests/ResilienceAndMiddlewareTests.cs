@@ -265,6 +265,7 @@ internal static class ResilienceAndMiddlewareTests
                 ["Jwt:SigningKey"] = "this-is-a-valid-32-byte-secret-key-12345",
                 ["Jwt:AccessTokenMinutes"] = "15",
                 ["Jwt:RefreshTokenDays"] = "7",
+                ["AccountChallenge:HmacSecret"] = "this-is-a-valid-32-byte-challenge-hmac-secret-123",
             };
             var services = new ServiceCollection();
             services.AddApplication();

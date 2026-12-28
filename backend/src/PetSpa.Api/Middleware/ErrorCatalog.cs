@@ -12,6 +12,9 @@ internal static class ErrorCatalog
     {
         // 400
         [ErrorCodes.ValidationError] = new(StatusCodes.Status400BadRequest, "Dữ liệu không hợp lệ", "Vui lòng kiểm tra lại thông tin đã nhập."),
+        [ErrorCodes.CurrentPasswordInvalid] = new(StatusCodes.Status400BadRequest, "Mật khẩu hiện tại không đúng", "Mật khẩu hiện tại không chính xác. Vui lòng thử lại."),
+        [ErrorCodes.PasswordReused] = new(StatusCodes.Status400BadRequest, "Mật khẩu bị trùng", "Mật khẩu mới không được trùng với mật khẩu hiện tại."),
+        [ErrorCodes.CodeInvalidOrExpired] = new(StatusCodes.Status400BadRequest, "Mã xác minh không hợp lệ", "Mã xác minh không đúng, đã hết hạn hoặc đã được sử dụng."),
 
         // 401
         [ErrorCodes.Unauthenticated] = new(StatusCodes.Status401Unauthorized, "Chưa xác thực", "Phiên đăng nhập không hợp lệ hoặc đã hết hạn."),
@@ -44,6 +47,9 @@ internal static class ErrorCatalog
         [ErrorCodes.DuplicateCageCode] = new(StatusCodes.Status409Conflict, "Mã chuồng đã tồn tại", "Vui lòng nhập mã chuồng khác."),
         [ErrorCodes.CostConfirmationExpired] = new(StatusCodes.Status409Conflict, "Yêu cầu xác nhận chi phí đã hết hạn", "Yêu cầu xác nhận chi phí mới đã hết hạn."),
         [ErrorCodes.HotelPricingNotConfigured] = new(StatusCodes.Status409Conflict, "Chưa thiết lập giá lưu trú", "Cửa hàng chưa thiết lập bảng giá lưu trú cho loài và nhóm kích cỡ của thú cưng này. Vui lòng liên hệ quản lý hoặc thử lại sau."),
+        [ErrorCodes.AccountNotLinked] = new(StatusCodes.Status409Conflict, "Hồ sơ chưa có tài khoản", "Hồ sơ khách hàng này chưa được kích hoạt tài khoản đăng nhập."),
+        [ErrorCodes.AccountDisabled] = new(StatusCodes.Status409Conflict, "Tài khoản đang bị vô hiệu hóa", "Tài khoản này hiện đang bị khóa đăng nhập."),
+        [ErrorCodes.AccountAlreadyLinked] = new(StatusCodes.Status409Conflict, "Hồ sơ đã có tài khoản", "Hồ sơ khách hàng này đã được liên kết với tài khoản đăng nhập."),
 
         // 429
         [ErrorCodes.RateLimited] = new(StatusCodes.Status429TooManyRequests, "Quá nhiều yêu cầu", "Bạn đã thử quá nhiều lần. Vui lòng thử lại sau ít phút."),

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 type TagProps = {
-  tone: "default" | "suggest" | "ok" | "busy";
+  tone: "default" | "suggest" | "ok" | "busy" | "warn" | "danger";
   children: ReactNode;
 };
 
@@ -11,6 +11,8 @@ const TONE_CLASS = {
   ok: "bg-success-50 font-semibold text-success",
   // Chuồng đang chứa (`.st-pill.busy` của UI demo MW-07).
   busy: "bg-st-active-bg font-semibold text-st-active",
+  warn: "bg-apricot-50 font-semibold text-apricot-700",
+  danger: "bg-danger-50 font-semibold text-danger",
 } as const;
 
 export function Tag({ tone, children }: TagProps) {

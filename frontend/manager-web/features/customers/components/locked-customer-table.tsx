@@ -11,7 +11,7 @@ type LockedCustomerTableProps = {
   onUnlock: (customer: Customer) => void;
 };
 
-const headerClass = "px-4 py-3 text-left text-xs font-semibold text-muted";
+const headerClass = "px-4 py-3 text-xs font-semibold text-muted";
 
 // MW-09 vùng 2 – Bảng khách bị khóa (UI-Screens.md). Chỉ có tên, số điện thoại, email vì Customer chưa có số lần vắng mặt,
 // các lần vắng mặt, thời điểm bị khóa (UI-Screens G-10).
@@ -29,12 +29,12 @@ export function LockedCustomerTable({ customers, onUnlock }: LockedCustomerTable
       <div className="overflow-x-auto">
         <table className="w-full min-w-[640px] border-collapse">
           <caption className="sr-only">Danh sách khách hàng bị khóa tự đặt lịch</caption>
-          <thead className="bg-oat">
+          <thead className="text-left bg-oat">
             <tr>
               <th scope="col" className={headerClass}>Khách hàng</th>
               <th scope="col" className={headerClass}>Số điện thoại</th>
               <th scope="col" className={headerClass}>Email</th>
-              <th scope="col" className={`${headerClass} text-right`}>Thao tác</th>
+              <th scope="col" className={`${headerClass} text-center`}>Thao tác</th>
             </tr>
           </thead>
           <tbody>
@@ -49,7 +49,7 @@ export function LockedCustomerTable({ customers, onUnlock }: LockedCustomerTable
                 <td className="px-4 py-3.5 tabular-nums">{formatPhone(customer.phone)}</td>
                 <td className="px-4 py-3.5">{customer.email ? customer.email : <span className="text-muted">–</span>}</td>
                 <td className="px-4 py-3.5">
-                  <div className="flex justify-end">
+                  <div className="flex justify-center">
                     <Button
                       variant="secondary"
                       size="sm"

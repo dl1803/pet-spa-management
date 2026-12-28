@@ -1,5 +1,5 @@
 // features/dashboard/overview.ts
-import type { AppointmentDetail, AppointmentStatus, Cage, Payment, PaymentKind, Staff, WorkShift } from "@/lib/api/types";
+import type { AppointmentDetail, AppointmentStatus, Cage, Payment, PaymentKind, Species, Staff, WorkShift } from "@/lib/api/types";
 import { formatAppointmentCode, formatDate, formatMoney, formatShortDate, formatTime, formatWeekday, lowerFirst } from "@/lib/format";
 import { PAYMENT_KIND_LABELS } from "@/lib/labels";
 import { ROUTES } from "@/lib/routes";
@@ -20,6 +20,7 @@ export type DashboardSnapshot = {
   pendingCounts: { spa: number; hotel: number };
   // Lịch spa trong ngày kèm staff[] (GET /appointments?type=Spa&date=… rồi GET /appointments/{id}, UI-Screens G-05).
   spaToday: AppointmentDetail[];
+  speciesByPet?: ReadonlyMap<string, Species>;
   spaTodayTotal?: number;
   spaDateKey?: string;
   // Lịch lưu trú liên quan hôm nay: Confirmed nhận hôm nay, InStay trả hôm nay.
@@ -85,6 +86,7 @@ export function getNowOffset(now: string): number | null {
 export type TimelineBlock = {
   appointmentId: string;
   petName: string;
+  petId: string;
   status: TrackedSpaStatus;
   slotStart: string;
   slotEnd: string;
@@ -110,6 +112,7 @@ function toBlock(appointment: AppointmentDetail & { status: TrackedSpaStatus }, 
   const bufferEnd = new Date(Date.parse(appointment.slotEnd) + bufferMinutes * 60_000).toISOString();
   return {
     appointmentId: appointment.appointmentId,
+    petId: appointment.petId,
     petName: appointment.petName ?? "Thú cưng",
     status: appointment.status,
     slotStart: appointment.slotStart,

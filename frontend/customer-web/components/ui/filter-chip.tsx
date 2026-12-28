@@ -14,8 +14,8 @@ export function FilterChip({ active, onClick, icon, children }: FilterChipProps)
       type="button"
       aria-pressed={active}
       onClick={onClick}
-      className={`inline-flex h-[34px] cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-label border px-3.5 text-[13px] font-medium ${
-        active ? "border-ink bg-ink text-white" : "border-line bg-white text-ink hover:border-[#A9C6CB]"
+      className={`inline-flex h-9 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-[13px] font-medium ${
+        active ? "border-ink bg-ink text-white" : "border-line bg-white text-ink hover:border-control"
       }`}
     >
       {icon && <Icon name={icon} className="size-3.5" />}
@@ -23,4 +23,3 @@ export function FilterChip({ active, onClick, icon, children }: FilterChipProps)
     </button>
   );
 }
-

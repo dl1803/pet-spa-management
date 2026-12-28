@@ -14,6 +14,8 @@ export const ROUTES = {
   profile: "/ho-so",
   login: "/dang-nhap",
   register: "/dang-ky",
+  resetPassword: "/dat-lai-mat-khau",
+  activate: "/kich-hoat",
 } as const;
 
 // Tham số báo lịch hẹn đã quá hạn tự đổi/hủy: màn đổi lịch chuyển về chi tiết khi API trả 409 CHANGE_WINDOW_CLOSED.
@@ -27,6 +29,14 @@ export const PAYMENT_RETURN_VALUE = "return";
 // Tham số báo phiên đã hết hạn: màn đăng nhập hiện thông báo khi có tham số này.
 export const SESSION_EXPIRED_PARAM = "session";
 export const SESSION_EXPIRED_VALUE = "expired";
+
+// Tham số báo kết quả thao tác tài khoản ở màn đăng nhập.
+export const AUTH_NOTICE_PARAM = "notice";
+export const AUTH_NOTICE_VALUES = {
+  passwordChanged: "password-changed",
+  passwordReset: "password-reset",
+  accountActivated: "account-activated",
+} as const;
 
 export function withQuery(path: string, query: Record<string, string | number | null | undefined>) {
   const params = new URLSearchParams();
@@ -45,7 +55,9 @@ export function getPetFormReturnPath(returnTo: string | null) {
 
 export function getSafeNextPath(next: string | null): string | null {
   if (next === null || !next.startsWith("/") || next.startsWith("//") || next.includes("\\")) return null;
-  if (next === ROUTES.login || next.startsWith(`${ROUTES.login}?`)) return null;
-  if (next === ROUTES.register || next.startsWith(`${ROUTES.register}?`)) return null;
+  const authPaths = [ROUTES.login, ROUTES.register, ROUTES.resetPassword, ROUTES.activate];
+  if (authPaths.some((path) => next === path || next.startsWith(`${path}?`) || next.startsWith(`${path}/`))) {
+    return null;
+  }
   return next;
 }

@@ -55,7 +55,7 @@ export function CostResponseDialog({
           </ChoiceCard>
           <ChoiceCard name="cost-response" value="reject" checked={choice === "reject"} onChange={() => setChoice("reject")}>
             <div>
-              <div className="font-semibold">Khách từ chối</div>
+              <div className="font-semibold text-danger">Khách từ chối</div>
               <div className="text-xs text-muted">Lịch bị hủy, lý do không xác nhận chi phí mới</div>
             </div>
           </ChoiceCard>
@@ -65,8 +65,8 @@ export function CostResponseDialog({
         <Button variant="ghost" data-initial-focus disabled={isSubmitting} onClick={close}>
           Hủy bỏ
         </Button>
-        <Button loading={isSubmitting} onClick={() => onSubmit(choice === "accept")}>
-          Ghi nhận phản hồi
+        <Button variant={choice === "reject" ? "danger-solid" : "primary"} loading={isSubmitting} onClick={() => onSubmit(choice === "accept")}>
+          {choice === "reject" ? "Từ chối và hủy lịch" : "Ghi nhận phản hồi"}
         </Button>
       </div>
     </Modal>

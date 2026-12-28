@@ -31,3 +31,23 @@ export function validateShift(staffId: string, date: string, start: string, end:
   if (endDate < date || (endDate === date && end <= start)) return "Giờ kết thúc phải sau giờ bắt đầu.";
   return null;
 }
+
+// Chỉ sao chép ca bắt đầu trong tuần nguồn. Giữ nguyên độ dài cả ca qua đêm.
+export function planShiftCopies(week: string, source: Shift[], target: Shift[], active: Set<string>) {
+  const from = Date.parse(buildStoreDateTime(week, "00:00"));
+  const sevenDays = 7 * 86_400_000;
+  return source.flatMap((shift) => {
+    const start = Date.parse(shift.shiftStart) + sevenDays;
+    const end = Date.parse(shift.shiftEnd) + sevenDays;
+    if (start < from || start >= from + sevenDays) return [];
+    const overlaps = target.some((item) => item.staffId === shift.staffId
+      && Date.parse(item.shiftStart) < end && Date.parse(item.shiftEnd) > start);
+    return [{
+      sourceId: shift.shiftId,
+      staffId: shift.staffId,
+      shiftStart: new Date(start).toISOString(),
+      shiftEnd: new Date(end).toISOString(),
+      skip: !active.has(shift.staffId) ? "Đã ngừng làm" : overlaps ? "Trùng ca" : null,
+    }];
+  });
+}

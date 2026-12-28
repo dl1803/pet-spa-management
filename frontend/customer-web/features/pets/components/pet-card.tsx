@@ -76,7 +76,7 @@ export function PetCard({ pet, onRemove }: PetCardProps) {
               Lịch sử dịch vụ
             </Link>
             <div className="mx-1 my-1.5 h-px bg-line" />
-            <button type="button" onClick={() => onRemove(pet)} className={`${dropdownItemClass} cursor-pointer text-danger`}>
+            <button type="button" onClick={() => onRemove(pet)} className={`${dropdownItemClass} cursor-pointer text-danger! hover:bg-danger-50!`}>
               <Icon name="trash" />
               Gỡ hồ sơ
             </button>

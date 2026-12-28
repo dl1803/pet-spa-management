@@ -63,3 +63,21 @@ test("Các danh sách lọc ở web ghép đủ trang và dừng ở trang ngắ
   const result = await readAllPages(async page => ({ page, pageSize:2, total:6, items:page === 1 ? ["a","b"] : ["c"] }));
   assert.deepEqual(result.items,["a","b","c"]);
 });
+
+test("Sao chép tuần chỉ lấy ca bắt đầu trong tuần nguồn và không đè ca hiện tại", async () => {
+  const { planShiftCopies } = await import("../features/work-shifts/work-shifts.ts");
+  const shift = (id, staffId, start, end) => ({ shiftId: id, staffId, shiftStart: start + "+07:00", shiftEnd: end + "+07:00" });
+  const source = [
+    shift("prior", "a", "2026-12-20T22:00", "2026-12-21T02:00"),
+    shift("shift", "a", "2026-12-21T09:00", "2026-12-21T12:00"),
+    shift("off", "b", "2026-12-22T09:00", "2026-12-22T12:00"),
+    shift("overnight", "a", "2026-12-27T22:00", "2026-12-28T02:00"),
+  ];
+  const target = [
+    shift("existing", "a", "2026-12-28T11:00", "2026-12-28T13:00"),
+    shift("adjacent", "a", "2027-01-03T16:00", "2027-01-03T22:00"),
+  ];
+  const result = planShiftCopies("2026-12-28", source, target, new Set(["a"]));
+  assert.deepEqual(result.map((entry) => entry.skip), ["Trùng ca", "Đã ngừng làm", null]);
+  assert.equal(Date.parse(result[2].shiftEnd), Date.parse("2027-01-04T02:00+07:00"));
+});
