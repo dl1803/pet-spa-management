@@ -33,6 +33,9 @@ public sealed class PaymentRepository(AppDbContext db) : IPaymentRepository
         return row is null ? null : new PaymentForUpdate(row.Payment, row.Status);
     }
 
+    public Task<Payment?> FindSpaForCompletionAsync(Guid appointmentId, CancellationToken ct = default) =>
+        db.Set<Payment>().SingleOrDefaultAsync(p => p.AppointmentId == appointmentId && p.Kind == PaymentKind.Spa, ct);
+
     public async Task<IReadOnlyList<Payment>> ListByAppointmentAsync(Guid appointmentId, CancellationToken ct = default)
     {
         var items = await db.Set<Payment>()

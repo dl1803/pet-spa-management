@@ -139,7 +139,16 @@ public sealed class PaymentService
         if (appointmentQueries is null)
             throw new InvalidOperationException("PaymentService cần AppointmentQueryService để kiểm tra quyền truy cập lịch hẹn.");
 
-        await appointmentQueries.GetAsync(user, appointmentId, ct);
+        // Quản lý được xem toàn cửa hàng. Không cần tải dịch vụ, phân công và ảnh để kiểm tra lịch tồn tại.
+        if (user.Role == UserRole.Manager)
+        {
+            if (await appointmentQueries.GetTypeAsync(appointmentId, ct) is null)
+                throw new BusinessException(ErrorCodes.NotFound);
+        }
+        else
+        {
+            await appointmentQueries.GetAsync(user, appointmentId, ct);
+        }
 
         return await payments.ListByAppointmentAsync(appointmentId, ct);
     }
