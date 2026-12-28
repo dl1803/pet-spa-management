@@ -364,3 +364,24 @@ test("Vòng đời tách đúng các bước spa, lưu trú và lịch đã hủ
     if (status === "Cancelled") assert.ok(!html.includes("Hoàn tất") && html.includes("bg-danger"));
   }
 });
+
+test("Hàng đợi giới hạn tải đồng thời, bỏ qua trang đã hủy và trả lượt khi lỗi", async () => {
+  const { createRowQueue } = await import("../features/appointments/table-queries.ts");
+  const run = createRowQueue(2);
+  const controller = new AbortController();
+  const cancelled = new AbortController();
+  let active = 0, peak = 0;
+  const tasks = Array.from({ length: 8 }, (_, i) => run(i === 3 ? cancelled.signal : controller.signal, async () => {
+    peak = Math.max(peak, ++active);
+    await new Promise(resolve => setImmediate(resolve));
+    active--;
+    if (i === 1) throw Error("500");
+    return i;
+  }));
+  cancelled.abort();
+  const results = await Promise.allSettled(tasks);
+  assert.equal(peak, 2);
+  assert.equal(results[1].reason.message, "500");
+  assert.equal(results[3].reason.name, "AbortError");
+  assert.equal(results[7].value, 7);
+});

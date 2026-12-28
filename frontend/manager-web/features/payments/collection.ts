@@ -6,12 +6,13 @@ export function isUnpaidStay(payment: Payment) {
   return payment.status === "Unpaid" && payment.kind === "Stay";
 }
 
-// Khoản lưu trú có thể vẫn còn trong sổ thanh toán sau khi lịch đã hủy.
-export function isOutstanding(payment: Payment, confirmedStays: ReadonlySet<string> | undefined) {
-  return payment.status === "Unpaid" && (!isUnpaidStay(payment) || confirmedStays?.has(payment.appointmentId) === true);
+// Mỗi lịch có thể có nhiều khoản đến hạn ở các bước khác nhau.
+export function isOutstanding(payment: Payment, collectibleIds: ReadonlySet<string> | undefined) {
+  return payment.status === "Unpaid" && collectibleIds?.has(payment.paymentId) === true;
 }
 
 export function collectionHold(payment: Payment, appointment: AppointmentDetail): string | null {
+  if (appointment.type !== (payment.kind === "Spa" ? "Spa" : "Hotel")) return "Loại lịch không khớp với khoản thu.";
   if (appointment.status === "Cancelled") return "Lịch đã hủy. Khoản này không thể thu.";
   if (isUnpaidStay(payment) && appointment.pendingCostConfirmation?.status === "Pending") {
     return "Vui lòng chờ xác nhận chi phí trước khi thu tiền lưu trú.";

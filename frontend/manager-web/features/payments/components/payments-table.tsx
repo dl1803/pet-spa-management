@@ -4,19 +4,19 @@ import { Button } from "@/components/ui/button";
 import { formatAppointmentCode, formatMoney } from "@/lib/format";
 import { PAYMENT_KIND_LABELS } from "@/lib/labels";
 import { ROUTES } from "@/lib/routes";
-import { isOutstanding, isUnpaidStay } from "../collection";
+import { isOutstanding } from "../collection";
 import { describeParties, describeRecord, type PaymentRow } from "../list";
 
 type PaymentsTableProps = {
   rows: PaymentRow[];
-  confirmedStays: ReadonlySet<string> | undefined;
+  collectibleIds: ReadonlySet<string> | undefined;
   onRecord: (row: PaymentRow) => void;
 };
 
 const headerClass = "px-4 py-3 text-xs font-semibold text-muted";
 
 // MW-10 vùng 3 – Bảng khoản thanh toán (UI-Screens.md). Số tiền và trạng thái lấy nguyên từ server (`amount`, `status`).
-export function PaymentsTable({ rows, confirmedStays, onRecord }: PaymentsTableProps) {
+export function PaymentsTable({ rows, collectibleIds, onRecord }: PaymentsTableProps) {
   return (
     <div className="relative overflow-x-auto" role="region" aria-label="Bảng thanh toán" tabIndex={0}>
       <table className="w-full min-w-[820px] border-collapse">
@@ -56,14 +56,14 @@ export function PaymentsTable({ rows, confirmedStays, onRecord }: PaymentsTableP
                 </td>
                 <td className="px-4 py-3">
                   <div className="flex justify-center">
-                    {isOutstanding(row, confirmedStays) && (
+                    {isOutstanding(row, collectibleIds) && (
                       <Button variant="secondary" size="sm" aria-label={`Ghi nhận thanh toán ${code}`} onClick={() => onRecord(row)}>
                         Ghi nhận
                       </Button>
                     )}
-                    {isUnpaidStay(row) && !confirmedStays?.has(row.appointmentId) && (
+                    {row.status === "Unpaid" && !isOutstanding(row, collectibleIds) && (
                       <div className="max-w-52 text-center text-xs text-muted">
-                        {confirmedStays ? "Chỉ thu khi lịch lưu trú ở trạng thái Đã xác nhận." : "Chưa xác minh trạng thái lịch."}
+                        {collectibleIds ? "Lịch chưa đủ điều kiện thu." : "Chưa xác minh trạng thái lịch."}
                         {" "}<Link className="underline" href={ROUTES.appointmentDetail(row.appointmentId)}>Xem lịch</Link>
                       </div>
                     )}
