@@ -13,13 +13,13 @@ import { Pager } from "@/components/ui/pager";
 import { isForbiddenError } from "@/lib/api/errors";
 import type { CounterPaymentRequest } from "@/lib/api/types";
 import { formatMoney } from "@/lib/format";
-import { useConfirmedStayIds, usePayments, useRecordCounterPayment, useUnpaidPayments } from "@/lib/queries/payments";
+import { usePayments, useRecordCounterPayment, useUnpaidPayments } from "@/lib/queries/payments";
 import { ROUTES, withQuery } from "@/lib/routes";
 import { CounterPaymentDialog } from "../components/counter-payment-dialog";
 import { exportPayments } from "../export";
 import { PaymentFilters } from "../components/payment-filters";
 import { PaymentsTable } from "../components/payments-table";
-import { checkCounterPayment, isUnpaidStay } from "../collection";
+import { checkCounterPayment } from "../collection";
 import {
   PAYMENT_PAGE_SIZE,
   filterPageRows,
@@ -65,13 +65,9 @@ export function PaymentsScreen() {
   const list = usePayments({ status: status === "all" ? undefined : status, page: requestedPage, pageSize: PAYMENT_PAGE_SIZE });
   const unpaidList = useUnpaidPayments();
   const recordPayment = useRecordCounterPayment();
-  const hasSummaryStays = unpaidList.data?.items.some(isUnpaidStay) === true;
-  const stays = useConfirmedStayIds(hasSummaryStays || list.data?.items.some(isUnpaidStay) === true);
-  const confirmedStays = stays.isError ? undefined : stays.data;
-
-  // Thẻ số liệu và số trên chip lấy từ các khoản chưa thanh toán, không phụ thuộc bộ lọc hay trang (MW-10 vùng 1).
-  const unpaid = unpaidList.data && (!hasSummaryStays || confirmedStays)
-    ? summarizeUnpaidPage(unpaidList.data, confirmedStays) : null;
+  const collectibleIds = unpaidList.isError ? undefined : unpaidList.data?.collectibleIds;
+  const unpaid = unpaidList.data && collectibleIds
+    ? summarizeUnpaidPage(unpaidList.data, collectibleIds) : null;
 
   // Trang vượt quá số trang hiện có thì lùi về trang cuối. Chỉ xét dữ liệu của chính trang đang yêu cầu, không xét dữ liệu giữ tạm.
   const pageData = list.data && !list.isPlaceholderData ? list.data : undefined;
@@ -94,7 +90,6 @@ export function PaymentsScreen() {
     if (hold) {
       setRecording(null);
       showError(hold);
-      if (isUnpaidStay(recording)) void stays.refetch();
       void list.refetch();
       void unpaidList.refetch();
       return;
@@ -160,7 +155,7 @@ export function PaymentsScreen() {
             }
           />
         ) : (
-          <PaymentsTable rows={rows} confirmedStays={confirmedStays} onRecord={setRecording} />
+          <PaymentsTable rows={rows} collectibleIds={list.isError || list.isPlaceholderData ? undefined : collectibleIds} onRecord={setRecording} />
         )}
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line-soft px-4 py-3">
@@ -214,7 +209,7 @@ export function PaymentsScreen() {
               ? unpaid.isPartial
                 ? `${formatMoney(unpaid.total)}, tính trên ${unpaid.loaded} khoản mới nhất`
                 : formatMoney(unpaid.total)
-              : unpaidList.isPending || (hasSummaryStays && stays.isPending)
+              : unpaidList.isPending
                 ? "Đang tải…"
                 : "Không tải được số liệu"
           }
@@ -232,10 +227,10 @@ export function PaymentsScreen() {
           onKindChange={(next) => navigate({ kind: next })}
           onMethodChange={(next) => navigate({ method: next })}
         />
-        {stays.isError && (
+        {unpaidList.isError && (
           <div className="flex flex-wrap items-center gap-2 px-4 py-2" role="status">
-            Chưa đối chiếu được trạng thái lịch lưu trú.
-            <Button variant="secondary" onClick={() => void stays.refetch()}>Thử lại</Button>
+            Chưa đối chiếu được trạng thái lịch để tính khoản chưa thu.
+            <Button variant="secondary" onClick={() => void unpaidList.refetch()}>Thử lại</Button>
           </div>
         )}
         {renderBody()}

@@ -7686,6 +7686,32 @@ var tests = new (string Name, Func<Task> Run)[]
         Check(updateResponse.Status == 200 && updated.Line.IsDone,
             "A valid update by the manager must still succeed.");
     }),
+    ("Hoàn tất lịch chỉ cập nhật khoản spa chưa thu, không tạo trùng hoặc ghi đè khoản đã thu", async () =>
+    {
+        foreach (var paid in new[] { false, true })
+        {
+            var f = new ProgressFixture(AppointmentStatus.InProgress);
+            f.MakeReadyToComplete();
+            var charge = OnlinePayment(PaymentKind.Spa, 200000m);
+            charge.AppointmentId = f.Spa.AppointmentId;
+            if (paid) charge.Status = PaymentStatus.Paid;
+            f.Payments.Items.Add(charge);
+            var service = f.CreateService();
+            if (paid)
+            {
+                var error = await FailureCodeAsync(() => service.CompleteAsync(f.ManagerUser, f.Spa.AppointmentId));
+                Check(error == ErrorCodes.PaymentNotDue && charge.Amount == 200000m
+                    && f.Spa.Status == AppointmentStatus.InProgress, "Không đổi khoản đã thu và trạng thái lịch.");
+            }
+            else
+            {
+                var status = await service.CompleteAsync(f.ManagerUser, f.Spa.AppointmentId);
+                Check(status == AppointmentStatus.Completed && charge.Amount == 150000m
+                    && charge.Status == PaymentStatus.Unpaid, "Tính lại theo giá dịch vụ lúc hoàn tất.");
+            }
+            Check(f.Payments.AddedPayments.Count == 0, "Không tạo thêm khoản spa.");
+        }
+    }),
     ("AppointmentProgressService.CompleteAsync completes an in-progress spa appointment, releases the staff holds and forms the unpaid spa payment for the assigned spa staff and the manager", async () =>
     {
         foreach (var asManager in new[] { false, true })
@@ -8410,6 +8436,7 @@ var tests = new (string Name, Func<Task> Run)[]
         var queryRepo = new TestAppointmentQueryRepo
         {
             DetailResult = new AppointmentDetailData(appointment, ownerUserId, "Milo", [], []),
+            FindTypeHandler = id => id == appointment.AppointmentId ? AppointmentType.Hotel : null,
         };
 
         var service = new PaymentService(
@@ -8474,6 +8501,7 @@ var tests = new (string Name, Func<Task> Run)[]
         var queryRepo = new TestAppointmentQueryRepo
         {
             DetailResult = new AppointmentDetailData(appointment, null, "Milo", [], []),
+            FindTypeHandler = id => id == appointment.AppointmentId ? AppointmentType.Hotel : null,
         };
         var service = new PaymentService(
             new TestPaymentRepo(null) { Items = [unpaid, paid] },
@@ -12337,6 +12365,9 @@ sealed class InterventionFixture
 
 sealed class TestPaymentRepo(PaymentWithOwner? found, PaymentCallbackTarget? callbackTarget = null) : IPaymentRepository
 {
+    public Task<Payment?> FindSpaForCompletionAsync(Guid appointmentId, CancellationToken ct = default) =>
+        Task.FromResult(Items.SingleOrDefault(p => p.AppointmentId == appointmentId && p.Kind == PaymentKind.Spa));
+
     public List<PaymentTransaction> Added { get; } = [];
     public List<Payment> AddedPayments { get; } = [];
     public void Add(Payment payment) => AddedPayments.Add(payment);

@@ -14,12 +14,11 @@ import {
 import { petKeys } from "@/lib/queries/pets";
 import { getPet } from "@/lib/api/endpoints/pets";
 import { isTrackedSpa, type DashboardSnapshot } from "@/features/dashboard/overview";
-import { isOutstanding, isUnpaidStay } from "@/features/payments/collection";
+import { isOutstanding } from "@/features/payments/collection";
 import { getAppointment, listAppointments } from "@/lib/api/endpoints/appointments";
-import { listPayments } from "@/lib/api/endpoints/payments";
 import { appointmentKeys } from "@/lib/queries/appointments";
 import { useCages } from "@/lib/queries/cages";
-import { paymentKeys, useConfirmedStayIds } from "@/lib/queries/payments";
+import { useUnpaidPayments } from "@/lib/queries/payments";
 import { useStaffList } from "@/lib/queries/staff";
 import { readAllPages } from "@/lib/pagination";
 import { getStoreDateKey } from "@/lib/time";
@@ -28,7 +27,6 @@ import { useConfig } from "@/lib/queries/config";
 import { loadShifts } from "@/features/work-shifts/work-shifts";
 
 const POLLING = { refetchInterval: DASHBOARD_REFRESH_MS, refetchIntervalInBackground: false } as const;
-const UNPAID_DASHBOARD_PARAMS = { status: "Unpaid", page: 1, pageSize: DASHBOARD_PAGE_SIZE } as const;
 
 async function fetchSpaToday() {
   const dateKey = getStoreDateKey(new Date());
@@ -86,11 +84,7 @@ export function useDashboardSnapshot(): DashboardSnapshotResult {
   });
   const staff = useStaffList(POLLING);
   const cages = useCages(POLLING);
-  const unpaidPayments = useQuery({
-    queryKey: paymentKeys.list(UNPAID_DASHBOARD_PARAMS),
-    queryFn: () => listPayments(UNPAID_DASHBOARD_PARAMS),
-    ...POLLING,
-  });
+  const unpaidPayments = useUnpaidPayments();
 
   const detailItems = (spaToday.data?.items ?? []).filter(needsDetail);
   // Một thú cưng có thể có nhiều lịch hoặc được hai nhân viên cùng chăm sóc.
@@ -102,8 +96,6 @@ export function useDashboardSnapshot(): DashboardSnapshotResult {
       staleTime: 5 * 60_000,
     })),
   });
-  const hasUnpaidStays = unpaidPayments.data?.items.some(isUnpaidStay) === true;
-  const confirmedStays = useConfirmedStayIds(hasUnpaidStays);
   const details = useQueries({
     queries: detailItems.map((item) => ({
       queryKey: appointmentKeys.detail(item.appointmentId),
@@ -113,7 +105,6 @@ export function useDashboardSnapshot(): DashboardSnapshotResult {
   });
 
   const required: QueryState[] = [spaToday, hotelToday, pendingSpa, pendingHotel, staff, cages, unpaidPayments, ...details];
-  if (hasUnpaidStays) required.push(confirmedStays);
 
   const issues: DashboardIssues = {};
   function trackSection(name: string, queries: QueryState[]) {
@@ -127,9 +118,8 @@ export function useDashboardSnapshot(): DashboardSnapshotResult {
   trackSection("spa", [spaToday]);
   trackSection("cages", [cages, hotelToday]);
   trackSection("occupied", [cages]);
-  const paymentQueries = hasUnpaidStays ? [unpaidPayments, confirmedStays] : [unpaidPayments];
-  trackSection("unpaid", paymentQueries);
-  trackSection("attention", [spaToday, hotelToday, cages, ...paymentQueries, ...details]);
+  trackSection("unpaid", [unpaidPayments]);
+  trackSection("attention", [spaToday, hotelToday, cages, unpaidPayments, ...details]);
   trackSection("timeline", [spaToday, staff, config, shifts, ...details]);
   const allQueries = [...required, config, shifts];
   if (required.every((query) => query.data === undefined)) {
@@ -155,7 +145,7 @@ export function useDashboardSnapshot(): DashboardSnapshotResult {
       details: details.flatMap((query) => query.data ? [query.data] : []),
       hotelAppointments: hotelToday.data?.items ?? [],
       cages: cages.data?.items ?? [],
-      unpaidPayments: unpaidPayments.data?.items.filter((item) => isOutstanding(item, confirmedStays.data)) ?? [],
+      unpaidPayments: unpaidPayments.data?.items.filter((item) => isOutstanding(item, unpaidPayments.data?.collectibleIds)) ?? [],
       unpaidSampleSize: unpaidPayments.data && unpaidPayments.data.total > unpaidPayments.data.items.length ? unpaidPayments.data.items.length : undefined,
     }),
   };

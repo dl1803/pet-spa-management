@@ -17,6 +17,8 @@ public interface IPaymentRepository
 
     Task<PaymentForUpdate?> FindForUpdateAsync(Guid paymentId, CancellationToken ct = default);
 
+    Task<Payment?> FindSpaForCompletionAsync(Guid appointmentId, CancellationToken ct = default);
+
     Task<IReadOnlyList<Payment>> ListByAppointmentAsync(Guid appointmentId, CancellationToken ct = default);
 
     Task<PagedResult<Payment>> ListAsync(PaymentStatus? status, int page, int pageSize, CancellationToken ct = default);

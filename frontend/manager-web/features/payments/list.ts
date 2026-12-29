@@ -43,9 +43,9 @@ export function summarizeUnpaid(payments: Payment[]) {
 }
 
 // API phân trang theo trạng thái khoản tiền. Chỉ đếm khoản của các lịch đủ điều kiện trên trang đã tải.
-export function summarizeUnpaidPage(page: PaymentPage, confirmedStays: ReadonlySet<string> | undefined) {
+export function summarizeUnpaidPage(page: PaymentPage, collectibleIds: ReadonlySet<string> | undefined) {
   return {
-    ...summarizeUnpaid(page.items.filter((item) => isOutstanding(item, confirmedStays))),
+    ...summarizeUnpaid(page.items.filter((item) => isOutstanding(item, collectibleIds))),
     loaded: page.items.length,
     isPartial: page.total > page.items.length,
   };

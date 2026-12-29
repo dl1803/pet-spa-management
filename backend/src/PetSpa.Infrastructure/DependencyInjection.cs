@@ -24,7 +24,11 @@ public static class DependencyInjection
         var connectionString = config.GetConnectionString("Default")
             ?? throw new InvalidOperationException("Thiếu biến môi trường ConnectionStrings__Default.");
 
-        services.AddDbContext<AppDbContext>(o => o.UseNpgsql(connectionString));
+        // Chừa kết nối cho các tác vụ khác trên PostgreSQL nhỏ. Tôn trọng cấu hình riêng của từng môi trường.
+        var database = new Npgsql.NpgsqlConnectionStringBuilder(connectionString);
+        if (!database.ShouldSerialize(nameof(database.MaxPoolSize)))
+            database.MaxPoolSize = Math.Max(8, database.MinPoolSize);
+        services.AddDbContext<AppDbContext>(o => o.UseNpgsql(database.ConnectionString));
 
         services.AddDataProtection();
         services.AddHttpContextAccessor();

@@ -102,7 +102,7 @@ test("describeRecord: khoản chưa thanh toán không có ghi nhận; trực tu
 
 test("Chỉ cộng khoản lưu trú đã đối chiếu trên trang đã tải, kể cả khi còn trang khác", () => {
   const unpaid = MOCK_PAYMENTS.filter((payment) => payment.status === "Unpaid");
-  const confirmed = new Set([cốm.appointmentId]);
+  const confirmed = new Set([cốm.paymentId]);
   assert.deepEqual(summarizeUnpaidPage({ page: 1, pageSize: 100, total: 2, items: unpaid }, confirmed), { count: 1, total: 250000, loaded: 2, isPartial: false });
   assert.deepEqual(summarizeUnpaidPage({ page: 1, pageSize: 100, total: 0, items: [] }), { count: 0, total: 0, loaded: 0, isPartial: false });
   assert.deepEqual(summarizeUnpaidPage({ page: 1, pageSize: 100, total: 130, items: unpaid }, confirmed), { count: 1, total: 250000, loaded: 2, isPartial: true });
