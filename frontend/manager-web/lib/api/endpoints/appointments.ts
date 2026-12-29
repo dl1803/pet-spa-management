@@ -26,8 +26,8 @@ export type ListAppointmentsParams = {
 };
 
 // GET /appointments (listAppointments): Quản lý nhận lịch toàn cửa hàng, lịch tạo sớm nhất trước.
-export async function listAppointments(params: ListAppointmentsParams) {
-  const { data } = await apiClient.get<AppointmentPage>("/appointments", { params });
+export async function listAppointments(params: ListAppointmentsParams, signal?: AbortSignal) {
+  const { data } = await apiClient.get<AppointmentPage>("/appointments", { params, signal });
   return data;
 }
 
@@ -54,8 +54,8 @@ export async function rejectAppointment(appointmentId: string): Promise<void> {
 }
 
 // GET /appointments/{id} (getAppointment): Quản lý xem lịch của toàn cửa hàng; 403 nếu ngoài phạm vi, 404 nếu không có.
-export async function getAppointment(appointmentId: string) {
-  const { data } = await apiClient.get<AppointmentDetail>(`/appointments/${encodeURIComponent(appointmentId)}`);
+export async function getAppointment(appointmentId: string, signal?: AbortSignal) {
+  const { data } = await apiClient.get<AppointmentDetail>(`/appointments/${encodeURIComponent(appointmentId)}`, { signal });
   // PendingCostConfirmationResponse chỉ xuất hiện khi còn chờ và không có trường status.
   const pending = data.pendingCostConfirmation;
   if (pending && pending.status === undefined) {

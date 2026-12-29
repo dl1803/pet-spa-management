@@ -15,7 +15,7 @@ import { DashboardScreen } from "../features/dashboard/screens/dashboard-screen.
 import { ApiError } from "../lib/api/errors.ts";
 import { appointmentKeys } from "../lib/queries/appointments.ts";
 import { cageKeys } from "../lib/queries/cages.ts";
-import { confirmedStayKey, paymentKeys } from "../lib/queries/payments.ts";
+import { unpaidKey } from "../lib/queries/payments.ts";
 import { STAFF_PAGE_SIZE, staffKeys } from "../lib/queries/staff.ts";
 
 const DAY_KEY = "2026-11-27";
@@ -206,19 +206,19 @@ test("DashboardScreen thành công: vẽ tiến độ spa, số liệu và ca l�
       { updatedAt: UPDATED_AT },
     );
     client.setQueryData(
-      paymentKeys.list({ status: "Unpaid", page: 1, pageSize: DASHBOARD_PAGE_SIZE }),
+      unpaidKey,
       {
         page: 1,
         pageSize: DASHBOARD_PAGE_SIZE,
         total: MOCK_DASHBOARD.unpaidPayments.length,
         items: MOCK_DASHBOARD.unpaidPayments,
+        collectibleIds: new Set(MOCK_DASHBOARD.unpaidPayments.map(p => p.paymentId)),
       },
       { updatedAt: UPDATED_AT },
     );
     client.setQueryData(["config"], { settings: { "Booking.BufferMinutes": 19 } }, { updatedAt: UPDATED_AT });
     client.setQueryData(["work-shifts", "day", DAY_KEY], [{ shiftId: "s1", staffId: STAFF_HANH.staffId,
       shiftStart: DAY_KEY + "T09:00:00+07:00", shiftEnd: DAY_KEY + "T17:00:00+07:00" }], { updatedAt: UPDATED_AT });
-    client.setQueryData(confirmedStayKey, new Set(MOCK_DASHBOARD.hotelAppointments.filter(a => a.status === "Confirmed").map(a => a.appointmentId)), { updatedAt: UPDATED_AT });
     client.setQueryData(appointmentKeys.detail(A1.appointmentId), detailA1, { updatedAt: UPDATED_AT });
     client.setQueryData(appointmentKeys.detail(A2.appointmentId), detailA2, { updatedAt: UPDATED_AT });
   });

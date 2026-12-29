@@ -4,9 +4,8 @@ import { StatusBadge } from "@/components/domain/status-badge";
 import type { Appointment } from "@/lib/api/types";
 import { formatAppointmentCode, formatDate, formatNameList, formatTime, formatTimeRange } from "@/lib/format";
 import { APPOINTMENT_TYPE_LABELS, PAYMENT_KIND_LABELS } from "@/lib/labels";
-import { useAppointment } from "@/lib/queries/appointments";
+import { useRowDetail, useRowPayments, useTablePayments } from "../table-queries";
 import { useAppointmentCageCodes } from "@/lib/queries/cages";
-import { useAppointmentPayments } from "@/lib/queries/payments";
 import { ROUTES, withQuery } from "@/lib/routes";
 import { CANCEL_REASON_LABELS, mayHaveAppointmentPayments, needsAppointmentDetail } from "../list";
 
@@ -36,13 +35,13 @@ function AppointmentTime({ appointment }: { appointment: Appointment }) {
   );
 }
 
-function AppointmentRow({ appointment, cageCode, listSearch }: { appointment: Appointment; cageCode?: string; listSearch?: string }) {
+function AppointmentRow({ appointment, cageCode, listSearch, batch }: { appointment: Appointment; batch: ReturnType<typeof useTablePayments>; cageCode?: string; listSearch?: string }) {
   const { appointmentId, type, status, cancelReason } = appointment;
   const pending = status === "Pending";
   const detailEnabled = needsAppointmentDetail(appointment);
   const paymentsEnabled = mayHaveAppointmentPayments(appointment);
-  const detailQuery = useAppointment(appointmentId, detailEnabled);
-  const payments = useAppointmentPayments(appointmentId, paymentsEnabled);
+  const detailQuery = useRowDetail(appointment);
+  const payments = useRowPayments(appointment, batch.isError ? undefined : batch.data, batch.isPending);
   const detail = !detailQuery.isError && detailQuery.data?.status === status ? detailQuery.data : undefined;
   const code = formatAppointmentCode(appointmentId);
   const action = pending ? "Xử lý" : "Xem";
@@ -108,6 +107,7 @@ function AppointmentRow({ appointment, cageCode, listSearch }: { appointment: Ap
 }
 
 export function AppointmentsTable({ rows, listSearch }: { rows: Appointment[]; listSearch?: string }) {
+  const batch = useTablePayments(rows);
   const missingCodes = rows.flatMap((row) => row.cageId && !row.cageCode ? [row.cageId] : []);
   const { codes } = useAppointmentCageCodes(missingCodes);
 
@@ -128,7 +128,7 @@ export function AppointmentsTable({ rows, listSearch }: { rows: Appointment[]; l
           </thead>
           <tbody>
             {rows.map((row) => (
-              <AppointmentRow key={row.appointmentId} appointment={row} cageCode={row.cageCode ?? (row.cageId ? codes.get(row.cageId) : undefined)} listSearch={listSearch} />
+              <AppointmentRow batch={batch} key={row.appointmentId} appointment={row} cageCode={row.cageCode ?? (row.cageId ? codes.get(row.cageId) : undefined)} listSearch={listSearch} />
             ))}
           </tbody>
         </table>

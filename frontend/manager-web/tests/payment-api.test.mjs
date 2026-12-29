@@ -160,3 +160,25 @@ test("payAtCounter: 404 NOT_FOUND; mã khoản được mã hóa trong đường
   await assert.rejects(payAtCounter("a/b", { method: "Cash", receivedAmount: 1 }), ApiError);
   assert.deepEqual(requests.map((item) => item.url), ["/api/v1/payments/missing/counter", "/api/v1/payments/a%2Fb/counter"]);
 });
+
+test("Đối chiếu đúng loại, trạng thái, chi phí chờ và khoản đến hạn trên nhiều trang", async () => {
+  const { collectiblePaymentIds } = await import("../lib/queries/payments.ts");
+  const original = apiClient.defaults.adapter;
+  const appointments = [
+    ["a", "Spa", "Pending"], ["b", "Spa", "Completed"], ["c", "Hotel", "Confirmed"],
+    ["d", "Hotel", "InStay"], ["e", "Hotel", "Confirmed"], ["f", "Spa", "Cancelled"],
+  ].map(([appointmentId, type, status]) => ({ appointmentId, type, status }));
+  apiClient.defaults.adapter = async config => {
+    const page = config.params?.page;
+    const data = page ? { page, pageSize: 3, total: 6, items: appointments.slice((page-1)*3, page*3) }
+      : config.url.endsWith("/e") ? { ...appointments[4], pendingCostConfirmation: {} } : appointments[2];
+    return { data, status: 200, statusText: "OK", headers: {}, config };
+  };
+  try {
+    const payments = ["aSpa","bSpa","cStay","cLateFee","dStay","dLateFee","eStay","fSpa","xSpa","bStay"]
+      .map(paymentId => ({ paymentId, appointmentId: paymentId[0], kind: paymentId.slice(1), status: "Unpaid" }));
+    assert.deepEqual([...await collectiblePaymentIds(payments)], ["bSpa","cStay","dLateFee"]);
+  } finally {
+    apiClient.defaults.adapter = original;
+  }
+});

@@ -90,16 +90,28 @@ public sealed class AppointmentProgressService(
 
             var amount = await CalculateSpaAmountAsync(appointment, ct);
 
+            // Dữ liệu cũ có thể đã có khoản spa trước khi hoàn tất. Giữ nguyên mã khoản thu.
+            var charge = await payments.FindSpaForCompletionAsync(appointmentId, ct);
+            if (charge is not null && charge.Status != PaymentStatus.Unpaid)
+                throw new BusinessException(ErrorCodes.PaymentNotDue, "Lịch đã có khoản spa đã thanh toán. Cần đối soát trước khi hoàn tất.");
+
             appointment.Complete();
             await assignments.ReleaseStaffHoldsAsync(appointmentId, ct);
-            payments.Add(new Payment
+            if (charge is null)
             {
-                PaymentId = Guid.NewGuid(),
-                AppointmentId = appointmentId,
-                Kind = PaymentKind.Spa,
-                Amount = amount,
-                Status = PaymentStatus.Unpaid,
-            });
+                payments.Add(new Payment
+                {
+                    PaymentId = Guid.NewGuid(),
+                    AppointmentId = appointmentId,
+                    Kind = PaymentKind.Spa,
+                    Amount = amount,
+                    Status = PaymentStatus.Unpaid,
+                });
+            }
+            else
+            {
+                charge.Amount = amount;
+            }
             await assignments.UpdateSpaAppointmentAsync(appointment, ct);
 
             return appointment.Status;

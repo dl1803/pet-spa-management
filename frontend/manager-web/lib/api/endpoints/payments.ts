@@ -9,13 +9,13 @@ export type ListPaymentsParams = {
 };
 
 // GET /payments (listPayments): chỉ Quản lý; lịch hẹn tạo mới nhất trước; page vượt quá số trang trả items rỗng kèm total.
-export async function listPayments(params: ListPaymentsParams) {
-  const { data } = await apiClient.get<PaymentPage>("/payments", { params });
+export async function listPayments(params: ListPaymentsParams, signal?: AbortSignal) {
+  const { data } = await apiClient.get<PaymentPage>("/payments", { params, signal });
   return data;
 }
 
-export async function listAppointmentPayments(appointmentId: string) {
-  const { data } = await apiClient.get<Payment[]>(`/appointments/${encodeURIComponent(appointmentId)}/payments`);
+export async function listAppointmentPayments(appointmentId: string, signal?: AbortSignal) {
+  const { data } = await apiClient.get<Payment[]>(`/appointments/${encodeURIComponent(appointmentId)}/payments`, { signal });
   return data;
 }
 
